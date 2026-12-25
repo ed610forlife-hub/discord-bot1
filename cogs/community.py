@@ -4,6 +4,7 @@ import discord
 from discord.ext import commands
 
 from core.ui import V2Panel
+from core.welcome import render_welcome_message
 
 
 class Community(commands.Cog):
@@ -16,15 +17,19 @@ class Community(commands.Cog):
         if not cfg or not cfg.get("channel_id"):
             return
         channel = member.guild.get_channel(int(cfg["channel_id"]))
-        if channel is None:
+        if not isinstance(channel, discord.TextChannel):
             return
-        message = str(cfg.get("message", "Bienvenue {member} sur {server} !"))
-        message = message.replace("{member}", member.mention).replace("{server}", member.guild.name)
+        template = str(cfg.get("message") or "Bienvenue {MemberMention} sur {ServerName} !")
+        message = render_welcome_message(template, member)[:2000]
+        allowed_mentions = discord.AllowedMentions(
+            users=[member] if "{MemberMention}" in template or "{member}" in template else False,
+            roles=False, everyone=False, replied_user=False,
+        )
         try:
-            await channel.send(view=V2Panel("Bienvenue !", message))
+            # Envoi en texte brut : aucun embed ni composant visuel.
+            await channel.send(content=message, allowed_mentions=allowed_mentions)
         except (discord.Forbidden, discord.HTTPException):
             pass
-
     @commands.command(name="avatar", aliases=["pic"])
     async def avatar(self, ctx: commands.Context, member: discord.Member | None = None):
         user = member or ctx.author
