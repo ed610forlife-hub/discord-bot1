@@ -160,13 +160,16 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Aucun compte ciblé", "Aucun membre éligible arrivé durant les 10 dernières minutes. Aucun bannissement effectué."))
             return
         view = RaidBanConfirmView(self, ctx, targets)
-        message = await ctx.send(
-            view=V2Panel("⚠️ Confirmation anti-raid",
-                f"**{len(targets)}** membre(s) arrivé(s) durant les **10 dernières minutes** seront bannis.\n"
-                "Les bots, membres Trust, propriétaire et membres ayant un rôle supérieur ou égal au bot sont exclus.\n\n"
-                "**Cette action est irréversible depuis le bot. Confirme uniquement si tu as identifié un raid.**"),
-            view=view
+        embed = discord.Embed(
+            title="⚠️ Confirmation anti-raid",
+            description=(
+                f"**{len(targets)}** membre(s) arrivé(s) durant les **10 dernières minutes** seront bannis.\\n"
+                "Les bots, membres Trust, propriétaire et membres ayant un rôle supérieur ou égal au bot sont exclus.\\n\\n"
+                "**Cette action est irréversible depuis le bot. Confirme uniquement si tu as identifié un raid.**"
+            ),
+            colour=discord.Colour.red()
         )
+        message = await ctx.send(embed=embed, view=view)
         view.message = message
 
     @commands.command(name="unban")
