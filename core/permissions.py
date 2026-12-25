@@ -14,7 +14,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
         "roleid", "channelid", "serverowner", "memberroles", "mypermissions", "emojilist", "ticket", "ticketclose", "emojiinfo", "poll", "suggest",
     ],
     2: ["rolelist", "rolemembers", "listchannels", "categorylist", "memberage", "topmembers"],
-    3: ["sanctions", "warnings", "tempmute", "unmute", "staffcheck", "find", "vc", "case", "warncount", "rolecheck"],
+    3: ["sanctions", "warnings", "mute", "tempmute", "unmute", "staffcheck", "find", "vc", "case", "warncount", "rolecheck"],
     4: ["warn", "avert", "clearwarnings", "kick", "nick", "clear"],
     5: ["addrole", "removerole", "announce", "annonce", "say", "giveaway", "gaw"],
     6: ["adminlist", "allbots"],
@@ -28,7 +28,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
         "setchannelname", "createchannel", "createvoice", "createcategory",
         "rolehoist", "rolementionable", "renamechannel", "clonechannel", "setnsfw",
         "roleposition", "channelposition", "ticketadd", "ticketremove", "ticketrename",
-        "ticketclaim", "tickettranscript",
+        "ticketclaim", "tickettranscript", "rolemute",
     ],
     9: ["setpermrole", "setprefix", "backup", "backuprestore", "deletechannel", "softban", "hackban"],
 }
