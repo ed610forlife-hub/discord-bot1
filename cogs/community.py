@@ -14,20 +14,44 @@ class Community(commands.Cog):
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
         cfg = await self.bot.db.get_welcome(member.guild.id)
-        if not cfg or not cfg.get("channel_id"):
+        if not cfg:
             return
-        channel = member.guild.get_channel(int(cfg["channel_id"]))
+
+        role_id = cfg.get("member_role_id")
+        if role_id:
+            role = member.guild.get_role(int(role_id))
+            if role and role < member.guild.me.top_role:
+                try:
+                    await member.add_roles(role, reason="Attribution automatique du rôle membre")
+                except (discord.Forbidden, discord.HTTPException):
+                    pass
+
+        if cfg.get("dm_enabled"):
+            dm_template = str(cfg.get("dm_message") or "Bienvenue sur {ServerName}, {MemberName} !")
+            dm_content = render_welcome_message(dm_template, member)[:2000]
+            try:
+                await member.send(dm_content, allowed_mentions=discord.AllowedMentions.none())
+            except (discord.Forbidden, discord.HTTPException):
+                pass
+
+        channel_id = cfg.get("channel_id")
+        if not channel_id:
+            return
+        channel = member.guild.get_channel(int(channel_id))
         if not isinstance(channel, discord.TextChannel):
             return
+
         template = str(cfg.get("message") or "Bienvenue {MemberMention} sur {ServerName} !")
-        message = render_welcome_message(template, member)[:2000]
+        content = render_welcome_message(template, member)[:2000]
         allowed_mentions = discord.AllowedMentions(
             users=[member] if "{MemberMention}" in template or "{member}" in template else False,
             roles=False, everyone=False, replied_user=False,
         )
         try:
-            # Envoi en texte brut : aucun embed ni composant visuel.
-            await channel.send(content=message, allowed_mentions=allowed_mentions)
+            sent = await channel.send(content=content, allowed_mentions=allowed_mentions)
+            delete_after = int(cfg.get("delete_after") or 0)
+            if delete_after > 0:
+                await sent.delete(delay=min(delete_after, 86400))
         except (discord.Forbidden, discord.HTTPException):
             pass
 
