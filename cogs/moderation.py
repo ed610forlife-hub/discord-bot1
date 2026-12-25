@@ -111,18 +111,37 @@ class Moderation(commands.Cog):
 
     @commands.command(
         name="clear",
-        help="Supprime le nombre de messages indiqué dans le salon actuel. Si un membre est précisé, seuls ses messages sont supprimés."
+        help="Supprime le nombre de messages indiqué dans le salon actuel. Syntaxe : clear [membre] <nombre>. Si un membre est précisé, seuls ses messages sont supprimés."
     )
     @permission_level(4)
     @commands.guild_only()
     @commands.bot_has_permissions(manage_messages=True)
-    async def clear(self, ctx: commands.Context, amount: int, member: discord.Member | None = None):
-        if not 1 <= amount <= 100:
-            await ctx.send(view=V2Panel("Quantité invalide", "Choisis un nombre entre 1 et 100."))
+    async def clear(self, ctx: commands.Context, *, arguments: str):
+        parts = arguments.split()
+        member = None
+        if len(parts) == 1:
+            amount_text = parts[0]
+        elif len(parts) == 2:
+            try:
+                member = await commands.MemberConverter().convert(ctx, parts[0])
+            except commands.MemberNotFound:
+                await ctx.send(view=V2Panel("Utilisation", f"Utilise {ctx.prefix}clear [membre] <nombre>."))
+                return
+            amount_text = parts[1]
+        else:
+            await ctx.send(view=V2Panel("Utilisation", f"Utilise {ctx.prefix}clear [membre] <nombre>."))
+            return
+
+        try:
+            amount = int(amount_text)
+        except ValueError:
+            await ctx.send(view=V2Panel("Quantité invalide", "Le dernier argument doit être un nombre."))
+            return
+        if not 1 <= amount <= 1000:
+            await ctx.send(view=V2Panel("Quantité invalide", "Choisis un nombre entre 1 et 1000."))
             return
 
         matched = 0
-
         def eligible(message: discord.Message) -> bool:
             nonlocal matched
             if message.id == ctx.message.id or (member is not None and message.author.id != member.id):
@@ -132,7 +151,8 @@ class Moderation(commands.Cog):
             matched += 1
             return True
 
-        deleted = await ctx.channel.purge(limit=1000, check=eligible, bulk=True)
+        # Suppression individuelle : fonctionne aussi pour les messages de plus de 14 jours.
+        deleted = await ctx.channel.purge(limit=10000, check=eligible, bulk=False)
         target = f" de {member.mention}" if member else ""
         await send_modlog(
             self.bot, ctx.guild, "Messages supprimés",
