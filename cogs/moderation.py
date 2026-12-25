@@ -151,6 +151,12 @@ class Moderation(commands.Cog):
             matched += 1
             return True
 
+        # Supprime aussi le message ayant lancé la commande, sans le compter dans le nombre demandé.
+        try:
+            await ctx.message.delete()
+        except discord.HTTPException:
+            pass
+
         # Suppression individuelle : fonctionne aussi pour les messages de plus de 14 jours.
         deleted = await ctx.channel.purge(limit=10000, check=eligible, bulk=False)
         target = f" de {member.mention}" if member else ""
