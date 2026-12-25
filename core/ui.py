@@ -21,7 +21,7 @@ class V2Panel(ui.LayoutView):
 class PermissionsPanel(ui.LayoutView):
     def __init__(self, permission_commands: dict[int, list[str]]):
         super().__init__(timeout=180)
-        container = ui.Container(accent_colour=DARK_ACCENT)
+        container = ui.Container()
         container.add_item(ui.TextDisplay("Voici les différentes permissions ainsi que les commandes accessibles"))
         for level, commands_list in permission_commands.items():
             container.add_item(ui.Separator())
