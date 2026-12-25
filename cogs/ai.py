@@ -1,0 +1,123 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import re
+import time
+from collections import defaultdict, deque
+
+import discord
+from discord.ext import commands
+from openai import AsyncOpenAI
+
+log = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = (
+    "Tu es l'assistant IA intégré à un bot Discord. "
+    "Réponds en français par défaut, de façon naturelle, claire et concise. "
+    "Adapte ta langue à celle du membre. Respecte les règles de sécurité et "
+    "ne prétends pas pouvoir effectuer des actions Discord que tu n'as pas réalisées."
+)
+
+
+class MentionAI(commands.Cog):
+    """Assistant conversationnel appelé uniquement lorsqu'un membre mentionne le bot."""
+
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        self.api_key = os.getenv("OPENAI_API_KEY")
+        self.model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+        self.client = AsyncOpenAI(api_key=self.api_key) if self.api_key else None
+        self.cooldowns: dict[int, float] = {}
+        self.histories: dict[int, deque[dict[str, str]]] = defaultdict(
+            lambda: deque(maxlen=10)
+        )
+        self.locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+    @commands.Cog.listener("on_message")
+    async def answer_when_mentioned(self, message: discord.Message):
+        if message.author.bot or self.bot.user is None:
+            return
+        if self.bot.user not in message.mentions:
+            return
+
+        # No API request is made unless the bot was explicitly mentioned.
+        if self.client is None:
+            await message.reply(
+                "L'IA n'est pas encore configurée. Ajoute OPENAI_API_KEY "
+                "dans les variables d'environnement du service.",
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+
+        now = time.monotonic()
+        last_used = self.cooldowns.get(message.author.id, 0.0)
+        if now - last_used < 3:
+            return
+
+        content = re.sub(r"<@!?\d+>", "", message.content).strip()
+        if not content and message.attachments:
+            content = "Le membre a envoyé une pièce jointe sans texte. Demande-lui de décrire son contenu."
+        if not content:
+            content = "Salut !"
+
+        channel_id = message.channel.id
+        async with self.locks[channel_id]:
+            now = time.monotonic()
+            if now - self.cooldowns.get(message.author.id, 0.0) < 3:
+                return
+            self.cooldowns[message.author.id] = now
+
+            history = list(self.histories[channel_id])
+            request_messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+            request_messages.extend(history)
+            request_messages.append({
+                "role": "user",
+                "content": f"{message.author.display_name}: {content}",
+            })
+
+            try:
+                async with message.channel.typing():
+                    completion = await self.client.chat.completions.create(
+                        model=self.model,
+                        messages=request_messages,
+                        max_tokens=500,
+                        temperature=0.7,
+                    )
+                answer = (completion.choices[0].message.content or "").strip()
+                if not answer:
+                    answer = "Je n'ai pas réussi à formuler une réponse. Réessaie."
+            except Exception:
+                log.exception("Erreur lors de l'appel à l'API OpenAI")
+                await message.reply(
+                    "Je rencontre un problème pour répondre. Réessaie dans un instant.",
+                    mention_author=False,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                return
+
+            self.histories[channel_id].append({
+                "role": "user",
+                "content": f"{message.author.display_name}: {content}",
+            })
+            self.histories[channel_id].append({"role": "assistant", "content": answer})
+
+            chunks = [answer[i:i + 1900] for i in range(0, len(answer), 1900)]
+            for index, chunk in enumerate(chunks):
+                if index == 0:
+                    await message.reply(
+                        chunk,
+                        mention_author=False,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                else:
+                    await message.channel.send(
+                        chunk,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(MentionAI(bot))
