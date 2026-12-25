@@ -193,13 +193,14 @@ class Moderation(commands.Cog):
             except Exception:
                 logging.exception("Échec du journal de modération pour clear")
 
-            await ctx.send(
+            result_message = await ctx.send(
                 view=V2Panel(
                     "Nettoyage effectué",
                     f"**{deleted_count}** message(s){target} supprimé(s).\\nRecherche limitée aux 1 000 messages les plus récents."
                 ),
                 allowed_mentions=discord.AllowedMentions.none()
             )
+            await result_message.delete(delay=5)
         except discord.Forbidden:
             await ctx.send(view=V2Panel("Permissions manquantes", "Le bot doit avoir **Gérer les messages** et **Lire l’historique des messages** dans ce salon."))
         except discord.HTTPException as error:
