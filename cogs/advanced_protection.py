@@ -56,37 +56,78 @@ class AdvancedProtection(commands.Cog):
         body = "\n".join(f"• <@{uid}> (`{uid}`)" for uid in ids) if ids else "La liste Trust est vide."
         await ctx.send(view=V2Panel("Membres de confiance", body))
 
-    @commands.group(name="bl", invoke_without_command=True)
+    @commands.command(name="bl")
     @commands.guild_only()
     @permission_level(8)
-    async def blacklist(self, ctx: commands.Context):
-        await ctx.send(view=V2Panel("Blacklist", "Utilisation : `&bl add @membre [motif]`, `&bl remove @membre`, `&bl list`. La blacklist bloque l'utilisation des commandes du bot, sans bannir du serveur."))
-
-    @blacklist.command(name="add")
-    @permission_level(8)
-    async def bl_add(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
+    @commands.bot_has_permissions(ban_members=True)
+    async def blacklist(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Blacklist par CrowBots"):
+        """Bannit un membre du serveur."""
         if await self._is_owner(member):
-            await ctx.send(view=V2Panel("Action refusée", "Impossible de blacklister le propriétaire."))
+            await ctx.send(view=V2Panel("Action refusée", "Impossible de bannir le propriétaire du serveur ou le propriétaire du bot."))
             return
-        await self.bot.db.blacklist_user(ctx.guild.id, member.id, ctx.author.id, reason)
-        await ctx.send(view=V2Panel("Blacklist", f"{member.mention} ne pourra plus utiliser les commandes du bot sur ce serveur.\nMotif : {reason}"))
+        if member.id == ctx.author.id:
+            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas te bannir toi-même."))
+            return
+        if member.top_role >= ctx.author.top_role and ctx.author.id != ctx.guild.owner_id:
+            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas bannir un membre ayant un rôle égal ou supérieur au tien."))
+            return
+        if member.top_role >= ctx.guild.me.top_role:
+            await ctx.send(view=V2Panel("Action refusée", "Le rôle de ce membre est égal ou supérieur au rôle de CrowBots."))
+            return
+        try:
+            await ctx.guild.ban(member, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})", delete_message_seconds=0)
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Bannissement impossible", "Discord refuse cette action. Vérifie les permissions et la hiérarchie des rôles."))
+            return
+        except discord.HTTPException:
+            await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le bannissement. Réessaie."))
+            return
+        await ctx.send(view=V2Panel("Membre blacklisté", f"**{discord.utils.escape_markdown(str(member))}** a été banni de ce serveur.\nMotif : {discord.utils.escape_markdown(reason)}"))
 
-    @blacklist.command(name="remove", aliases=["del", "delete"])
+    @commands.command(name="unbl")
+    @commands.guild_only()
     @permission_level(8)
-    async def bl_remove(self, ctx: commands.Context, member: discord.Member):
-        removed = await self.bot.db.unblacklist_user(ctx.guild.id, member.id)
-        await ctx.send(view=V2Panel("Blacklist", f"{member.mention} : {'retiré de la blacklist' if removed else 'absent de la blacklist'}."))
+    @commands.bot_has_permissions(ban_members=True)
+    async def unblacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist levée par CrowBots"):
+        """Débannit un utilisateur du serveur."""
+        try:
+            await ctx.guild.unban(user, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})")
+        except discord.NotFound:
+            await ctx.send(view=V2Panel("Utilisateur introuvable", "Cet utilisateur n'est pas banni de ce serveur."))
+            return
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Débannissement impossible", "CrowBots n'a pas la permission de débannir."))
+            return
+        except discord.HTTPException:
+            await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le débannissement. Réessaie."))
+            return
+        await ctx.send(view=V2Panel("Blacklist levée", f"**{discord.utils.escape_markdown(str(user))}** peut de nouveau rejoindre ce serveur."))
 
-    @blacklist.command(name="list")
+    @commands.command(name="blist")
+    @commands.guild_only()
     @permission_level(8)
-    async def bl_list(self, ctx: commands.Context):
-        assert self.bot.db.connection is not None
-        async with self.bot.db.connection.execute(
-            "SELECT user_id, reason FROM bot_blacklist WHERE guild_id=? ORDER BY created_at", (ctx.guild.id,)
-        ) as cur:
-            rows = await cur.fetchall()
-        body = "\n".join(f"• <@{r['user_id']}> : {r['reason']}" for r in rows) if rows else "La blacklist est vide."
-        await ctx.send(view=V2Panel("Blacklist du serveur", body))
+    @commands.bot_has_permissions(ban_members=True)
+    async def blacklist_list(self, ctx: commands.Context):
+        """Affiche les utilisateurs bannis de ce serveur."""
+        try:
+            entries = [entry async for entry in ctx.guild.bans(limit=None)]
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Accès refusé", "CrowBots a besoin de la permission Bannir des membres pour consulter cette liste."))
+            return
+        except discord.HTTPException:
+            await ctx.send(view=V2Panel("Erreur", "Impossible de récupérer la liste des bannissements."))
+            return
+        if not entries:
+            body = "Aucun membre n'est actuellement banni."
+        else:
+            lines = []
+            for entry in entries[:40]:
+                reason = entry.reason or "Aucun motif"
+                lines.append(f"• **{discord.utils.escape_markdown(str(entry.user))}** ({entry.user.id})\n  Motif : {discord.utils.escape_markdown(reason)[:180]}")
+            if len(entries) > 40:
+                lines.append(f"… et {len(entries) - 40} autre(s) bannissement(s).")
+            body = "\n".join(lines)
+        await ctx.send(view=V2Panel(f"Blacklist du serveur ({len(entries)})", body))
 
     @commands.group(name="protect", invoke_without_command=True)
     @commands.guild_only()
