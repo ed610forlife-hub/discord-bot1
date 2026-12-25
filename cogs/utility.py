@@ -32,8 +32,8 @@ class Utility(commands.Cog):
     @commands.command(name="help")
     async def help(self, ctx: commands.Context):
         await ctx.send(view=V2Panel("Centre d'aide",
-            "Utilise `&helpall` pour voir les commandes accessibles selon tes permissions.\n"
-            "Utilise `&perms` pour consulter les 9 niveaux d'accès.\n"
+            f"Utilise `{ctx.prefix}helpall` pour voir les commandes accessibles selon tes permissions.\n"
+            f"Utilise `{ctx.prefix}perms` pour consulter les 9 niveaux d'accès.\n"
             "Les commandes d'administration sont réservées aux rôles configurés."))
 
 
