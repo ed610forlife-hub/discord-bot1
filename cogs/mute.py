@@ -98,12 +98,12 @@ class Mute(commands.Cog):
     @commands.command(name="rolemute")
     @permission_level(8)
     @commands.guild_only()
-    @commands.bot_has_permissions(manage_roles=True, manage_channels=True)
+    @commands.bot_has_permissions(manage_roles=True)
     async def rolemute(self, ctx: commands.Context):
         try:
             role = await self._ensure_role(ctx.guild)
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot doit avoir Gérer les rôles et Gérer les salons, avec son rôle au-dessus de Muted."))
+            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot doit avoir Gérer les rôles et placer son rôle au-dessus de Muted."))
             return
         except discord.HTTPException:
             logging.exception("Échec de configuration du rôle Muted")
@@ -128,11 +128,9 @@ class Mute(commands.Cog):
         if role >= ctx.guild.me.top_role:
             await ctx.send(view=V2Panel("Hiérarchie insuffisante", "Place le rôle du bot au-dessus du rôle Muted."))
             return
-        if role in member.roles:
-            await ctx.send(view=V2Panel("Déjà muté", f"{member.mention} possède déjà le rôle Muted."))
-            return
         try:
-            await member.add_roles(role, reason=f"Mute permanent par {ctx.author}: {reason}")
+            if role not in member.roles:
+                await member.add_roles(role, reason=f"Mute permanent par {ctx.author}: {reason}")
             await self.bot.db.connection.execute(
                 "DELETE FROM temp_mutes WHERE guild_id=? AND user_id=?", (ctx.guild.id, member.id)
             )
