@@ -46,8 +46,27 @@ class MentionAI(commands.Cog):
     async def answer_when_mentioned(self, message: discord.Message):
         if message.author.bot or self.bot.user is None:
             return
-        # La mention du bot doit être le tout premier élément du message.
-        if not re.match(rf"^\s*<@!?{self.bot.user.id}>(?:\s|$)", message.content):
+        # Déclenchement si le bot est mentionné au début OU si le membre répond
+        # directement à l'un de ses messages.
+        is_mention = bool(
+            re.match(rf"^\s*<@!?{self.bot.user.id}>(?:\s|$)", message.content)
+        )
+        is_reply_to_bot = False
+        replied_message = None
+        if message.reference is not None:
+            replied_message = message.reference.resolved
+            if replied_message is None:
+                try:
+                    replied_message = await message.channel.fetch_message(
+                        message.reference.message_id
+                    )
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    replied_message = None
+            is_reply_to_bot = (
+                replied_message is not None
+                and replied_message.author.id == self.bot.user.id
+            )
+        if not (is_mention or is_reply_to_bot):
             return
 
         # L'IA est réservée au propriétaire du bot et aux membres Trust du serveur.
@@ -89,6 +108,13 @@ class MentionAI(commands.Cog):
             history = list(self.histories[channel_id])
             request_messages = [{"role": "system", "content": SYSTEM_PROMPT}]
             request_messages.extend(history)
+            if is_reply_to_bot and replied_message is not None:
+                quoted_answer = (replied_message.content or "").strip()
+                if quoted_answer:
+                    request_messages.append({
+                        "role": "assistant",
+                        "content": quoted_answer[:4000],
+                    })
             request_messages.append({
                 "role": "user",
                 "content": f"{message.author.display_name}: {content}",
