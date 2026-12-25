@@ -121,8 +121,16 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Quantité invalide", "Choisis un nombre entre 1 et 100."))
             return
 
+        matched = 0
+
         def eligible(message: discord.Message) -> bool:
-            return message.id != ctx.message.id and (member is None or message.author.id == member.id)
+            nonlocal matched
+            if message.id == ctx.message.id or (member is not None and message.author.id != member.id):
+                return False
+            if matched >= amount:
+                return False
+            matched += 1
+            return True
 
         deleted = await ctx.channel.purge(limit=1000, check=eligible, bulk=True)
         target = f" de {member.mention}" if member else ""
