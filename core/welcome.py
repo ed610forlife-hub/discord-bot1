@@ -57,7 +57,11 @@ class WelcomeMessageModal(ui.Modal):
             self.panel.guild_id, self.panel.channel_id, self.panel.message
         )
         self.panel._render()
-        await interaction.response.edit_message(view=self.panel)
+        await interaction.response.send_message(
+            "Le message de bienvenue a été enregistré.", ephemeral=True
+        )
+        if self.panel.panel_message is not None:
+            await self.panel.panel_message.edit(view=self.panel)
 
 
 class WelcomePanel(ui.LayoutView):
@@ -72,6 +76,7 @@ class WelcomePanel(ui.LayoutView):
         self.bot = bot
         self.guild_id = guild.id
         self.owner_id = owner_id
+        self.panel_message: discord.Message | None = None
         self.channel_id = int(config["channel_id"]) if config and config.get("channel_id") else None
         self.message = str(config.get("message") or WELCOME_DEFAULT) if config else WELCOME_DEFAULT
         self._render()
