@@ -49,6 +49,15 @@ class MentionAI(commands.Cog):
         if self.bot.user not in message.mentions:
             return
 
+        # L'IA est réservée au propriétaire du bot et aux membres Trust du serveur.
+        owner_id = getattr(self.bot, "owner_id", None)
+        is_owner = owner_id is not None and message.author.id == owner_id
+        is_trusted = False
+        if message.guild is not None and not is_owner:
+            is_trusted = await self.bot.db.is_trusted(message.guild.id, message.author.id)
+        if not (is_owner or is_trusted):
+            return
+
         if self.client is None:
             await message.reply(
                 "L'IA n'est pas encore configurée. Ajoute GROQ_API_KEY "
