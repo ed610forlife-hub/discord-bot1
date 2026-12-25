@@ -63,7 +63,7 @@ class MentionAI(commands.Cog):
         if now - last_used < 3:
             return
 
-        content = re.sub(r"<@!?\\d+>", "", message.content).strip()
+        content = re.sub(r"<@!?\d+>", "", message.content).strip()
         if not content and message.attachments:
             content = "Le membre a envoyé une pièce jointe sans texte. Demande-lui de décrire son contenu."
         if not content:
