@@ -158,7 +158,7 @@ class Moderation(commands.Cog):
             pass
 
         # Suppression individuelle : fonctionne aussi pour les messages de plus de 14 jours.
-        deleted = await ctx.channel.purge(limit=10000, check=eligible, bulk=False)
+        deleted = await ctx.channel.purge(limit=10000, check=eligible, bulk=True)
         target = f" de {member.mention}" if member else ""
         await send_modlog(
             self.bot, ctx.guild, "Messages supprimés",
