@@ -43,10 +43,10 @@ class HelpPanel(ui.LayoutView):
     def _render(self):
         title, lines = self.categories[self.index]
         container = ui.Container(accent_colour=DARK_ACCENT)
-        body = "\\n".join(lines)
-        content = f"**Centre d'aide**\\n\\n**{title}**\\n\\n{body}\\n\\n━━━━━━━━━━━━━━━━━━━━\\nCatégorie **{self.index + 1}/{len(self.categories)}**"
+        body = "\n\n".join(lines)
+        content = f"**Centre d'aide**\n\n**{title}**\n\n{body}\n\n━━━━━━━━━━━━━━━━━━━━\nCatégorie **{self.index + 1}/{len(self.categories)}**"
         if len(content) > 3900:
-            content = content[:3880].rsplit("\\n", 1)[0] + "\\n… descriptions raccourcies pour respecter la limite Discord."
+            content = content[:3880].rsplit("\n\n", 1)[0] + "\n\n… certaines commandes sont masquées pour respecter la limite Discord."
         container.add_item(ui.TextDisplay(content))
         row = ui.ActionRow()
         previous = ui.Button(label="◀", style=discord.ButtonStyle.secondary, disabled=self.index == 0)
