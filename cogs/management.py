@@ -121,6 +121,8 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
     groups: dict[str, list[str]] = {}
     labels = {
         "moderation": "Modération",
+        "mute": "Modération",
+        "giveaways": "Giveaways",
         "logging_config": "Journalisation",
         "protection": "Protection",
         "advanced_protection": "Protection avancée",
