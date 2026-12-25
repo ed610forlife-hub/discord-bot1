@@ -10,57 +10,11 @@ class V2Panel(ui.LayoutView):
     def __init__(self, title: str, body: str, *, accent: discord.Colour = DARK_ACCENT):
         super().__init__(timeout=180)
         container = ui.Container(accent_colour=accent)
-        container.add_item(ui.TextDisplay(f"**{title}**"))
-        container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay(body))
-        self.add_item(container)
-
-
-class PermissionsPanel(ui.LayoutView):
-    def __init__(self, permission_commands: dict[int, list[str]]):
-        super().__init__(timeout=180)
-        container = ui.Container(accent_colour=DARK_ACCENT)
-        container.add_item(ui.TextDisplay("Voici les différentes permissions ainsi que les commandes accessibles"))
-        for level, commands_list in permission_commands.items():
-            container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay(f"**Permission {level}**"))
-            command_text = ", ".join(commands_list) if commands_list else "Niveau réservé à l'administration totale"
-            container.add_item(ui.TextDisplay(f"> {command_text}"))
-        self.add_item(container)
-
-
-class HelpPanel(ui.LayoutView):
-    """Aide paginée par catégorie avec navigation réservée à l'auteur."""
-
-    def __init__(self, ctx: commands.Context, categories: list[tuple[str, list[str]]]):
-        from discord.ext import commands as _commands
-        super().__init__(timeout=180)
-        self.ctx = ctx
-        self.categories = categories or [("Aucune commande", ["Aucune commande accessible."])]
-        self.index = 0
-        self._render()
-
-    def _render(self):
-        title, lines = self.categories[self.index]
-        container = ui.Container(accent_colour=DARK_ACCENT)
-        container.add_item(ui.TextDisplay("**Centre d'aide**"))
-        container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay(f"**{title}**"))
-        body = "\n\n━━━━━━━━━━━━━━━━━━━━\n\n".join(lines)
-        chunks = []
-        while body:
-            if len(body) <= 3900:
-                chunks.append(body)
-                break
-            split_at = body.rfind("\n\n", 0, 3900)
-            if split_at < 1:
-                split_at = 3900
-            chunks.append(body[:split_at])
-            body = body[split_at:].lstrip()
-        for chunk in chunks:
-            container.add_item(ui.TextDisplay(chunk))
-        container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay(f"Catégorie **{self.index + 1}/{len(self.categories)}**"))
+        body = "\n".join(lines)
+        content = f"**Centre aide**\n\n**{title}**\n\n{body}\n\n━━━━━━━━━━━━━━━━━━━━\nCatégorie **{self.index + 1}/{len(self.categories)}**"
+        if len(content) > 3900:
+            content = content[:3880].rsplit("\n", 1)[0] + "\n… descriptions raccourcies pour respecter la limite Discord."
+        container.add_item(ui.TextDisplay(content))
         row = ui.ActionRow()
         previous = ui.Button(label="◀", style=discord.ButtonStyle.secondary, disabled=self.index == 0)
         next_button = ui.Button(label="▶", style=discord.ButtonStyle.secondary,
