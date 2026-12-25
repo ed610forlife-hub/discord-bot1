@@ -1,10 +1,209 @@
 from __future__ import annotations
 
 import discord
+from discord import ui
 from discord.ext import commands
 
-from core.permissions import permission_level
+from core.permissions import permission_level, has_level
 from core.ui import V2Panel
+
+
+class CreateRoleModal(ui.Modal, title="Créer un rôle"):
+    name = ui.TextInput(label="Nom du rôle", max_length=100)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await has_level(self.panel.ctx, 8):
+            await interaction.response.send_message("Permission 8 requise.", ephemeral=True)
+            return
+        try:
+            role = await interaction.guild.create_role(name=str(self.name.value), reason=f"Créé par {interaction.user}")
+            await interaction.response.send_message(view=V2Panel("Rôle créé", f"{role.mention} a été créé."), ephemeral=True)
+        except discord.Forbidden:
+            await interaction.response.send_message("Je n'ai pas la permission de créer ce rôle.", ephemeral=True)
+
+
+class RoleColorModal(ui.Modal, title="Modifier la couleur"):
+    color = ui.TextInput(label="Couleur hexadécimale", placeholder="#5865F2", max_length=7)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await has_level(self.panel.ctx, 7):
+            await interaction.response.send_message("Permission 7 requise.", ephemeral=True)
+            return
+        role = self.panel.selected_role
+        if role is None:
+            await interaction.response.send_message("Sélectionne d'abord un rôle dans le panneau.", ephemeral=True)
+            return
+        value = str(self.color.value).removeprefix("#")
+        if len(value) != 6 or any(c not in "0123456789abcdefABCDEF" for c in value):
+            await interaction.response.send_message("Code invalide. Exemple : #5865F2.", ephemeral=True)
+            return
+        if not self.panel.can_manage(role):
+            await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
+            return
+        await role.edit(colour=discord.Colour(int(value, 16)), reason=f"Couleur modifiée par {interaction.user}")
+        await interaction.response.send_message(view=V2Panel("Couleur modifiée", f"Couleur de {role.mention} mise à jour."), ephemeral=True)
+
+
+class RolePanel(ui.LayoutView):
+    def __init__(self, ctx: commands.Context):
+        super().__init__(timeout=600)
+        self.ctx = ctx
+        self.guild = ctx.guild
+        self.selected_member = None
+        self.selected_role = None
+        self.action = "add"
+        self.render()
+
+    def can_manage(self, role: discord.Role) -> bool:
+        me = self.guild.me
+        return role != self.guild.default_role and not role.managed and role < me.top_role and (
+            self.ctx.author.id == self.guild.owner_id or role < self.ctx.author.top_role
+        )
+
+    def render(self):
+        self.clear_items()
+        container = ui.Container()
+        container.add_item(ui.TextDisplay("**Gestion des rôles**\nUn seul panneau pour attribuer, retirer, créer, supprimer, recolorer et consulter les rôles."))
+        container.add_item(ui.Separator())
+        container.add_item(ui.TextDisplay(
+            f"**Membre :** {self.selected_member.mention if self.selected_member else 'Non sélectionné'}\n"
+            f"**Rôle :** {self.selected_role.mention if self.selected_role else 'Non sélectionné'}"
+        ))
+        row = ui.ActionRow()
+        member_select = ui.UserSelect(placeholder="Choisir un membre")
+        async def member_cb(interaction):
+            user = member_select.values[0]
+            self.selected_member = self.guild.get_member(user.id)
+            self.render()
+            await interaction.response.edit_message(view=self)
+        member_select.callback = member_cb
+        row.add_item(member_select)
+        container.add_item(row)
+
+        row = ui.ActionRow()
+        role_select = ui.RoleSelect(placeholder="Choisir un rôle")
+        async def role_cb(interaction):
+            self.selected_role = role_select.values[0]
+            self.render()
+            await interaction.response.edit_message(view=self)
+        role_select.callback = role_cb
+        row.add_item(role_select)
+        container.add_item(row)
+
+        row = ui.ActionRow()
+        action_select = ui.Select(placeholder="Choisir une opération", options=[
+            discord.SelectOption(label="Ajouter le rôle au membre", value="add"),
+            discord.SelectOption(label="Retirer le rôle du membre", value="remove"),
+            discord.SelectOption(label="Supprimer le rôle", value="delete"),
+            discord.SelectOption(label="Afficher les membres du rôle", value="members"),
+        ])
+        async def action_cb(interaction):
+            self.action = action_select.values[0]
+            await interaction.response.defer()
+        action_select.callback = action_cb
+        row.add_item(action_select)
+        container.add_item(row)
+
+        row = ui.ActionRow()
+        execute = ui.Button(label="Exécuter", style=discord.ButtonStyle.primary)
+        create = ui.Button(label="Créer un rôle", style=discord.ButtonStyle.success)
+        color = ui.Button(label="Modifier la couleur", style=discord.ButtonStyle.secondary)
+        listing = ui.Button(label="Liste des rôles", style=discord.ButtonStyle.secondary)
+        execute.callback = self.execute
+        create.callback = self.create
+        color.callback = self.color
+        listing.callback = self.list_roles
+        row.add_item(execute)
+        row.add_item(create)
+        row.add_item(color)
+        row.add_item(listing)
+        container.add_item(row)
+        self.add_item(container)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau appartient à la personne qui l'a ouvert.", ephemeral=True)
+            return False
+        return True
+
+    async def execute(self, interaction: discord.Interaction):
+        role = self.selected_role
+        if role is None:
+            await interaction.response.send_message("Sélectionne un rôle.", ephemeral=True)
+            return
+        if self.action in ("add", "remove"):
+            if not await has_level(self.ctx, 5):
+                await interaction.response.send_message("Permission 5 requise.", ephemeral=True)
+                return
+            member = self.selected_member
+            if member is None:
+                await interaction.response.send_message("Sélectionne un membre.", ephemeral=True)
+                return
+            if not self.can_manage(role):
+                await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
+                return
+            try:
+                if self.action == "add":
+                    await member.add_roles(role, reason=f"Ajouté par {interaction.user}")
+                    message = f"{role.mention} ajouté à {member.mention}."
+                else:
+                    await member.remove_roles(role, reason=f"Retiré par {interaction.user}")
+                    message = f"{role.mention} retiré à {member.mention}."
+                await interaction.response.send_message(view=V2Panel("Opération effectuée", message), ephemeral=True)
+            except discord.Forbidden:
+                await interaction.response.send_message("Discord a refusé cette opération. Vérifie les permissions du bot.", ephemeral=True)
+        elif self.action == "delete":
+            if not await has_level(self.ctx, 8):
+                await interaction.response.send_message("Permission 8 requise.", ephemeral=True)
+                return
+            if not self.can_manage(role):
+                await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
+                return
+            name = role.name
+            await role.delete(reason=f"Supprimé par {interaction.user}")
+            self.selected_role = None
+            self.render()
+            await interaction.response.edit_message(view=self)
+            await interaction.followup.send(view=V2Panel("Rôle supprimé", f"Le rôle **{name}** a été supprimé."), ephemeral=True)
+        elif self.action == "members":
+            if not await has_level(self.ctx, 2):
+                await interaction.response.send_message("Permission 2 requise.", ephemeral=True)
+                return
+            names = [m.mention for m in role.members]
+            body = "\n".join(names[:50]) or "Aucun membre ne possède ce rôle."
+            if len(names) > 50:
+                body += f"\n… et {len(names)-50} autre(s)."
+            await interaction.response.send_message(view=V2Panel(f"Membres de {role.name}", body), ephemeral=True)
+
+    async def create(self, interaction: discord.Interaction):
+        if not await has_level(self.ctx, 8):
+            await interaction.response.send_message("Permission 8 requise.", ephemeral=True)
+            return
+        await interaction.response.send_modal(CreateRoleModal(self))
+
+    async def color(self, interaction: discord.Interaction):
+        if not await has_level(self.ctx, 7):
+            await interaction.response.send_message("Permission 7 requise.", ephemeral=True)
+            return
+        if self.selected_role is None:
+            await interaction.response.send_message("Sélectionne d'abord un rôle.", ephemeral=True)
+            return
+        await interaction.response.send_modal(RoleColorModal(self))
+
+    async def list_roles(self, interaction: discord.Interaction):
+        if not await has_level(self.ctx, 2):
+            await interaction.response.send_message("Permission 2 requise.", ephemeral=True)
+            return
+        lines = [f"• {r.mention} · {len(r.members)} membre(s)" for r in reversed(self.guild.roles) if r != self.guild.default_role]
+        await interaction.response.send_message(view=V2Panel("Liste des rôles", "\n".join(lines[:60]) or "Aucun rôle."), ephemeral=True)
 
 
 class RoleTools(commands.Cog):
@@ -13,7 +212,13 @@ class RoleTools(commands.Cog):
 
     def _can_manage(self, ctx: commands.Context, role: discord.Role) -> bool:
         return (ctx.author.id == ctx.guild.owner_id or
-                (role < ctx.author.top_role and role < ctx.guild.me.top_role))
+                (role != ctx.guild.default_role and not role.managed and role < ctx.author.top_role and role < ctx.guild.me.top_role))
+
+    @commands.command(name="rolepanel")
+    @commands.guild_only()
+    @permission_level(2)
+    async def rolepanel(self, ctx: commands.Context):
+        await ctx.send(view=RolePanel(ctx))
 
     @commands.command(name="addrole", aliases=["roleadd"])
     @permission_level(5)
@@ -72,8 +277,7 @@ class RoleTools(commands.Cog):
     @commands.guild_only()
     async def rolelist(self, ctx: commands.Context):
         lines = [f"• {r.mention} · {len(r.members)} membre(s)" for r in reversed(ctx.guild.roles) if r != ctx.guild.default_role]
-        body = "\n".join(lines[:60]) or "Aucun rôle."
-        await ctx.send(view=V2Panel("Liste des rôles", body))
+        await ctx.send(view=V2Panel("Liste des rôles", "\n".join(lines[:60]) or "Aucun rôle."))
 
 
 async def setup(bot: commands.Bot):
