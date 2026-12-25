@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from discord.ext import commands
+import discord\nfrom discord.ext import commands
 
 from core.permissions import PERMISSION_COMMANDS, get_member_level, permission_level
 from core.ui import HelpPanel, PermissionsPanel, V2Panel
@@ -56,7 +56,7 @@ class Management(commands.Cog):
     @commands.command(name="setpermrole")
     @permission_level(9)
     @commands.guild_only()
-    async def setpermrole(self, ctx: commands.Context, level: int, role):
+    async def setpermrole(self, ctx: commands.Context, level: int, role: discord.Role):
         if not 1 <= level <= 9:
             await ctx.send(view=V2Panel("Configuration impossible", "Le niveau doit être compris entre 1 et 9."))
             return
