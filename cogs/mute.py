@@ -117,7 +117,7 @@ class Mute(commands.Cog):
     @commands.command(name="mute")
     @permission_level(3)
     @commands.guild_only()
-    @commands.bot_has_permissions(manage_roles=True, manage_channels=True)
+    @commands.bot_has_permissions(manage_roles=True)
     async def mute(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
         if not await self._check_target(ctx, member):
             return
@@ -144,7 +144,7 @@ class Mute(commands.Cog):
     @commands.command(name="tempmute")
     @permission_level(3)
     @commands.guild_only()
-    @commands.bot_has_permissions(manage_roles=True, manage_channels=True)
+    @commands.bot_has_permissions(manage_roles=True)
     async def tempmute(self, ctx: commands.Context, member: discord.Member, duration: str, *, reason: str = "Aucun motif fourni"):
         if not await self._check_target(ctx, member):
             return
