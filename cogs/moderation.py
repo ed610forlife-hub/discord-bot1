@@ -115,7 +115,7 @@ class Moderation(commands.Cog):
     )
     @permission_level(4)
     @commands.guild_only()
-    @commands.bot_has_permissions(manage_messages=True)
+    @commands.bot_has_permissions(manage_messages=True, read_message_history=True)
     async def clear(self, ctx: commands.Context, *, arguments: str):
         parts = arguments.split()
         member = None
@@ -151,14 +151,28 @@ class Moderation(commands.Cog):
             matched += 1
             return True
 
-        # Supprime aussi le message ayant lancé la commande, sans le compter dans le nombre demandé.
+        # Nettoie d'abord les messages ciblés. Le message de commande est supprimé ensuite,
+        # afin qu'une erreur de permissions ne fasse pas disparaître la commande sans explication.
+        try:
+            deleted = await ctx.channel.purge(limit=10000, check=eligible, bulk=True)
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel(
+                "Permissions manquantes",
+                "Le bot doit avoir les permissions **Gérer les messages** et **Lire l’historique des messages** dans ce salon."
+            ))
+            return
+        except discord.HTTPException as error:
+            await ctx.send(view=V2Panel(
+                "Nettoyage impossible",
+                f"Discord a refusé la suppression des messages (erreur {error.status})."
+            ))
+            return
+
         try:
             await ctx.message.delete()
         except discord.HTTPException:
             pass
 
-        # Suppression individuelle : fonctionne aussi pour les messages de plus de 14 jours.
-        deleted = await ctx.channel.purge(limit=10000, check=eligible, bulk=True)
         target = f" de {member.mention}" if member else ""
         await send_modlog(
             self.bot, ctx.guild, "Messages supprimés",
