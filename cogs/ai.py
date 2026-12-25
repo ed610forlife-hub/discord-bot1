@@ -47,7 +47,7 @@ class MentionAI(commands.Cog):
         if message.author.bot or self.bot.user is None:
             return
         # La mention du bot doit être le tout premier élément du message.
-        if not re.match(rf"^\\s*<@!?{self.bot.user.id}>(?:\\s|$)", message.content):
+        if not re.match(rf"^\s*<@!?{self.bot.user.id}>(?:\s|$)", message.content):
             return
 
         # L'IA est réservée au propriétaire du bot et aux membres Trust du serveur.
