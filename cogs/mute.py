@@ -63,6 +63,13 @@ class Mute(commands.Cog):
                 hoist=False,
                 reason="Création du rôle de sourdine",
             )
+        else:
+            await role.edit(
+                permissions=discord.Permissions.none(),
+                mentionable=False,
+                hoist=False,
+                reason="Sécurisation du rôle de sourdine",
+            )
         # Configure categories and channels. Child channels keep explicit denies,
         # so a category permission sync cannot accidentally leave a bypass.
         for channel in guild.channels:
