@@ -52,7 +52,7 @@ class ManagementBot(commands.Bot):
         for extension in ("cogs.management", "cogs.moderation", "cogs.logging_config", "cogs.protection",
                     "cogs.advanced_protection", "cogs.configuration", "cogs.roles",
                     "cogs.community", "cogs.tickets", "cogs.backup", "cogs.utility",
-                    "cogs.ai"):
+                    "cogs.ai", "cogs.giveaways"):
             await self.load_extension(extension)
 
     async def close(self):
