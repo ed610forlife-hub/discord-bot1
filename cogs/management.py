@@ -36,7 +36,7 @@ HELP_DESCRIPTIONS = {
     "unban": "Lève le bannissement d'un utilisateur.",
     "tempmute": "Applique un timeout temporaire à un membre.",
     "unmute": "Retire le timeout d'un membre.",
-    "clear": "Supprime un nombre de messages dans le salon actuel, éventuellement uniquement ceux d’un membre précis.",
+    "clear": "Supprime jusqu’à 1000 messages. Syntaxe : clear [membre] <nombre>. Le membre est facultatif.",
     "nick": "Modifie le surnom d'un membre.",
     "softban": "Bannit puis débannit un membre pour nettoyer ses messages récents.",
     "hackban": "Bannit un utilisateur à partir de son identifiant.",
