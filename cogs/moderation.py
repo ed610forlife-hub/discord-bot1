@@ -178,10 +178,9 @@ class Moderation(commands.Cog):
             self.bot, ctx.guild, "Messages supprimés",
             f"Salon : {ctx.channel.mention}\\nModérateur : {ctx.author.mention}\\nNombre : {len(deleted)}{target}"
         )
-        confirmation = await ctx.send(
+        await ctx.send(
             view=V2Panel("Nettoyage effectué", f"**{len(deleted)}** message(s){target} supprimé(s).")
         )
-        await confirmation.delete(delay=5)
 
     @commands.command(name="nick")
     @permission_level(4)
