@@ -145,11 +145,13 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
         signature = command.signature.strip()
         invocation = f"{prefix}{command.qualified_name}" + (f" {signature}" if signature else "")
         description = command.help or command.brief or command.short_doc or HELP_DESCRIPTIONS.get(command.qualified_name) or HELP_DESCRIPTIONS.get(root_name) or f"Commande du module {category.lower()}."
-        details = [f"**{prefix}{command.qualified_name}**", description.strip(),
-                   f"**Utilisation :** `{invocation}`"]
-        if command.aliases:
-            details.append(f"**Alias :** {', '.join(f'`{prefix}{alias}`' for alias in command.aliases)}")
-        groups.setdefault(category, []).append("\n".join(details))
+        short_description = ' '.join(description.strip().split())
+        if len(short_description) > 90:
+            short_description = short_description[:87].rstrip() + '...'
+        short_invocation = invocation if len(invocation) <= 75 else invocation[:72].rstrip() + '...'
+        aliases = ' · Alias : ' + ', '.join(prefix + alias for alias in command.aliases) if command.aliases else ''
+        details = f'**{prefix}{command.qualified_name}** · {short_description} · `{short_invocation}`{aliases}
+        groups.setdefault(category, []).append(details)
     return [(category, sorted(entries)) for category, entries in groups.items()]
 
 
