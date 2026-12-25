@@ -157,7 +157,7 @@ class Moderation(commands.Cog):
 
             # Aucun message de progression : la confirmation est envoyée uniquement à la fin.
             matched_messages = []
-            async for message in ctx.channel.history(limit=2000, oldest_first=False):
+            async for message in ctx.channel.history(limit=1000, oldest_first=False):
                 if message.id == ctx.message.id:
                     continue
                 if member is not None and message.author.id != member.id:
@@ -195,7 +195,7 @@ class Moderation(commands.Cog):
 
             await ctx.send(view=V2Panel(
                 "Nettoyage effectué",
-                f"**{deleted_count}** message(s){target} supprimé(s).\\nRecherche limitée aux 2 000 messages les plus récents."
+                f"**{deleted_count}** message(s){target} supprimé(s).\\nRecherche limitée aux 1 000 messages les plus récents."
             ))
         except discord.Forbidden:
             await ctx.send(view=V2Panel("Permissions manquantes", "Le bot doit avoir **Gérer les messages** et **Lire l’historique des messages** dans ce salon."))
