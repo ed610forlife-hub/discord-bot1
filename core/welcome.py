@@ -15,6 +15,9 @@ WELCOME_VARIABLES = {
     "{ServerID}": "identifiant du serveur",
     "{MemberCount}": "nombre de membres",
     "{MemberAvatar}": "lien vers l'avatar du membre",
+    "{MemberCreatedAt}": "date de création du compte",
+    "{MemberJoinedAt}": "date d'arrivée sur le serveur",
+    "{ServerCreatedAt}": "date de création du serveur",
 }
 
 
@@ -28,6 +31,9 @@ def render_welcome_message(template: str, member: discord.Member) -> str:
         "{ServerID}": str(member.guild.id),
         "{MemberCount}": str(member.guild.member_count or len(member.guild.members)),
         "{MemberAvatar}": member.display_avatar.url,
+        "{MemberCreatedAt}": discord.utils.format_dt(member.created_at, "D"),
+        "{MemberJoinedAt}": discord.utils.format_dt(member.joined_at, "D") if member.joined_at else "Date inconnue",
+        "{ServerCreatedAt}": discord.utils.format_dt(member.guild.created_at, "D"),
         # Compatibilité avec les anciennes configurations.
         "{member}": member.mention,
         "{server}": member.guild.name,
