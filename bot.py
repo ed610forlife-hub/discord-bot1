@@ -24,6 +24,7 @@ intents = discord.Intents.default()
 intents.guilds = True
 intents.members = True
 intents.messages = True
+intents.reactions = True
 intents.message_content = True
 
 
