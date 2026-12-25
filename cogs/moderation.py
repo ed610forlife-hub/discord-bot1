@@ -181,8 +181,8 @@ class Moderation(commands.Cog):
                         await batch[0].delete()
                         deleted_count += 1
                     elif batch:
-                        deleted = await ctx.channel.delete_messages(batch)
-                        deleted_count += len(deleted)
+                        await ctx.channel.delete_messages(batch)
+                        deleted_count += len(batch)
 
                 for message in old:
                     await message.delete()
