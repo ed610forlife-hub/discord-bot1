@@ -89,7 +89,7 @@ class Database:
                 await self.connection.execute(statement)
         await self.connection.commit()
 
-    async def close(self) -> None;
+    async def close(self) -> None:
         if self.connection is not None:
             await self.connection.close()
             self.connection = None
