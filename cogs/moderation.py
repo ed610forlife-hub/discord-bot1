@@ -161,7 +161,7 @@ class Moderation(commands.Cog):
 
             matched_messages = []
             async for message in ctx.channel.history(limit=2000, oldest_first=False):
-                if message.id == ctx.message.id:
+                if message.id in {ctx.message.id, progress.id}:
                     continue
                 if member is not None and message.author.id != member.id:
                     continue
@@ -202,14 +202,34 @@ class Moderation(commands.Cog):
                 f"**{deleted_count}** message(s){target} supprimé(s).\\nRecherche limitée aux 2 000 messages les plus récents."
             ))
         except discord.Forbidden:
-            if progress:
-                await progress.edit(view=V2Panel("Permissions manquantes", "Le bot doit avoir **Gérer les messages** et **Lire l’historique des messages** dans ce salon."))
-            else:
-                await ctx.send(view=V2Panel("Permissions manquantes", "Le bot doit avoir **Gérer les messages** et **Lire l’historique des messages** dans ce salon."))
+            panel = V2Panel("Permissions manquantes", "Le bot doit avoir **Gérer les messages** et **Lire l’historique des messages** dans ce salon.")
+            try:
+                if progress:
+                    await progress.edit(view=panel)
+                else:
+                    await ctx.send(view=panel)
+            except discord.NotFound:
+                await ctx.send(view=panel)
         except discord.HTTPException as error:
             logging.exception("Erreur Discord pendant clear")
-            if progress:
-                await progress.edit(view=V2Panel("Nettoyage interrompu", f"Discord a limité ou refusé l’opération (erreur {error.status}). Réessaie dans quelques instants."))
+            panel = V2Panel("Nettoyage interrompu", f"Discord a limité ou refusé l’opération (erreur {error.status}). Réessaie dans quelques instants.")
+            try:
+                if progress:
+                    await progress.edit(view=panel)
+                else:
+                    await ctx.send(view=panel)
+            except discord.NotFound:
+                await ctx.send(view=panel)
+        except Exception:
+            logging.exception("Erreur inattendue pendant clear")
+            panel = V2Panel("Erreur du nettoyage", "Une erreur inattendue est survenue. Consulte les journaux du bot.")
+            try:
+                if progress:
+                    await progress.edit(view=panel)
+                else:
+                    await ctx.send(view=panel)
+            except discord.NotFound:
+                await ctx.send(view=panel)
         finally:
             self._clear_locks.discard(ctx.channel.id)
 
