@@ -44,6 +44,7 @@ class ManagementBot(commands.Bot):
         super().__init__(
             command_prefix=dynamic_prefix, intents=intents, help_command=None,
             owner_id=OWNER_ID if OWNER_ID else None,
+            allowed_mentions=discord.AllowedMentions.none(),
         )
         self.db = Database(os.getenv("DATABASE_PATH", "bot.db"))
         self.prefix_cache: dict[int, str] = {}
