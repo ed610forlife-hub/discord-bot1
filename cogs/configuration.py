@@ -5,6 +5,7 @@ from discord.ext import commands
 
 from core.permissions import permission_level
 from core.ui import V2Panel
+from core.welcome import WelcomePanel
 
 
 class Configuration(commands.Cog):
@@ -38,13 +39,10 @@ class Configuration(commands.Cog):
     @commands.command(name="setwelcome")
     @permission_level(8)
     @commands.guild_only()
-    async def setwelcome(self, ctx: commands.Context, channel: discord.TextChannel, *, message: str = "Bienvenue {member} sur {server} !"):
-        if len(message) > 1500:
-            await ctx.send(view=V2Panel("Configuration refusée", "Le message est limité à 1500 caractères."))
-            return
-        await self.bot.db.set_welcome(ctx.guild.id, channel.id, message)
-        await ctx.send(view=V2Panel("Bienvenue configurée", f"Salon : {channel.mention}\nVariables : `{{member}}`, `{{server}}`."))
-
+    async def setwelcome(self, ctx: commands.Context):
+        config = await self.bot.db.get_welcome(ctx.guild.id)
+        panel = WelcomePanel(self.bot, ctx.guild, ctx.author.id, config)
+        await ctx.send(view=panel)
     @commands.command(name="removewelcome")
     @permission_level(8)
     @commands.guild_only()
