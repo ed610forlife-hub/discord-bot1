@@ -5,13 +5,14 @@ from discord import ui
 from discord.ext import commands
 
 DARK_ACCENT = discord.Colour.from_rgb(75, 75, 82)
+ALERT_ACCENT = discord.Colour.from_rgb(237, 82, 91)
 
 
 class V2Panel(ui.LayoutView):
-    def __init__(self, title: str, body: str, *, accent: discord.Colour = DARK_ACCENT):
+    def __init__(self, title: str, body: str, *, accent: discord.Colour = ALERT_ACCENT):
         super().__init__(timeout=180)
         container = ui.Container(accent_colour=accent)
-        container.add_item(ui.TextDisplay(f"**{title}**"))
+        container.add_item(ui.TextDisplay(f"⚠️ **{title}**"))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(body))
         self.add_item(container)
