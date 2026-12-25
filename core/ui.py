@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import discord
 from discord import ui
+from discord.ext import commands
 
 DARK_ACCENT = discord.Colour.from_rgb(75, 75, 82)
 
@@ -10,15 +11,46 @@ class V2Panel(ui.LayoutView):
     def __init__(self, title: str, body: str, *, accent: discord.Colour = DARK_ACCENT):
         super().__init__(timeout=180)
         container = ui.Container(accent_colour=accent)
-        body = "\n".join(lines)
-        content = f"**Centre aide**\n\n**{title}**\n\n{body}\n\n━━━━━━━━━━━━━━━━━━━━\nCatégorie **{self.index + 1}/{len(self.categories)}**"
+        container.add_item(ui.TextDisplay(f"**{title}**"))
+        container.add_item(ui.Separator())
+        container.add_item(ui.TextDisplay(body))
+        self.add_item(container)
+
+
+class PermissionsPanel(ui.LayoutView):
+    def __init__(self, permission_commands: dict[int, list[str]]):
+        super().__init__(timeout=180)
+        container = ui.Container(accent_colour=DARK_ACCENT)
+        container.add_item(ui.TextDisplay("Voici les différentes permissions ainsi que les commandes accessibles"))
+        for level, commands_list in permission_commands.items():
+            container.add_item(ui.Separator())
+            container.add_item(ui.TextDisplay(f"**Permission {level}**"))
+            command_text = ", ".join(commands_list) if commands_list else "Niveau réservé à l'administration totale"
+            container.add_item(ui.TextDisplay(f"> {command_text}"))
+        self.add_item(container)
+
+
+class HelpPanel(ui.LayoutView):
+    """Navigation d'aide par catégorie."""
+
+    def __init__(self, ctx: commands.Context, categories: list[tuple[str, list[str]]]):
+        super().__init__(timeout=180)
+        self.ctx = ctx
+        self.categories = categories or [("Aucune commande", ["Aucune commande accessible."])]
+        self.index = 0
+        self._render()
+
+    def _render(self):
+        title, lines = self.categories[self.index]
+        container = ui.Container(accent_colour=DARK_ACCENT)
+        body = "\\n".join(lines)
+        content = f"**Centre d'aide**\\n\\n**{title}**\\n\\n{body}\\n\\n━━━━━━━━━━━━━━━━━━━━\\nCatégorie **{self.index + 1}/{len(self.categories)}**"
         if len(content) > 3900:
-            content = content[:3880].rsplit("\n", 1)[0] + "\n… descriptions raccourcies pour respecter la limite Discord."
+            content = content[:3880].rsplit("\\n", 1)[0] + "\\n… descriptions raccourcies pour respecter la limite Discord."
         container.add_item(ui.TextDisplay(content))
         row = ui.ActionRow()
         previous = ui.Button(label="◀", style=discord.ButtonStyle.secondary, disabled=self.index == 0)
-        next_button = ui.Button(label="▶", style=discord.ButtonStyle.secondary,
-                                disabled=self.index >= len(self.categories) - 1)
+        next_button = ui.Button(label="▶", style=discord.ButtonStyle.secondary, disabled=self.index >= len(self.categories) - 1)
         previous.callback = self._previous
         next_button.callback = self._next
         row.add_item(previous)
@@ -40,6 +72,3 @@ class V2Panel(ui.LayoutView):
 
     async def _next(self, interaction: discord.Interaction):
         await self._move(interaction, 1)
-
-
-from discord.ext import commands
