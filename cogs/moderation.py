@@ -2,11 +2,68 @@ from __future__ import annotations
 
 import discord
 import logging
+from datetime import timedelta
 from discord.ext import commands
 
 from core.modlog import send_modlog
 from core.permissions import permission_level
 from core.ui import V2Panel
+
+
+class RaidBanConfirmView(discord.ui.View):
+    def __init__(self, cog: "Moderation", ctx: commands.Context, targets: list[discord.Member]):
+        super().__init__(timeout=60)
+        self.cog = cog
+        self.ctx = ctx
+        self.targets = targets
+        self.finished = False
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Seule la personne ayant lancé la commande peut confirmer.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Confirmer les bannissements", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.finished = True
+        await interaction.response.defer()
+        banned = 0
+        failed = 0
+        for member in self.targets:
+            try:
+                if member.id == self.ctx.guild.owner_id or member.bot:
+                    continue
+                if member.top_role >= self.ctx.guild.me.top_role:
+                    failed += 1
+                    continue
+                if await self.cog.bot.db.is_trusted(self.ctx.guild.id, member.id):
+                    continue
+                await member.ban(reason=f"Procédure anti-raid confirmée par {self.ctx.author} ({self.ctx.author.id})", delete_message_seconds=0)
+                banned += 1
+            except (discord.Forbidden, discord.HTTPException):
+                failed += 1
+        for child in self.children:
+            child.disabled = True
+        await interaction.edit_original_response(
+            content=f"Procédure terminée. **{banned}** compte(s) banni(s), **{failed}** échec(s). Les bots, membres Trust, propriétaire et rôles supérieurs au bot sont exclus.",
+            embed=None, view=self
+        )
+
+    @discord.ui.button(label="Annuler", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.finished = True
+        for child in self.children:
+            child.disabled = True
+        await interaction.response.edit_message(content="Procédure anti-raid annulée. Aucun bannissement effectué.", embed=None, view=self)
+
+    async def on_timeout(self):
+        for child in self.children:
+            child.disabled = True
+        try:
+            await self.message.edit(content="Confirmation expirée. Aucun bannissement effectué.", embed=None, view=self)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException, AttributeError):
+            pass
 
 
 class Moderation(commands.Cog):
@@ -72,6 +129,45 @@ class Moderation(commands.Cog):
         await member.ban(reason=f"{ctx.author} : {reason}", delete_message_seconds=0)
         await self._record(ctx, member, "Bannissement", reason)
         await ctx.send(view=V2Panel("Membre banni", f"{member} a été banni.\nMotif : {reason}"))
+
+
+    @commands.command(name="banall")
+    @commands.guild_only()
+    @commands.bot_has_permissions(ban_members=True)
+    async def banall(self, ctx: commands.Context):
+        # Procédure limitée aux arrivées des 10 dernières minutes, jamais à tous les membres.
+        if ctx.author.id != ctx.guild.owner_id and not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Cette procédure d'urgence est réservée au propriétaire du serveur ou du bot."))
+            return
+        if not ctx.guild.me.guild_permissions.ban_members:
+            await ctx.send(view=V2Panel("Permission manquante", "Le bot doit avoir la permission Bannir des membres."))
+            return
+        cutoff = discord.utils.utcnow() - timedelta(minutes=10)
+        targets = []
+        try:
+            async for member in ctx.guild.fetch_members(limit=1000):
+                if member.bot or member.id == ctx.guild.owner_id or member.joined_at is None:
+                    continue
+                if member.joined_at < cutoff or member.top_role >= ctx.guild.me.top_role:
+                    continue
+                if await self.bot.db.is_trusted(ctx.guild.id, member.id):
+                    continue
+                targets.append(member)
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.send(view=V2Panel("Erreur de récupération", "Impossible de récupérer la liste des membres. Vérifie l'intention Membres et réessaie. Aucun bannissement effectué."))
+            return
+        if not targets:
+            await ctx.send(view=V2Panel("Aucun compte ciblé", "Aucun membre éligible arrivé durant les 10 dernières minutes. Aucun bannissement effectué."))
+            return
+        view = RaidBanConfirmView(self, ctx, targets)
+        message = await ctx.send(
+            view=V2Panel("⚠️ Confirmation anti-raid",
+                f"**{len(targets)}** membre(s) arrivé(s) durant les **10 dernières minutes** seront bannis.\n"
+                "Les bots, membres Trust, propriétaire et membres ayant un rôle supérieur ou égal au bot sont exclus.\n\n"
+                "**Cette action est irréversible depuis le bot. Confirme uniquement si tu as identifié un raid.**"),
+            view=view
+        )
+        view.message = message
 
     @commands.command(name="unban")
     @permission_level(7)
