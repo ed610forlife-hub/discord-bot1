@@ -149,6 +149,12 @@ class Moderation(commands.Cog):
 
         self._clear_locks.add(ctx.channel.id)
         try:
+            # Supprime immédiatement le message qui lance la commande.
+            try:
+                await ctx.message.delete()
+            except discord.HTTPException:
+                pass
+
             # Aucun message de progression : la confirmation est envoyée uniquement à la fin.
             matched_messages = []
             async for message in ctx.channel.history(limit=2000, oldest_first=False):
@@ -177,12 +183,6 @@ class Moderation(commands.Cog):
                 for message in old:
                     await message.delete()
                     deleted_count += 1
-
-            # Le message de commande est supprimé après le nettoyage, juste avant la confirmation.
-            try:
-                await ctx.message.delete()
-            except discord.HTTPException:
-                pass
 
             target = f" de {member.mention}" if member else ""
             try:
