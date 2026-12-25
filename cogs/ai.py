@@ -46,7 +46,8 @@ class MentionAI(commands.Cog):
     async def answer_when_mentioned(self, message: discord.Message):
         if message.author.bot or self.bot.user is None:
             return
-        if self.bot.user not in message.mentions:
+        # La mention du bot doit être le tout premier élément du message.
+        if not re.match(rf"^\\s*<@!?{self.bot.user.id}>(?:\\s|$)", message.content):
             return
 
         # L'IA est réservée au propriétaire du bot et aux membres Trust du serveur.
