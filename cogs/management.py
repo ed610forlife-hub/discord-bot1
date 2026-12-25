@@ -7,6 +7,116 @@ from core.permissions import PERMISSION_COMMANDS, get_member_level, permission_l
 from core.ui import HelpPanel, PermissionsPanel, V2Panel
 
 
+HELP_DESCRIPTIONS = {
+    "trust": "Gère la liste des membres de confiance du serveur.",
+    "trust add": "Ajoute un membre à la liste Trust.",
+    "trust remove": "Retire un membre de la liste Trust.",
+    "trust list": "Affiche les membres de confiance.",
+    "bl": "Gère la blacklist qui empêche un membre d'utiliser les commandes du bot.",
+    "bl add": "Ajoute un membre à la blacklist avec un motif facultatif.",
+    "bl remove": "Retire un membre de la blacklist.",
+    "bl list": "Affiche les membres blacklistés et leurs motifs.",
+    "protect": "Affiche les commandes de gestion de l'anti-raid.",
+    "protect on": "Active la détection des arrivées massives.",
+    "protect off": "Désactive la détection anti-raid.",
+    "protect info": "Affiche l'état et les seuils de la protection anti-raid.",
+    "backup": "Exporte les rôles, catégories et salons du serveur dans un fichier JSON.",
+    "backuprestore": "Restaure une sauvegarde JSON sans supprimer les éléments existants.",
+    "avatar": "Affiche l'avatar d'un membre ou le tien.",
+    "banner": "Affiche la bannière publique d'un membre.",
+    "say": "Envoie un message dans le salon indiqué.",
+    "poll": "Crée un sondage avec votes positifs et négatifs.",
+    "suggest": "Publie une suggestion sur le serveur.",
+    "setmodlog": "Configure le salon des journaux de modération.",
+    "warn": "Ajoute un avertissement au dossier d'un membre.",
+    "warnings": "Affiche les avertissements enregistrés pour un membre.",
+    "clearwarnings": "Efface les avertissements d'un membre.",
+    "kick": "Expulse un membre du serveur.",
+    "ban": "Bannit un membre du serveur.",
+    "unban": "Lève le bannissement d'un utilisateur.",
+    "tempmute": "Applique un timeout temporaire à un membre.",
+    "unmute": "Retire le timeout d'un membre.",
+    "purge": "Supprime plusieurs messages récents dans le salon.",
+    "nick": "Modifie le surnom d'un membre.",
+    "softban": "Bannit puis débannit un membre pour nettoyer ses messages récents.",
+    "hackban": "Bannit un utilisateur à partir de son identifiant.",
+    "deafen": "Rend un membre sourd dans le salon vocal.",
+    "undeafen": "Retire la sourdine vocale d'un membre.",
+    "voicekick": "Déconnecte un membre du salon vocal.",
+    "case": "Affiche les détails d'un dossier de sanction.",
+    "purgeuser": "Supprime les messages récents d'un membre précis.",
+    "purgebots": "Supprime les messages récents envoyés par des bots.",
+    "purgecontains": "Supprime les messages contenant une phrase donnée.",
+    "warncount": "Compte les sanctions actives d'un membre.",
+    "unwarn": "Désactive une sanction enregistrée.",
+    "antispam": "Active ou désactive la protection anti-spam.",
+    "addrole": "Attribue un rôle à un membre.",
+    "removerole": "Retire un rôle à un membre.",
+    "create": "Crée un nouveau rôle sur le serveur.",
+    "deleterole": "Supprime un rôle du serveur.",
+    "rolecolor": "Modifie la couleur d'un rôle.",
+    "rolelist": "Affiche les rôles du serveur et leur nombre de membres.",
+    "ticketsetup": "Configure la catégorie et le rôle de support des tickets.",
+    "ticket": "Ouvre un ticket privé.",
+    "ticketclose": "Ferme le ticket actuel.",
+    "ticketadd": "Donne à un membre l'accès au ticket actuel.",
+    "ticketremove": "Retire à un membre l'accès au ticket actuel.",
+    "ticketrename": "Renomme le ticket actuel.",
+    "ticketclaim": "Marque le ticket comme pris en charge.",
+    "tickettranscript": "Exporte l'historique du ticket dans un fichier texte.",
+    "serverinfo": "Affiche les informations générales du serveur.",
+    "userinfo": "Affiche les informations d'un membre ou de ton compte.",
+    "setwelcome": "Configure le salon et le texte des messages de bienvenue.",
+    "removewelcome": "Désactive les messages de bienvenue.",
+    "setprefix": "Change le préfixe utilisé pour les commandes sur ce serveur.",
+    "roleinfo": "Affiche les informations principales d'un rôle.",
+    "channelinfo": "Affiche les informations d'un salon.",
+    "lock": "Bloque l'envoi de messages dans un salon.",
+    "unlock": "Rétablit l'autorisation d'envoyer des messages.",
+    "slowmode": "Configure le délai entre deux messages.",
+    "announce": "Publie une annonce dans le salon choisi.",
+    "settopic": "Modifie le sujet d'un salon textuel.",
+    "setchannelname": "Change le nom d'un salon textuel.",
+    "createchannel": "Crée un salon textuel.",
+    "createvoice": "Crée un salon vocal.",
+    "createcategory": "Crée une catégorie de salons.",
+    "deletechannel": "Supprime le salon choisi.",
+    "rolehoist": "Active ou désactive l'affichage séparé d'un rôle.",
+    "rolementionable": "Autorise ou interdit les mentions d'un rôle.",
+    "servericon": "Affiche un lien vers l'icône du serveur.",
+    "serverbanner": "Affiche un lien vers la bannière du serveur.",
+    "channelcount": "Compte les salons textuels, vocaux et les catégories.",
+    "rolecount": "Affiche le nombre de rôles du serveur.",
+    "categoryinfo": "Affiche les informations d'une catégorie.",
+    "listchannels": "Liste les catégories et les salons textuels sans catégorie.",
+    "renamechannel": "Renomme le salon textuel indiqué.",
+    "clonechannel": "Crée une copie du salon textuel indiqué.",
+    "setnsfw": "Active ou désactive le paramètre NSFW d'un salon.",
+    "memberage": "Affiche l'ancienneté du compte et la date d'arrivée d'un membre.",
+    "rolecheck": "Signale les permissions sensibles accordées à un rôle.",
+    "roleposition": "Déplace un rôle dans la hiérarchie.",
+    "channelposition": "Change la position d'un salon.",
+    "categorylist": "Liste les catégories et le nombre de salons qu'elles contiennent.",
+    "ping": "Affiche la latence actuelle du bot avec Discord.",
+    "botinfo": "Affiche les informations techniques et statistiques du bot.",
+    "invite": "Génère le lien permettant d'ajouter le bot à un serveur.",
+    "help": "Explique comment consulter l'aide et les permissions.",
+    "emojilist": "Affiche les emojis personnalisés du serveur.",
+    "emojiinfo": "Affiche les informations d'un emoji personnalisé.",
+    "randommember": "Choisit au hasard un membre humain présent dans le cache.",
+    "memberid": "Affiche l'identifiant Discord d'un membre.",
+    "roleid": "Affiche l'identifiant Discord d'un rôle.",
+    "channelid": "Affiche l'identifiant Discord d'un salon.",
+    "servercreated": "Affiche la date de création du serveur.",
+    "onlinecount": "Compte les membres en ligne ou absents dans le cache.",
+    "botcount": "Compte les bots présents dans le cache du serveur.",
+    "topmembers": "Affiche jusqu'à dix membres ayant le plus de rôles.",
+    "serverowner": "Affiche le propriétaire du serveur.",
+    "memberroles": "Liste les rôles attribués à un membre.",
+    "mypermissions": "Affiche les permissions Discord dont tu disposes."
+}
+
+
 def make_help_categories(bot: commands.Bot, level: int, prefix: str):
     groups: dict[str, list[str]] = {}
     labels = {
@@ -34,18 +144,13 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
         category = labels.get(module, "Autres commandes")
         signature = command.signature.strip()
         invocation = f"{prefix}{command.qualified_name}" + (f" {signature}" if signature else "")
-        description = command.help or command.brief or command.short_doc or "Aucune description disponible pour cette commande."
+        description = command.help or command.brief or command.short_doc or HELP_DESCRIPTIONS.get(command.qualified_name) or HELP_DESCRIPTIONS.get(root_name) or f"Commande du module {category.lower()}."
         details = [f"**{prefix}{command.qualified_name}**", description.strip(),
                    f"**Utilisation :** `{invocation}`"]
         if command.aliases:
             details.append(f"**Alias :** {', '.join(f'`{prefix}{alias}`' for alias in command.aliases)}")
         groups.setdefault(category, []).append("\n".join(details))
-    pages: list[tuple[str, list[str]]] = []
-    for category, entries in groups.items():
-        entries.sort()
-        for offset in range(0, len(entries), 4):
-            pages.append((category, entries[offset:offset + 4]))
-    return pages
+    return [(category, sorted(entries)) for category, entries in groups.items()]
 
 
 class Management(commands.Cog):
