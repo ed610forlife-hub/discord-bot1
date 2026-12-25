@@ -51,7 +51,8 @@ class ManagementBot(commands.Bot):
         await self.db.connect()
         for extension in ("cogs.management", "cogs.moderation", "cogs.logging_config", "cogs.protection",
                     "cogs.advanced_protection", "cogs.configuration", "cogs.roles",
-                    "cogs.community", "cogs.tickets", "cogs.backup", "cogs.utility"):
+                    "cogs.community", "cogs.tickets", "cogs.backup", "cogs.utility",
+                    "cogs.ai"):
             await self.load_extension(extension)
 
     async def close(self):
@@ -71,7 +72,7 @@ class ManagementBot(commands.Bot):
             await ctx.send(view=V2Panel("Argument manquant", f"Utilisation incorrecte de la commande. Argument attendu : `{error.param.name}`."))
             return
         logging.exception("Erreur de commande", exc_info=error)
-        await ctx.send(view=V2Panel("Erreur", "Une erreur est survenue pendant l'exécution de cette commande."))
+        await ctx.send(view=V2Panel("Erreur", "Une erreur est survenue pendant l'exécution de la commande."))
 
 
 bot = ManagementBot()
