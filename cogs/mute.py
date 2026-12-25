@@ -266,11 +266,11 @@ class Mute(commands.Cog):
 
         await send_modlog(
             self.bot, ctx.guild, "Sourdine générale retirée",
-            f"Modérateur : {ctx.author.mention}\\nMembres démutes : {removed}\\nÉchecs : {failed}"
+            f"Modérateur : {ctx.author.mention}\nMembres démutes : {removed}\nÉchecs : {failed}"
         )
         await ctx.send(view=V2Panel(
             "Unmuteall terminé",
-            f"**{removed}** membre(s) démute(s).\\nÉchecs : **{failed}**."
+            f"**{removed}** membre(s) démute(s).\nÉchecs : **{failed}**."
         ), allowed_mentions=discord.AllowedMentions.none())
 
     @commands.Cog.listener()
