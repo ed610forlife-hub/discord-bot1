@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import asyncio
 import json
+import logging
 import random
 import re
 from datetime import timedelta
@@ -11,7 +11,6 @@ from discord import ui
 from discord.ext import commands, tasks
 
 from core.permissions import permission_level
-from core.ui import V2Panel
 
 
 def parse_duration(value: str) -> int:
@@ -266,8 +265,13 @@ class Giveaways(commands.Cog):
         if row and row["status"] == "active":
             if str(payload.emoji) == row["emoji"]:
                 guild = self.bot.get_guild(payload.guild_id) if payload.guild_id else None
-                member = guild.get_member(payload.user_id) if guild else None
-                if member and not member.bot:
+                member = payload.member or (guild.get_member(payload.user_id) if guild else None)
+                if member is None and guild is not None:
+                    try:
+                        member = await guild.fetch_member(payload.user_id)
+                    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                        return
+                if member is not None and not member.bot:
                     await self.add_entry(payload.message_id, payload.user_id)
 
     @tasks.loop(seconds=15)
@@ -280,7 +284,10 @@ class Giveaways(commands.Cog):
         ) as cur:
             rows = await cur.fetchall()
         for row in rows:
-            await self.finish_one(dict(row))
+            try:
+                await self.finish_one(dict(row))
+            except Exception:
+                logging.exception("Échec du tirage du giveaway %s", row["message_id"])
 
     async def finish_one(self, giveaway: dict):
         assert self.bot.db.connection is not None
