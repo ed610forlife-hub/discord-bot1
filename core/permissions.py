@@ -19,7 +19,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
     7: ["ban", "unban", "slowmode", "rolecolor", "deleterole", "deafen", "undeafen",
         "voicekick", "unwarn"],
     8: [
-        "antispam", "bl", "bl add", "bl remove", "bl list", "trust", "trust add",
+        "antispam", "bl", "unbl", "blist", "trust", "trust add",
         "trust remove", "trust list", "protect", "protect on", "protect off",
         "protect info", "setmodlog", "modlog", "setwelcome", "removewelcome",
         "lock", "unlock", "ticketsetup", "voicemove", "create", "settopic",
