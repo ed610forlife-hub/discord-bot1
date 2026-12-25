@@ -3,23 +3,20 @@ from __future__ import annotations
 import discord
 from discord import ui
 
-
 WELCOME_DEFAULT = "Bienvenue {MemberMention} sur {ServerName} !"
-
 WELCOME_VARIABLES = {
-    "{MemberMention}": "mention du nouveau membre",
+    "{MemberMention}": "mention du membre",
     "{MemberName}": "nom d'utilisateur",
     "{MemberDisplayName}": "nom affiché",
     "{MemberID}": "identifiant du membre",
     "{ServerName}": "nom du serveur",
     "{ServerID}": "identifiant du serveur",
     "{MemberCount}": "nombre de membres",
-    "{MemberAvatar}": "lien vers l'avatar du membre",
+    "{MemberAvatar}": "URL de l'avatar",
     "{MemberCreatedAt}": "date de création du compte",
-    "{MemberJoinedAt}": "date d'arrivée sur le serveur",
+    "{MemberJoinedAt}": "date d'arrivée",
     "{ServerCreatedAt}": "date de création du serveur",
 }
-
 
 def render_welcome_message(template: str, member: discord.Member) -> str:
     values = {
@@ -34,159 +31,162 @@ def render_welcome_message(template: str, member: discord.Member) -> str:
         "{MemberCreatedAt}": discord.utils.format_dt(member.created_at, "D"),
         "{MemberJoinedAt}": discord.utils.format_dt(member.joined_at, "D") if member.joined_at else "Date inconnue",
         "{ServerCreatedAt}": discord.utils.format_dt(member.guild.created_at, "D"),
-        # Compatibilité avec les anciennes configurations.
         "{member}": member.mention,
         "{server}": member.guild.name,
     }
-    for variable, value in values.items():
-        template = template.replace(variable, value)
+    for key, value in values.items():
+        template = template.replace(key, value)
     return template
 
+class WelcomeMessageModal(ui.Modal, title="Modifier le message de bienvenue"):
+    message = ui.TextInput(label="Message de bienvenue", style=discord.TextStyle.paragraph,
+        placeholder="Bienvenue {MemberMention} sur {ServerName} !", max_length=2000)
 
-class WelcomeMessageModal(ui.Modal):
     def __init__(self, panel: "WelcomePanel"):
-        super().__init__(title="Modifier le message de bienvenue", timeout=300)
+        super().__init__()
         self.panel = panel
-        self.message_input = ui.TextInput(
-            label="Message de bienvenue",
-            style=discord.TextStyle.paragraph,
-            default=panel.message[:2000],
-            max_length=2000,
-            required=True,
-            placeholder="Bienvenue {MemberMention} sur {ServerName} !",
-        )
-        self.add_item(self.message_input)
+        self.message.default = panel.message[:2000]
 
     async def on_submit(self, interaction: discord.Interaction):
-        self.panel.message = str(self.message_input.value)
-        await self.panel.bot.db.set_welcome(
-            self.panel.guild_id, self.panel.channel_id, self.panel.message
-        )
-        self.panel._render()
-        await interaction.response.send_message(
-            "Le message de bienvenue a été enregistré.", ephemeral=True
-        )
-        if self.panel.panel_message is not None:
-            await self.panel.panel_message.edit(view=self.panel)
+        self.panel.message = str(self.message.value)
+        await self.panel.save()
+        await interaction.response.send_message("Message de bienvenue enregistré.", ephemeral=True)
+        await self.panel.refresh_message()
 
+class WelcomeDMModal(ui.Modal, title="Modifier le message privé"):
+    message = ui.TextInput(label="Message privé", style=discord.TextStyle.paragraph, max_length=2000)
+
+    def __init__(self, panel: "WelcomePanel"):
+        super().__init__()
+        self.panel = panel
+        self.message.default = panel.dm_message[:2000]
+
+    async def on_submit(self, interaction: discord.Interaction):
+        self.panel.dm_message = str(self.message.value)
+        await self.panel.save()
+        await interaction.response.send_message("Message privé enregistré.", ephemeral=True)
+        await self.panel.refresh_message()
 
 class WelcomePanel(ui.LayoutView):
-    def __init__(
-        self,
-        bot,
-        guild: discord.Guild,
-        owner_id: int,
-        config: dict | None,
-    ):
-        super().__init__(timeout=600)
-        self.bot = bot
-        self.guild_id = guild.id
-        self.owner_id = owner_id
+    def __init__(self, bot, guild: discord.Guild, owner_id: int, config: dict | None):
+        super().__init__(timeout=900)
+        self.bot, self.guild_id, self.owner_id = bot, guild.id, owner_id
         self.panel_message: discord.Message | None = None
-        self.channel_id = int(config["channel_id"]) if config and config.get("channel_id") else None
-        self.message = str(config.get("message") or WELCOME_DEFAULT) if config else WELCOME_DEFAULT
+        cfg = config or {}
+        self.channel_id = cfg.get("channel_id")
+        self.member_role_id = cfg.get("member_role_id")
+        self.message = str(cfg.get("message") or WELCOME_DEFAULT)
+        self.dm_enabled = bool(cfg.get("dm_enabled", 0))
+        self.dm_message = str(cfg.get("dm_message") or "Bienvenue sur {ServerName}, {MemberName} !")
+        self.delete_after = int(cfg.get("delete_after") or 0)
         self._render()
+
+    async def save(self):
+        await self.bot.db.set_welcome_config(self.guild_id, self.channel_id, self.message,
+            self.member_role_id, self.dm_enabled, self.dm_message, self.delete_after)
+
+    async def refresh_message(self):
+        self._render()
+        if self.panel_message:
+            try:
+                await self.panel_message.edit(view=self)
+            except discord.HTTPException:
+                pass
 
     def _render(self):
         self.clear_items()
-        channel = self.guild_id and self.bot.get_guild(self.guild_id)
-        selected_channel = channel.get_channel(self.channel_id) if channel and self.channel_id else None
-        channel_label = selected_channel.mention if selected_channel else "Aucun salon sélectionné"
-        preview = self.message
-        if len(preview) > 900:
-            preview = preview[:897] + "..."
-
+        guild = self.bot.get_guild(self.guild_id)
+        channel = guild.get_channel(int(self.channel_id)) if guild and self.channel_id else None
+        role = guild.get_role(int(self.member_role_id)) if guild and self.member_role_id else None
         container = ui.Container()
         container.add_item(ui.TextDisplay("**Configuration des messages de bienvenue**"))
         container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay(
-            f"**Salon du message de bienvenue**\n{channel_label}"
-        ))
+        container.add_item(ui.TextDisplay(f"**Salon du message de bienvenue**\n{channel.mention if channel else 'Non configuré'}"))
+        row = ui.ActionRow()
+        select = ui.ChannelSelect(placeholder="Choisir le salon de bienvenue", channel_types=[discord.ChannelType.text])
+        async def channel_cb(i):
+            self.channel_id = select.values[0].id
+            await self.save()
+            await i.response.edit_message(view=self._render_and_return())
+        select.callback = channel_cb
+        row.add_item(select)
+        container.add_item(row)
 
-        channel_row = ui.ActionRow()
-        channel_select = ui.ChannelSelect(
-            placeholder="Choisir le salon de bienvenue",
-            channel_types=[discord.ChannelType.text],
-            min_values=1,
-            max_values=1,
-        )
-
-        async def channel_changed(interaction: discord.Interaction):
-            if interaction.user.id != self.owner_id:
-                await interaction.response.send_message(
-                    "Seule la personne ayant ouvert ce panel peut le modifier.", ephemeral=True
-                )
-                return
-            selected = channel_select.values[0]
-            self.channel_id = selected.id
-            await self.bot.db.set_welcome(self.guild_id, self.channel_id, self.message)
-            self._render()
-            await interaction.response.edit_message(view=self)
-
-        channel_select.callback = channel_changed
-        channel_row.add_item(channel_select)
-        container.add_item(channel_row)
+        container.add_item(ui.TextDisplay(f"**Rôle membre**\n{role.mention if role else 'Aucun rôle attribué'}"))
+        row = ui.ActionRow()
+        role_select = ui.RoleSelect(placeholder="Choisir le rôle à attribuer")
+        async def role_cb(i):
+            self.member_role_id = role_select.values[0].id
+            await self.save()
+            await i.response.edit_message(view=self._render_and_return())
+        role_select.callback = role_cb
+        row.add_item(role_select)
+        container.add_item(row)
 
         container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay(
-            f"**Message de bienvenue**\n{preview}\n\n"
-            "**Variables disponibles**\n"
-            + " · ".join(f"`{key}`" for key in WELCOME_VARIABLES)
-        ))
+        container.add_item(ui.TextDisplay(f"**Message de bienvenue**\n{self.message[:700]}"))
+        row = ui.ActionRow()
+        edit = ui.Button(label="Modifier le message", style=discord.ButtonStyle.primary)
+        preview = ui.Button(label="Aperçu", style=discord.ButtonStyle.secondary)
+        async def edit_cb(i):
+            await i.response.send_modal(WelcomeMessageModal(self))
+        async def preview_cb(i):
+            sample = render_welcome_message(self.message, i.user) if isinstance(i.user, discord.Member) else self.message
+            await i.response.send_message(sample[:2000], ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        edit.callback, preview.callback = edit_cb, preview_cb
+        row.add_item(edit); row.add_item(preview)
+        container.add_item(row)
+        container.add_item(ui.TextDisplay("**Variables disponibles**\n" + " · ".join(f"`{x}`" for x in WELCOME_VARIABLES)))
 
-        buttons = ui.ActionRow()
-        edit_button = ui.Button(label="Modifier le message", style=discord.ButtonStyle.primary)
-        preview_button = ui.Button(label="Aperçu", style=discord.ButtonStyle.secondary)
-        disable_button = ui.Button(label="Désactiver", style=discord.ButtonStyle.danger)
+        container.add_item(ui.Separator())
+        container.add_item(ui.TextDisplay(f"**Message privé de bienvenue**\n{'Activé' if self.dm_enabled else 'Désactivé'}\n{self.dm_message[:400]}"))
+        row = ui.ActionRow()
+        toggle_dm = ui.Button(label="Activer MP" if not self.dm_enabled else "Désactiver MP", style=discord.ButtonStyle.secondary)
+        edit_dm = ui.Button(label="Modifier le MP", style=discord.ButtonStyle.secondary)
+        async def toggle_cb(i):
+            self.dm_enabled = not self.dm_enabled
+            await self.save()
+            await i.response.edit_message(view=self._render_and_return())
+        async def edit_dm_cb(i):
+            await i.response.send_modal(WelcomeDMModal(self))
+        toggle_dm.callback, edit_dm.callback = toggle_cb, edit_dm_cb
+        row.add_item(toggle_dm); row.add_item(edit_dm)
+        container.add_item(row)
 
-        async def edit_message(interaction: discord.Interaction):
-            if interaction.user.id != self.owner_id:
-                await interaction.response.send_message(
-                    "Seule la personne ayant ouvert ce panel peut le modifier.", ephemeral=True
-                )
-                return
-            await interaction.response.send_modal(WelcomeMessageModal(self))
+        container.add_item(ui.TextDisplay(f"**Supprimer le message de bienvenue automatiquement**\n{'Désactivé' if not self.delete_after else f'Après {self.delete_after} secondes'}"))
+        row = ui.ActionRow()
+        delete_select = ui.Select(placeholder="Délai de suppression", options=[
+            discord.SelectOption(label="Ne pas supprimer", value="0"),
+            discord.SelectOption(label="Après 5 secondes", value="5"),
+            discord.SelectOption(label="Après 10 secondes", value="10"),
+            discord.SelectOption(label="Après 30 secondes", value="30"),
+            discord.SelectOption(label="Après 60 secondes", value="60"),
+        ])
+        async def delete_cb(i):
+            self.delete_after = int(delete_select.values[0])
+            await self.save()
+            await i.response.edit_message(view=self._render_and_return())
+        delete_select.callback = delete_cb
+        row.add_item(delete_select)
+        container.add_item(row)
 
-        async def show_preview(interaction: discord.Interaction):
-            if interaction.user.id != self.owner_id:
-                await interaction.response.send_message(
-                    "Seule la personne ayant ouvert ce panel peut utiliser cet aperçu.", ephemeral=True
-                )
-                return
-            if not isinstance(interaction.user, discord.Member):
-                await interaction.response.send_message("Aperçu indisponible.", ephemeral=True)
-                return
-            sample = render_welcome_message(self.message, interaction.user)
-            await interaction.response.send_message(
-                content=f"**Aperçu du message (exemple avec ton compte) :**\n{sample}",
-                ephemeral=True,
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
-
-        async def disable_welcome(interaction: discord.Interaction):
-            if interaction.user.id != self.owner_id:
-                await interaction.response.send_message(
-                    "Seule la personne ayant ouvert ce panel peut modifier la configuration.", ephemeral=True
-                )
-                return
+        row = ui.ActionRow()
+        disable = ui.Button(label="Désactiver les messages de bienvenue", style=discord.ButtonStyle.danger)
+        async def disable_cb(i):
             self.channel_id = None
-            await self.bot.db.set_welcome(self.guild_id, None, self.message)
-            self._render()
-            await interaction.response.edit_message(view=self)
-
-        edit_button.callback = edit_message
-        preview_button.callback = show_preview
-        disable_button.callback = disable_welcome
-        buttons.add_item(edit_button)
-        buttons.add_item(preview_button)
-        buttons.add_item(disable_button)
-        container.add_item(buttons)
+            await self.save()
+            await i.response.edit_message(view=self._render_and_return())
+        disable.callback = disable_cb
+        row.add_item(disable)
+        container.add_item(row)
         self.add_item(container)
+
+    def _render_and_return(self):
+        self._render()
+        return self
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message(
-                "Ce panneau appartient à la personne qui a lancé la commande.", ephemeral=True
-            )
+            await interaction.response.send_message("Seule la personne ayant ouvert ce panneau peut le modifier.", ephemeral=True)
             return False
         return True
