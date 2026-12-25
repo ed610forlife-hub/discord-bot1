@@ -46,9 +46,11 @@ class HelpPanel(ui.LayoutView):
         container.add_item(ui.TextDisplay("**Centre d'aide**"))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(f"**{title}**"))
-        container.add_item(ui.TextDisplay("\n".join(lines[:35])))
+        for entry in lines:
+            container.add_item(ui.Separator())
+            container.add_item(ui.TextDisplay(entry))
         container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay(f"Catégorie **{self.index + 1}/{len(self.categories)}**"))
+        container.add_item(ui.TextDisplay(f"Page **{self.index + 1}/{len(self.categories)}**"))
         row = ui.ActionRow()
         previous = ui.Button(label="◀", style=discord.ButtonStyle.secondary, disabled=self.index == 0)
         next_button = ui.Button(label="▶", style=discord.ButtonStyle.secondary,
