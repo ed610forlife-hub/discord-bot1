@@ -83,34 +83,6 @@ class Moderation(commands.Cog):
         await send_modlog(self.bot, ctx.guild, "Débannissement", f"Utilisateur : {user} (`{user.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
         await ctx.send(view=V2Panel("Débannissement effectué", f"{user} a été débanni."))
 
-    @commands.command(name="tempmute", aliases=["timeout"])
-    @permission_level(3)
-    @commands.guild_only()
-    @commands.bot_has_permissions(moderate_members=True)
-    async def tempmute(self, ctx: commands.Context, member: discord.Member, minutes: int, *, reason: str = "Aucun motif fourni"):
-        if not 1 <= minutes <= 40320:
-            await ctx.send(view=V2Panel("Durée invalide", "La durée doit être comprise entre 1 minute et 28 jours."))
-            return
-        if member == ctx.author or member.top_role >= ctx.author.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas mettre ce membre en sourdine."))
-            return
-        from datetime import timedelta
-        await member.timeout(timedelta(minutes=minutes), reason=f"{ctx.author} : {reason}")
-        await self._record(ctx, member, "Timeout", f"{minutes} min · {reason}")
-        await ctx.send(view=V2Panel("Membre mis en sourdine", f"{member.mention} pendant **{minutes} minute(s)**.\nMotif : {reason}"))
-
-    @commands.command(name="unmute", aliases=["untimeout"])
-    @permission_level(3)
-    @commands.guild_only()
-    @commands.bot_has_permissions(moderate_members=True)
-    async def unmute(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
-        if member.top_role >= ctx.author.top_role and ctx.author.id != ctx.guild.owner_id:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas retirer le timeout de ce membre."))
-            return
-        await member.timeout(None, reason=f"{ctx.author} : {reason}")
-        await send_modlog(self.bot, ctx.guild, "Timeout retiré", f"Membre : {member.mention}\nModérateur : {ctx.author.mention}\nMotif : {reason}")
-        await ctx.send(view=V2Panel("Timeout retiré", f"Le timeout de {member.mention} a été retiré."))
-
     @commands.command(
         name="clear",
         help="Supprime le nombre de messages indiqué dans le salon actuel. Syntaxe : clear [membre] <nombre>. Si un membre est précisé, seuls ses messages sont supprimés."
