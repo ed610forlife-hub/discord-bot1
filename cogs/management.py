@@ -39,7 +39,7 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
                    f"**Utilisation :** `{invocation}`"]
         if command.aliases:
             details.append(f"**Alias :** {', '.join(f'`{prefix}{alias}`' for alias in command.aliases)}")
-        groups.setdefault(category, []).append("\\n".join(details))
+        groups.setdefault(category, []).append("\n".join(details))
     pages: list[tuple[str, list[str]]] = []
     for category, entries in groups.items():
         entries.sort()
