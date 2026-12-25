@@ -210,6 +210,69 @@ class Mute(commands.Cog):
         await send_modlog(self.bot, ctx.guild, "Sourdine retirée", f"Membre : {member.mention}\nModérateur : {ctx.author.mention}\nMotif : {reason}")
         await ctx.send(view=V2Panel("Sourdine retirée", f"Le rôle Muted a été retiré à {member.mention}."))
 
+    @commands.command(name="unmuteall")
+    @permission_level(8)
+    @commands.guild_only()
+    @commands.bot_has_permissions(manage_roles=True)
+    async def unmuteall(self, ctx: commands.Context):
+        """Retire le rôle Muted à tous les membres du serveur."""
+        role = self._mute_role(ctx.guild)
+        if role is None:
+            await ctx.send(view=V2Panel("Rôle introuvable", "Aucun rôle Muted n'existe sur ce serveur."))
+            return
+        if role >= ctx.guild.me.top_role:
+            await ctx.send(view=V2Panel("Hiérarchie insuffisante", "Place le rôle du bot au-dessus du rôle Muted."))
+            return
+
+        removed = 0
+        failed = 0
+        try:
+            async for member in ctx.guild.fetch_members(limit=None):
+                if role not in member.roles:
+                    continue
+                try:
+                    await member.remove_roles(role, reason=f"Unmuteall par {ctx.author}")
+                    removed += 1
+                except discord.Forbidden:
+                    failed += 1
+                except discord.HTTPException:
+                    failed += 1
+        except discord.HTTPException:
+            logging.exception("Impossible de récupérer tous les membres pour unmuteall")
+            await ctx.send(view=V2Panel("Opération interrompue", "Discord n'a pas permis de récupérer la liste complète des membres. Réessaie plus tard."))
+            return
+
+        # Ne supprimer les échéances que si le rôle a bien été retiré de tous
+        # les membres traités. Les lignes restantes restent utiles si une
+        # attribution a échoué et pourront être retentées à l'expiration.
+        if failed == 0:
+            await self.bot.db.connection.execute(
+                "DELETE FROM temp_mutes WHERE guild_id=?", (ctx.guild.id,)
+            )
+        else:
+            # Les membres encore mutés gardent leur échéance enregistrée.
+            async with self.bot.db.connection.execute(
+                "SELECT user_id FROM temp_mutes WHERE guild_id=?", (ctx.guild.id,)
+            ) as cursor:
+                scheduled = await cursor.fetchall()
+            for row in scheduled:
+                member = ctx.guild.get_member(int(row["user_id"]))
+                if member is None or role not in member.roles:
+                    await self.bot.db.connection.execute(
+                        "DELETE FROM temp_mutes WHERE guild_id=? AND user_id=?",
+                        (ctx.guild.id, int(row["user_id"]))
+                    )
+        await self.bot.db.connection.commit()
+
+        await send_modlog(
+            self.bot, ctx.guild, "Sourdine générale retirée",
+            f"Modérateur : {ctx.author.mention}\\nMembres démutes : {removed}\\nÉchecs : {failed}"
+        )
+        await ctx.send(view=V2Panel(
+            "Unmuteall terminé",
+            f"**{removed}** membre(s) démute(s).\\nÉchecs : **{failed}**."
+        ), allowed_mentions=discord.AllowedMentions.none())
+
     @commands.Cog.listener()
     async def on_guild_channel_create(self, channel):
         role = self._mute_role(channel.guild)
