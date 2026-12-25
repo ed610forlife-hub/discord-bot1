@@ -26,9 +26,16 @@ class MentionAI(commands.Cog):
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        self.api_key = os.getenv("OPENAI_API_KEY")
-        self.model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
-        self.client = AsyncOpenAI(api_key=self.api_key) if self.api_key else None
+        self.api_key = os.getenv("GROQ_API_KEY")
+        self.model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+        self.client = (
+            AsyncOpenAI(
+                api_key=self.api_key,
+                base_url="https://api.groq.com/openai/v1",
+            )
+            if self.api_key
+            else None
+        )
         self.cooldowns: dict[int, float] = {}
         self.histories: dict[int, deque[dict[str, str]]] = defaultdict(
             lambda: deque(maxlen=10)
@@ -42,10 +49,9 @@ class MentionAI(commands.Cog):
         if self.bot.user not in message.mentions:
             return
 
-        # No API request is made unless the bot was explicitly mentioned.
         if self.client is None:
             await message.reply(
-                "L'IA n'est pas encore configurée. Ajoute OPENAI_API_KEY "
+                "L'IA n'est pas encore configurée. Ajoute GROQ_API_KEY "
                 "dans les variables d'environnement du service.",
                 mention_author=False,
                 allowed_mentions=discord.AllowedMentions.none(),
@@ -57,7 +63,7 @@ class MentionAI(commands.Cog):
         if now - last_used < 3:
             return
 
-        content = re.sub(r"<@!?\d+>", "", message.content).strip()
+        content = re.sub(r"<@!?\\d+>", "", message.content).strip()
         if not content and message.attachments:
             content = "Le membre a envoyé une pièce jointe sans texte. Demande-lui de décrire son contenu."
         if not content:
@@ -90,7 +96,7 @@ class MentionAI(commands.Cog):
                 if not answer:
                     answer = "Je n'ai pas réussi à formuler une réponse. Réessaie."
             except Exception:
-                log.exception("Erreur lors de l'appel à l'API OpenAI")
+                log.exception("Erreur lors de l'appel à l'API Groq")
                 await message.reply(
                     "Je rencontre un problème pour répondre. Réessaie dans un instant.",
                     mention_author=False,
