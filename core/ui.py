@@ -4,15 +4,12 @@ import discord
 from discord import ui
 from discord.ext import commands
 
-DARK_ACCENT = discord.Colour.from_rgb(75, 75, 82)
-ALERT_ACCENT = discord.Colour.from_rgb(237, 82, 91)
-
 
 class V2Panel(ui.LayoutView):
-    def __init__(self, title: str, body: str, *, accent: discord.Colour = ALERT_ACCENT):
+    def __init__(self, title: str, body: str):
         super().__init__(timeout=180)
-        container = ui.Container(accent_colour=accent)
-        container.add_item(ui.TextDisplay(f"⚠️ **{title}**"))
+        container = ui.Container()
+        container.add_item(ui.TextDisplay(f"**{title}**"))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(body))
         self.add_item(container)
@@ -43,7 +40,7 @@ class HelpPanel(ui.LayoutView):
 
     def _render(self):
         title, lines = self.categories[self.index]
-        container = ui.Container(accent_colour=DARK_ACCENT)
+        container = ui.Container()
         body = "\n\n".join(lines)
         content = f"**Centre d'aide**\n\n**{title}**\n\n{body}\n\nCatégorie **{self.index + 1}/{len(self.categories)}**"
         if len(content) > 3900:
