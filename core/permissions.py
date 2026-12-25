@@ -3,8 +3,6 @@ from __future__ import annotations
 from discord.ext import commands
 
 
-# Commandes visibles sur la capture fournie. Les commandes non encore développées
-# seront ajoutées ici au fur et à mesure, sans inventer les niveaux manquants.
 PERMISSION_COMMANDS: dict[int, list[str]] = {
     1: [
         "help", "helpall", "perms", "ping", "botinfo", "invite", "serverinfo",
@@ -55,6 +53,11 @@ async def get_member_level(ctx: commands.Context) -> int:
 
     if await bot.db.is_blacklisted(ctx.guild.id, ctx.author.id):
         return 0
+
+    # Les membres Trust disposent de tous les niveaux de commandes.
+    if await bot.db.is_trusted(ctx.guild.id, ctx.author.id):
+        return 9
+
     role_levels = await bot.db.get_role_levels(ctx.guild.id)
     member_role_ids = {role.id for role in getattr(ctx.author, "roles", [])}
     levels = [level for level, role_id in role_levels.items() if role_id in member_role_ids]
