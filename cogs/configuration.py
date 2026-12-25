@@ -42,7 +42,8 @@ class Configuration(commands.Cog):
     async def setwelcome(self, ctx: commands.Context):
         config = await self.bot.db.get_welcome(ctx.guild.id)
         panel = WelcomePanel(self.bot, ctx.guild, ctx.author.id, config)
-        await ctx.send(view=panel)
+        panel.panel_message = await ctx.send(view=panel)
+
     @commands.command(name="removewelcome")
     @permission_level(8)
     @commands.guild_only()
