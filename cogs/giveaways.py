@@ -199,7 +199,7 @@ class GiveawayJoinView(ui.View):
     @ui.button(label="Participer", emoji="🎁", style=discord.ButtonStyle.primary,
                custom_id="crowbots:giveaway:join")
     async def join(self, interaction: discord.Interaction, button: ui.Button):
-        await self.cog.add_entry(self.message_id, interaction.user.id)
+        await self.cog.add_entry(interaction.message.id, interaction.user.id)
         await interaction.response.send_message("Ta participation est enregistrée 🎁", ephemeral=True)
 
 
