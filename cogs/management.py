@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-import discord\nfrom discord.ext import commands
+import discord
+from discord.ext import commands
 
 from core.permissions import PERMISSION_COMMANDS, get_member_level, permission_level
 from core.ui import HelpPanel, PermissionsPanel, V2Panel
