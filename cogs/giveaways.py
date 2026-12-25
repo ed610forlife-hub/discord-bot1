@@ -276,32 +276,36 @@ class Giveaways(commands.Cog):
 
     @tasks.loop(seconds=15)
     async def finish_due(self):
-        await self.bot.wait_until_ready()
-        assert self.bot.db.connection is not None
-        async with self.bot.db.connection.execute(
-            "SELECT * FROM giveaways WHERE status='active' AND ends_at<=?",
-            (discord.utils.utcnow().isoformat(),)
-        ) as cur:
-            rows = await cur.fetchall()
-        for row in rows:
-            try:
-                await self.finish_one(dict(row))
-            except Exception:
-                logging.exception("Échec du tirage du giveaway %s", row["message_id"])
+        try:
+            assert self.bot.db.connection is not None
+            async with self.bot.db.connection.execute(
+                "SELECT * FROM giveaways WHERE status='active' AND ends_at<=?",
+                (discord.utils.utcnow().isoformat(),)
+            ) as cur:
+                rows = await cur.fetchall()
+            for row in rows:
+                try:
+                    await self.finish_one(dict(row))
+                except Exception:
+                    logging.exception("Échec du tirage du giveaway %s", row["message_id"])
+        except Exception:
+            logging.exception("Erreur dans la vérification des giveaways terminés")
 
     async def finish_one(self, giveaway: dict):
         assert self.bot.db.connection is not None
-        await self.bot.db.connection.execute(
-            "UPDATE giveaways SET status='finished' WHERE message_id=? AND status='active'",
-            (giveaway["message_id"],)
-        )
-        await self.bot.db.connection.commit()
         channel = self.bot.get_channel(giveaway["channel_id"])
         if not isinstance(channel, discord.TextChannel):
             return
         try:
             message = await channel.fetch_message(giveaway["message_id"])
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+        except discord.NotFound:
+            await self.bot.db.connection.execute(
+                "UPDATE giveaways SET status='finished' WHERE message_id=?", (giveaway["message_id"],)
+            )
+            await self.bot.db.connection.commit()
+            return
+        except (discord.Forbidden, discord.HTTPException):
+            logging.warning("Impossible de récupérer le message du giveaway %s ; nouvel essai prévu.", giveaway["message_id"])
             return
         entries = set(json.loads(giveaway["entries"]))
         if not giveaway["button_mode"]:
@@ -327,6 +331,11 @@ class Giveaways(commands.Cog):
             await message.edit(embed=embed, view=None)
         except (discord.HTTPException, IndexError):
             pass
+        await self.bot.db.connection.execute(
+            "UPDATE giveaways SET status='finished' WHERE message_id=? AND status='active'",
+            (giveaway["message_id"],)
+        )
+        await self.bot.db.connection.commit()
 
     @finish_due.before_loop
     async def before_finish_due(self):
