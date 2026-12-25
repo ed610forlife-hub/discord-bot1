@@ -30,6 +30,7 @@ class Community(commands.Cog):
             await channel.send(content=message, allowed_mentions=allowed_mentions)
         except (discord.Forbidden, discord.HTTPException):
             pass
+
     @commands.command(name="avatar", aliases=["pic"])
     async def avatar(self, ctx: commands.Context, member: discord.Member | None = None):
         user = member or ctx.author
