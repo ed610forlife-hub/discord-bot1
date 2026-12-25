@@ -109,17 +109,30 @@ class Moderation(commands.Cog):
         await send_modlog(self.bot, ctx.guild, "Timeout retiré", f"Membre : {member.mention}\nModérateur : {ctx.author.mention}\nMotif : {reason}")
         await ctx.send(view=V2Panel("Timeout retiré", f"Le timeout de {member.mention} a été retiré."))
 
-    @commands.command(name="purge", aliases=["clear"])
+    @commands.command(
+        name="clear",
+        help="Supprime le nombre de messages indiqué dans le salon actuel. Si un membre est précisé, seuls ses messages sont supprimés."
+    )
     @permission_level(4)
     @commands.guild_only()
     @commands.bot_has_permissions(manage_messages=True)
-    async def purge(self, ctx: commands.Context, amount: int):
+    async def clear(self, ctx: commands.Context, amount: int, member: discord.Member | None = None):
         if not 1 <= amount <= 100:
             await ctx.send(view=V2Panel("Quantité invalide", "Choisis un nombre entre 1 et 100."))
             return
-        deleted = await ctx.channel.purge(limit=amount + 1)
-        await send_modlog(self.bot, ctx.guild, "Messages supprimés", f"Salon : {ctx.channel.mention}\nModérateur : {ctx.author.mention}\nNombre : {len(deleted) - 1}")
-        confirmation = await ctx.send(view=V2Panel("Nettoyage effectué", f"{len(deleted) - 1} message(s) supprimé(s)."))
+
+        def eligible(message: discord.Message) -> bool:
+            return message.id != ctx.message.id and (member is None or message.author.id == member.id)
+
+        deleted = await ctx.channel.purge(limit=1000, check=eligible, bulk=True)
+        target = f" de {member.mention}" if member else ""
+        await send_modlog(
+            self.bot, ctx.guild, "Messages supprimés",
+            f"Salon : {ctx.channel.mention}\\nModérateur : {ctx.author.mention}\\nNombre : {len(deleted)}{target}"
+        )
+        confirmation = await ctx.send(
+            view=V2Panel("Nettoyage effectué", f"**{len(deleted)}** message(s){target} supprimé(s).")
+        )
         await confirmation.delete(delay=5)
 
     @commands.command(name="nick")
@@ -203,39 +216,6 @@ class Moderation(commands.Cog):
             f"Membre : <@{row['user_id']}>\\nType : **{row['kind']}**\\nMotif : {row['reason']}\\n"
             f"Modérateur : <@{row['moderator_id']}>\\nDate : {row['created_at']}\\nActive : {bool(row['active'])}"))
 
-
-    @commands.command(name="purgeuser")
-    @permission_level(4)
-    @commands.guild_only()
-    @commands.bot_has_permissions(manage_messages=True)
-    async def purgeuser(self, ctx: commands.Context, member: discord.Member, amount: int = 100):
-        if not 1 <= amount <= 100:
-            await ctx.send(view=V2Panel("Quantité invalide", "Choisis entre 1 et 100."))
-            return
-        deleted = await ctx.channel.purge(limit=amount, check=lambda m: m.author.id == member.id)
-        await ctx.send(view=V2Panel("Nettoyage effectué", f"{len(deleted)} message(s) de {member.mention} supprimé(s)."), delete_after=5)
-
-    @commands.command(name="purgebots")
-    @permission_level(5)
-    @commands.guild_only()
-    @commands.bot_has_permissions(manage_messages=True)
-    async def purgebots(self, ctx: commands.Context, amount: int = 100):
-        if not 1 <= amount <= 100:
-            await ctx.send(view=V2Panel("Quantité invalide", "Choisis entre 1 et 100."))
-            return
-        deleted = await ctx.channel.purge(limit=amount, check=lambda m: m.author.bot)
-        await ctx.send(view=V2Panel("Nettoyage effectué", f"{len(deleted)} message(s) de bot supprimé(s)."), delete_after=5)
-
-    @commands.command(name="purgecontains")
-    @permission_level(5)
-    @commands.guild_only()
-    @commands.bot_has_permissions(manage_messages=True)
-    async def purgecontains(self, ctx: commands.Context, amount: int, *, phrase: str):
-        if not 1 <= amount <= 100 or not phrase:
-            await ctx.send(view=V2Panel("Utilisation", "Utilise `&purgecontains <1-100> <texte>`."))
-            return
-        deleted = await ctx.channel.purge(limit=amount, check=lambda m: phrase.casefold() in m.content.casefold())
-        await ctx.send(view=V2Panel("Nettoyage effectué", f"{len(deleted)} message(s) contenant le texte ont été supprimés."), delete_after=5)
 
     @commands.command(name="warncount")
     @permission_level(3)
