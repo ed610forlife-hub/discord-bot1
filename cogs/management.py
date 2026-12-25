@@ -37,6 +37,7 @@ HELP_DESCRIPTIONS = {
     "mute": "Applique une sourdine permanente avec le rôle Muted.",
     "tempmute": "Applique une sourdine temporaire avec une durée en s, m, h, d ou j.",
     "rolemute": "Crée et configure le rôle Muted sur tous les salons.",
+    "unmuteall": "Retire le rôle Muted à tous les membres du serveur.",
     "unmute": "Retire le timeout d'un membre.",
     "clear": "Supprime jusqu’à 1000 messages. Syntaxe : clear [membre] <nombre>. Le membre est facultatif.",
     "nick": "Modifie le surnom d'un membre.",
