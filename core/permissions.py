@@ -28,7 +28,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
         "setchannelname", "createchannel", "createvoice", "createcategory",
         "rolehoist", "rolementionable", "renamechannel", "clonechannel", "setnsfw",
         "roleposition", "channelposition", "ticketadd", "ticketremove", "ticketrename",
-        "ticketclaim", "tickettranscript", "rolemute",
+        "ticketclaim", "tickettranscript", "rolemute", "unmuteall",
     ],
     9: ["setpermrole", "setprefix", "backup", "backuprestore", "deletechannel", "softban", "hackban"],
 }
