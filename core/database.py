@@ -104,6 +104,15 @@ class Database:
         )
         await self.connection.commit()
 
+    async def set_prefix(self, guild_id: int, prefix: str) -> None:
+        assert self.connection is not None
+        await self.connection.execute(
+            "INSERT INTO guild_settings(guild_id, prefix) VALUES (?, ?) "
+            "ON CONFLICT(guild_id) DO UPDATE SET prefix=excluded.prefix",
+            (guild_id, prefix),
+        )
+        await self.connection.commit()
+
     async def get_settings(self, guild_id: int) -> dict:
         assert self.connection is not None
         async with self.connection.execute(
