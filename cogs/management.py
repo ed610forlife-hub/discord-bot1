@@ -1,10 +1,41 @@
 from __future__ import annotations
 
-import discord
-from discord.ext import commands
+import discord\nfrom discord.ext import commands
 
 from core.permissions import PERMISSION_COMMANDS, get_member_level, permission_level
-from core.ui import PermissionsPanel, V2Panel
+from core.ui import HelpPanel, PermissionsPanel, V2Panel
+
+
+def make_help_categories(bot: commands.Bot, level: int):
+    groups: dict[str, list[str]] = {}
+    labels = {
+        "moderation": "Modération",
+        "logging_config": "Journalisation",
+        "protection": "Protection",
+        "advanced_protection": "Protection avancée",
+        "configuration": "Configuration",
+        "roles": "Gestion des rôles",
+        "community": "Communauté",
+        "tickets": "Tickets",
+        "backup": "Sauvegardes",
+        "utility": "Utilitaires",
+        "management": "Gestion du bot",
+    }
+    for command in bot.walk_commands():
+        if command.hidden:
+            continue
+        root_name = command.qualified_name.split(" ")[0]
+        required = next((lvl for lvl, names in PERMISSION_COMMANDS.items()
+                         if root_name in names or command.name in names), 1)
+        if required > level:
+            continue
+        module = command.cog.__class__.__module__.rsplit(".", 1)[-1] if command.cog else "other"
+        category = labels.get(module, "Autres commandes")
+        entry = f"**&{command.qualified_name}**"
+        if command.short_doc:
+            entry += f" : {command.short_doc}"
+        groups.setdefault(category, []).append(entry)
+    return [(name, sorted(lines)) for name, lines in groups.items()]
 
 
 class Management(commands.Cog):
@@ -20,19 +51,7 @@ class Management(commands.Cog):
     @permission_level(1)
     async def helpall(self, ctx: commands.Context):
         level = await get_member_level(ctx)
-        visible = []
-        for permission, names in PERMISSION_COMMANDS.items():
-            if permission <= level and names:
-                for name in names:
-                    # N'affiche que les commandes réellement chargées dans le bot.
-                    if self.bot.get_command(name) is not None:
-                        visible.append(f"`{name}`")
-        body = (
-            f"Niveau de permission : **{level}/9**\n\n"
-            + (", ".join(visible) if visible else "Aucune commande configurée pour ce niveau.")
-            + "\n\nUtilise `&perms` pour consulter la répartition des permissions."
-        )
-        await ctx.send(view=V2Panel("Commandes accessibles", body))
+        await ctx.send(view=HelpPanel(ctx, make_help_categories(self.bot, level)))
 
     @commands.command(name="setpermrole")
     @permission_level(9)

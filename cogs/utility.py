@@ -3,7 +3,7 @@ from __future__ import annotations
 import discord
 from discord.ext import commands
 
-from core.ui import V2Panel
+from core.ui import HelpPanel, V2Panel
 
 
 class Utility(commands.Cog):

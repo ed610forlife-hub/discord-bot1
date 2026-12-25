@@ -59,13 +59,8 @@ class Configuration(commands.Cog):
         if not 1 <= len(prefix) <= 5 or any(ch.isspace() for ch in prefix):
             await ctx.send(view=V2Panel("Préfixe invalide", "Choisis entre 1 et 5 caractères sans espace."))
             return
-        assert self.bot.db.connection is not None
-        await self.bot.db.connection.execute(
-            "INSERT INTO guild_settings(guild_id, prefix) VALUES (?, ?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET prefix=excluded.prefix",
-            (ctx.guild.id, prefix))
-        await self.bot.db.connection.commit()
-        self.bot.prefix_cache[ctx.guild.id] = prefix
+        await self.bot.db.set_prefix(ctx.guild.id, prefix)
+        self.bot.prefix_cache.pop(ctx.guild.id, None)
         await ctx.send(view=V2Panel("Préfixe modifié", f"Le nouveau préfixe est `{prefix}`. Il est actif immédiatement sur ce serveur."))
 
     @commands.command(name="roleinfo")
