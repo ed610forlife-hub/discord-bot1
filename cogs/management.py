@@ -150,7 +150,7 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
             short_description = short_description[:87].rstrip() + '...'
         short_invocation = invocation if len(invocation) <= 75 else invocation[:72].rstrip() + '...'
         aliases = ' · Alias : ' + ', '.join(prefix + alias for alias in command.aliases) if command.aliases else ''
-        details = f'**{prefix}{command.qualified_name}** · {short_description} · `{short_invocation}`{aliases}
+        details = f'**{prefix}{command.qualified_name}** · {short_description} · `{short_invocation}`{aliases}'
         groups.setdefault(category, []).append(details)
     return [(category, sorted(entries)) for category, entries in groups.items()]
 
