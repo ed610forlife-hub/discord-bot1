@@ -67,6 +67,48 @@ class RaidBanConfirmView(discord.ui.View):
             pass
 
 
+class UnbanAllConfirmView(discord.ui.View):
+    def __init__(self, ctx: commands.Context, entries: list):
+        super().__init__(timeout=60)
+        self.ctx = ctx
+        self.entries = entries
+        self.message = None
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Seule la personne ayant lancé la commande peut confirmer.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Confirmer tous les débannissements", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer()
+        success = failed = 0
+        for entry in self.entries:
+            try:
+                await self.ctx.guild.unban(entry.user, reason=f"Débannissement massif confirmé par {self.ctx.author} ({self.ctx.author.id})")
+                success += 1
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                failed += 1
+        for child in self.children:
+            child.disabled = True
+        await interaction.edit_original_response(content=f"Débannissement massif terminé : **{success}** utilisateur(s) débanni(s), **{failed}** échec(s).", embed=None, view=self)
+
+    @discord.ui.button(label="Annuler", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        for child in self.children:
+            child.disabled = True
+        await interaction.response.edit_message(content="Débannissement massif annulé. Aucun utilisateur n'a été débanni.", embed=None, view=self)
+
+    async def on_timeout(self):
+        for child in self.children:
+            child.disabled = True
+        try:
+            await self.message.edit(content="Confirmation expirée. Aucun utilisateur n'a été débanni.", embed=None, view=self)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException, AttributeError):
+            pass
+
+
 class Moderation(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -230,6 +272,35 @@ class Moderation(commands.Cog):
         await ctx.guild.unban(user, reason=f"{ctx.author} : {reason}")
         await send_modlog(self.bot, ctx.guild, "Débannissement", f"Utilisateur : {user} (`{user.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
         await ctx.send(view=V2Panel("Débannissement effectué", f"{user} a été débanni."))
+
+    @commands.command(name="unbanall")
+    @commands.guild_only()
+    @commands.bot_has_permissions(ban_members=True)
+    async def unbanall(self, ctx: commands.Context):
+        """Débannit tous les utilisateurs après confirmation."""
+        if ctx.author.id != ctx.guild.owner_id and not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du serveur ou du bot."))
+            return
+        try:
+            entries = [entry async for entry in ctx.guild.bans(limit=None)]
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.send(view=V2Panel("Erreur", "Impossible de récupérer la liste des bannissements."))
+            return
+        if not entries:
+            await ctx.send(view=V2Panel("Aucun bannissement", "La liste des utilisateurs bannis est déjà vide."))
+            return
+        view = UnbanAllConfirmView(ctx, entries)
+        embed = discord.Embed(
+            title="⚠️ Confirmation du débannissement massif",
+            description=(
+                f"**{len(entries)}** utilisateur(s) seront débannis de ce serveur.\n\n"
+                "Cette action retirera tous les bannissements Discord de ce serveur.\n"
+                "**Vérifie soigneusement avant de confirmer.**"
+            ),
+            colour=discord.Colour.orange()
+        )
+        view.message = await ctx.send(embed=embed, view=view)
+
 
     @commands.command(
         name="clear",
