@@ -45,6 +45,10 @@ async def get_member_level(ctx: commands.Context) -> int:
         return 0
 
     bot = ctx.bot
+    # Seul le propriétaire du bot bénéficie du Trust automatique.
+    if await bot.is_owner(ctx.author):
+        return 9
+
     if await bot.db.is_blacklisted(ctx.guild.id, ctx.author.id):
         return 0
 
