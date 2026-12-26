@@ -211,8 +211,10 @@ class RoleTools(commands.Cog):
         self.bot = bot
 
     def _can_manage(self, ctx: commands.Context, role: discord.Role) -> bool:
-        return (ctx.author.id == ctx.guild.owner_id or
-                (role != ctx.guild.default_role and not role.managed and role < ctx.author.top_role and role < ctx.guild.me.top_role))
+        # Même le propriétaire du serveur ne peut pas dépasser la hiérarchie du bot.
+        if role == ctx.guild.default_role or role.managed or role >= ctx.guild.me.top_role:
+            return False
+        return ctx.author.id == ctx.guild.owner_id or role < ctx.author.top_role
 
     @commands.command(name="rolepanel")
     @commands.guild_only()
@@ -227,7 +229,17 @@ class RoleTools(commands.Cog):
         if not self._can_manage(ctx, role):
             await ctx.send(view=V2Panel("Action refusée", "Hiérarchie de rôles insuffisante."))
             return
-        await member.add_roles(role, reason=f"Ajouté par {ctx.author}")
+        try:
+            await member.add_roles(role, reason=f"Ajouté par {ctx.author}")
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Permission insuffisante", "Discord refuse l'attribution. Vérifie que le rôle de CrowBots est placé au-dessus de « friends » et qu'il possède la permission **Gérer les rôles**."))
+            return
+        except discord.NotFound:
+            await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle n'existe plus sur ce serveur."))
+            return
+        except discord.HTTPException as error:
+            await ctx.send(view=V2Panel("Erreur Discord", f"Discord n'a pas pu attribuer le rôle (code HTTP {error.status}). Réessaie."))
+            return
         await ctx.send(view=V2Panel("Rôle ajouté", f"{role.mention} ajouté à {member.mention}."))
 
     @commands.command(name="removerole", aliases=["role-remove"])
@@ -237,7 +249,17 @@ class RoleTools(commands.Cog):
         if not self._can_manage(ctx, role):
             await ctx.send(view=V2Panel("Action refusée", "Hiérarchie de rôles insuffisante."))
             return
-        await member.remove_roles(role, reason=f"Retiré par {ctx.author}")
+        try:
+            await member.remove_roles(role, reason=f"Retiré par {ctx.author}")
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Permission insuffisante", "Discord refuse le retrait. Vérifie la permission **Gérer les rôles** et la position du rôle de CrowBots."))
+            return
+        except discord.NotFound:
+            await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle n'existe plus sur ce serveur."))
+            return
+        except discord.HTTPException as error:
+            await ctx.send(view=V2Panel("Erreur Discord", f"Discord n'a pas pu retirer le rôle (code HTTP {error.status}). Réessaie."))
+            return
         await ctx.send(view=V2Panel("Rôle retiré", f"{role.mention} retiré à {member.mention}."))
 
     @commands.command(name="create")
