@@ -52,7 +52,7 @@ HELP_DESCRIPTIONS = {
     "unwarn": "Désactive une sanction enregistrée.",
     "antispam": "Active ou désactive la protection anti-spam.",
     "addrole": "Attribue un rôle à un membre.",
-    "removerole": "Retire un rôle à un membre.",
+    "delrole": "Retire un rôle à un membre en utilisant son nom, sa mention ou son ID.",
     "create": "Crée un nouveau rôle sur le serveur.",
     "deleterole": "Supprime un rôle du serveur.",
     "rolecolor": "Modifie la couleur d'un rôle.",
