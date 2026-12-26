@@ -260,10 +260,10 @@ class RoleTools(commands.Cog):
             return
         await ctx.send(view=V2Panel("Rôle ajouté", f"{role.mention} ajouté à {member.mention}."))
 
-    @commands.command(name="removerole", aliases=["role-remove"])
+    @commands.command(name="delrole", aliases=["removerole", "role-remove"])
     @permission_level(5)
     @commands.guild_only()
-    async def removerole(self, ctx: commands.Context, member: discord.Member, *, role_name: str):
+    async def delrole(self, ctx: commands.Context, member: discord.Member, *, role_name: str):
         role = self._resolve_role(ctx.guild, role_name)
         if role is None:
             await ctx.send(view=V2Panel("Rôle introuvable", f"Aucun rôle ne correspond exactement à **{discord.utils.escape_markdown(role_name)}**. Tu peux utiliser son nom, sa mention ou son ID."))
