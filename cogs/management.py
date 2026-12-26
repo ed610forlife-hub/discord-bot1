@@ -33,6 +33,7 @@ HELP_DESCRIPTIONS = {
     "kick": "Expulse un membre du serveur.",
     "ban": "Bannit un membre du serveur.",
     "unban": "Lève le bannissement d'un utilisateur.",
+    "unbanall": "Débannit tous les utilisateurs après confirmation du propriétaire.",
     "mute": "Applique une sourdine permanente avec le rôle Muted.",
     "tempmute": "Applique une sourdine temporaire avec une durée en s, m, h, d ou j.",
     "rolemute": "Crée et configure le rôle Muted sur tous les salons.",
