@@ -216,6 +216,20 @@ class RoleTools(commands.Cog):
             return False
         return ctx.author.id == ctx.guild.owner_id or role < ctx.author.top_role
 
+    def _resolve_role(self, guild: discord.Guild, value: str) -> discord.Role | None:
+        """Résout un rôle depuis une mention, un ID ou son nom exact (espaces compris)."""
+        value = value.strip()
+        role_id = None
+        if value.startswith("<@&") and value.endswith(">"):
+            value = value[3:-1]
+        if value.isdigit():
+            role_id = int(value)
+            role = guild.get_role(role_id)
+            if role is not None:
+                return role
+        matches = [role for role in guild.roles if role.name.casefold() == value.casefold()]
+        return matches[0] if len(matches) == 1 else None
+
     @commands.command(name="rolepanel")
     @commands.guild_only()
     @permission_level(2)
@@ -225,7 +239,11 @@ class RoleTools(commands.Cog):
     @commands.command(name="addrole", aliases=["roleadd"])
     @permission_level(5)
     @commands.guild_only()
-    async def addrole(self, ctx: commands.Context, member: discord.Member, role: discord.Role):
+    async def addrole(self, ctx: commands.Context, member: discord.Member, *, role_name: str):
+        role = self._resolve_role(ctx.guild, role_name)
+        if role is None:
+            await ctx.send(view=V2Panel("Rôle introuvable", f"Aucun rôle ne correspond exactement à **{discord.utils.escape_markdown(role_name)}**. Tu peux utiliser son nom, sa mention ou son ID."))
+            return
         if not self._can_manage(ctx, role):
             await ctx.send(view=V2Panel("Action refusée", "Hiérarchie de rôles insuffisante."))
             return
@@ -245,7 +263,11 @@ class RoleTools(commands.Cog):
     @commands.command(name="removerole", aliases=["role-remove"])
     @permission_level(5)
     @commands.guild_only()
-    async def removerole(self, ctx: commands.Context, member: discord.Member, role: discord.Role):
+    async def removerole(self, ctx: commands.Context, member: discord.Member, *, role_name: str):
+        role = self._resolve_role(ctx.guild, role_name)
+        if role is None:
+            await ctx.send(view=V2Panel("Rôle introuvable", f"Aucun rôle ne correspond exactement à **{discord.utils.escape_markdown(role_name)}**. Tu peux utiliser son nom, sa mention ou son ID."))
+            return
         if not self._can_manage(ctx, role):
             await ctx.send(view=V2Panel("Action refusée", "Hiérarchie de rôles insuffisante."))
             return
