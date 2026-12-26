@@ -17,7 +17,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
     5: ["addrole", "removerole", "announce", "annonce", "say", "giveaway", "gaw"],
     6: ["adminlist", "allbots"],
     7: ["ban", "unban", "slowmode", "rolecolor", "deleterole", "deafen", "undeafen",
-        "voicekick", "unwarn"],
+        "voicekick", "unwarn", "unbanall"],
     8: [
         "antispam", "bl", "unbl", "blist", "trust", "trust add",
         "trust remove", "trust list", "protect", "protect on", "protect off",
@@ -45,12 +45,6 @@ async def get_member_level(ctx: commands.Context) -> int:
         return 0
 
     bot = ctx.bot
-    owner_id = getattr(bot, "owner_id", 0)
-    if owner_id and ctx.author.id == owner_id:
-        return 9
-    if ctx.author.id == ctx.guild.owner_id:
-        return 9
-
     if await bot.db.is_blacklisted(ctx.guild.id, ctx.author.id):
         return 0
 
