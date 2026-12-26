@@ -176,10 +176,31 @@ class Management(commands.Cog):
     @commands.command(name="setpermrole")
     @permission_level(9)
     @commands.guild_only()
-    async def setpermrole(self, ctx: commands.Context, level: int, role: discord.Role):
+    async def setpermrole(self, ctx: commands.Context, first: str, second: str):
+        # Accepte les deux syntaxes : setpermrole @role 8 et setpermrole 8 @role.
+        if first.isdigit():
+            level_text, role_text = first, second
+        elif second.isdigit():
+            role_text, level_text = first, second
+        else:
+            await ctx.send(view=V2Panel("Utilisation incorrecte", "Syntaxe : `+setpermrole @role 8` ou `+setpermrole 8 @role`."))
+            return
+
+        try:
+            level = int(level_text)
+        except ValueError:
+            await ctx.send(view=V2Panel("Niveau invalide", "Le niveau doit être un nombre entre 1 et 9."))
+            return
         if not 1 <= level <= 9:
             await ctx.send(view=V2Panel("Configuration impossible", "Le niveau doit être compris entre 1 et 9."))
             return
+
+        try:
+            role = await commands.RoleConverter().convert(ctx, role_text)
+        except commands.BadArgument:
+            await ctx.send(view=V2Panel("Rôle introuvable", f"Impossible de trouver le rôle `{discord.utils.escape_markdown(role_text)}`. Utilise sa mention, son ID ou son nom exact."))
+            return
+
         await self.bot.db.set_role_level(ctx.guild.id, level, role.id)
         await ctx.send(view=V2Panel("Permission configurée", f"Le rôle {role.mention} est maintenant associé à la permission **{level}**."))
 
