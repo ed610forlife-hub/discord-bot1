@@ -39,8 +39,8 @@ class AdvancedProtection(commands.Cog):
         if not await self.bot.is_owner(ctx.author):
             await ctx.send(view=V2Panel("Accès refusé", "Seul le propriétaire du bot peut ajouter des membres à la liste Trust."))
             return
-        if await self._is_owner(member):
-            await ctx.send(view=V2Panel("Trust", "Le propriétaire est déjà considéré comme fiable."))
+        if await self.bot.is_owner(member):
+            await ctx.send(view=V2Panel("Trust", "Le propriétaire du bot est déjà considéré comme fiable."))
             return
         await self.bot.db.trust_user(ctx.guild.id, member.id, ctx.author.id)
         await ctx.send(view=V2Panel("Trust ajouté", f"{member.mention} est maintenant dans la liste de confiance."))
