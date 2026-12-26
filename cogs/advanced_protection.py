@@ -36,6 +36,9 @@ class AdvancedProtection(commands.Cog):
     @trust.command(name="add")
     @permission_level(8)
     async def trust_add(self, ctx: commands.Context, member: discord.Member):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Seul le propriétaire du bot peut ajouter des membres à la liste Trust."))
+            return
         if await self._is_owner(member):
             await ctx.send(view=V2Panel("Trust", "Le propriétaire est déjà considéré comme fiable."))
             return
