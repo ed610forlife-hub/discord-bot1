@@ -633,43 +633,139 @@ class AntiRaidPanelCog(commands.Cog):
                 pass
             await self.alert(member.guild, "Creation limit", f"Compte récent expulsé : {member}.")
 
-    @commands.Cog.listener()
+    async def restore_deleted_channel(self, channel):
+        guild = channel.guild
+        common = {
+            "name": channel.name,
+            "overwrites": channel.overwrites,
+            "category": channel.category,
+            "position": channel.position,
+            "reason": "Anti-raid : restauration d'un salon supprimé",
+        }
+        try:
+            if isinstance(channel, discord.CategoryChannel):
+                await guild.create_category(**{k: v for k, v in common.items() if k != "category"})
+            elif isinstance(channel, discord.TextChannel):
+                await guild.create_text_channel(
+                    topic=channel.topic, nsfw=channel.nsfw,
+                    slowmode_delay=channel.slowmode_delay, **common
+                )
+            elif isinstance(channel, discord.VoiceChannel):
+                await guild.create_voice_channel(
+                    bitrate=channel.bitrate, user_limit=channel.user_limit,
+                    rtc_region=channel.rtc_region, video_quality_mode=channel.video_quality_mode,
+                    **common
+                )
+            else:
+                await self.alert(guild, "Restauration partielle", f"Le salon {channel.name} a été supprimé. Son type n'est pas encore restaurable automatiquement.")
+        except (discord.Forbidden, discord.HTTPException, TypeError) as exc:
+            await self.alert(guild, "Échec de restauration", f"Impossible de recréer le salon {channel.name} : {exc}")
+
+    async def restore_deleted_role(self, role):
+        try:
+            restored = await role.guild.create_role(
+                name=role.name, permissions=role.permissions, colour=role.colour,
+                hoist=role.hoist, mentionable=role.mentionable,
+                reason="Anti-raid : restauration d'un rôle supprimé"
+            )
+            try:
+                await restored.edit(position=role.position, reason="Anti-raid : restauration de la hiérarchie")
+            except (discord.Forbidden, discord.HTTPException):
+                pass
+            await self.alert(role.guild, "Rôle restauré", f"Le rôle **{role.name}** a été recréé. Les attributions précédentes ne peuvent pas être récupérées automatiquement.")
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            await self.alert(role.guild, "Échec de restauration", f"Impossible de recréer le rôle {role.name} : {exc}")
+
     @commands.Cog.listener()
     async def on_guild_channel_create(self, channel):
-        await self.check_audit(channel.guild, discord.AuditLogAction.channel_create, channel.id, "antichannel", "Création de salon")
+        async def undo():
+            current = channel.guild.get_channel(channel.id)
+            if current:
+                await current.delete(reason="Anti-raid : annulation d'une création non autorisée")
+        await self.check_audit(channel.guild, discord.AuditLogAction.channel_create, channel.id,
+                               "antichannel", "Création de salon", undo=undo)
 
-    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel):
-        await self.check_audit(channel.guild, discord.AuditLogAction.channel_delete, channel.id, "antichannel", "Suppression de salon")
+        await self.check_audit(channel.guild, discord.AuditLogAction.channel_delete, channel.id,
+                               "antichannel", "Suppression de salon",
+                               undo=lambda: self.restore_deleted_channel(channel))
 
-    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_role_create(self, role):
-        await self.check_audit(role.guild, discord.AuditLogAction.role_create, role.id, "antirole", "Création de rôle")
+        async def undo():
+            current = role.guild.get_role(role.id)
+            if current:
+                await current.delete(reason="Anti-raid : annulation d'une création non autorisée")
+        await self.check_audit(role.guild, discord.AuditLogAction.role_create, role.id,
+                               "antirole", "Création de rôle", undo=undo)
 
-    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role):
-        await self.check_audit(role.guild, discord.AuditLogAction.role_delete, role.id, "antirole", "Suppression de rôle")
+        await self.check_audit(role.guild, discord.AuditLogAction.role_delete, role.id,
+                               "antirole", "Suppression de rôle",
+                               undo=lambda: self.restore_deleted_role(role))
 
-    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_role_update(self, before, after):
-        if after.permissions.administrator or after.permissions.manage_guild or after.permissions.manage_roles:
-            await self.check_audit(after.guild, discord.AuditLogAction.role_update, after.id, "antirole", "Modification d'un rôle dangereux")
+        if before.position == after.position and before.permissions == after.permissions and before.name == after.name and before.colour == after.colour and before.hoist == after.hoist and before.mentionable == after.mentionable:
+            return
+        async def undo():
+            current = after.guild.get_role(after.id)
+            if current:
+                await current.edit(
+                    name=before.name, permissions=before.permissions, colour=before.colour,
+                    hoist=before.hoist, mentionable=before.mentionable,
+                    reason="Anti-raid : restauration du rôle"
+                )
+                if current.position != before.position:
+                    await current.edit(position=before.position, reason="Anti-raid : restauration de la hiérarchie")
+        await self.check_audit(after.guild, discord.AuditLogAction.role_update, after.id,
+                               "antirole", "Modification ou déplacement d'un rôle", undo=undo)
 
-    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_channel_update(self, before, after):
-        if before.name != after.name or before.category_id != after.category_id or getattr(before, "overwrites", None) != getattr(after, "overwrites", None):
-            await self.check_audit(after.guild, discord.AuditLogAction.channel_update, after.id, "antichannel", "Modification de salon")
+        changed = (
+            before.name != after.name or before.category_id != after.category_id or
+            before.overwrites != after.overwrites or
+            getattr(before, "topic", None) != getattr(after, "topic", None) or
+            getattr(before, "nsfw", None) != getattr(after, "nsfw", None) or
+            getattr(before, "slowmode_delay", None) != getattr(after, "slowmode_delay", None) or
+            getattr(before, "bitrate", None) != getattr(after, "bitrate", None) or
+            getattr(before, "user_limit", None) != getattr(after, "user_limit", None) or
+            before.position != after.position
+        )
+        if not changed:
+            return
+        async def undo():
+            current = after.guild.get_channel(after.id)
+            if current is None:
+                return
+            kwargs = {"name": before.name, "overwrites": before.overwrites,
+                      "category": before.category, "position": before.position}
+            if isinstance(before, discord.TextChannel):
+                kwargs.update(topic=before.topic, nsfw=before.nsfw, slowmode_delay=before.slowmode_delay)
+            elif isinstance(before, discord.VoiceChannel):
+                kwargs.update(bitrate=before.bitrate, user_limit=before.user_limit)
+            await current.edit(**kwargs, reason="Anti-raid : restauration du salon")
+        await self.check_audit(after.guild, discord.AuditLogAction.channel_update, after.id,
+                               "antichannel", "Modification ou déplacement d'un salon", undo=undo)
 
-    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_update(self, before, after):
         if before.name != after.name or before.icon != after.icon or before.banner != after.banner:
-            await self.check_audit(after, discord.AuditLogAction.guild_update, after.id, "antiupdate", "Modification des paramètres du serveur")
+            async def undo():
+                kwargs = {"name": before.name, "reason": "Anti-raid : restauration des paramètres du serveur"}
+                try:
+                    if before.icon != after.icon:
+                        kwargs["icon"] = await before.icon.read() if before.icon else None
+                    if before.banner != after.banner:
+                        kwargs["banner"] = await before.banner.read() if before.banner else None
+                    await after.edit(**kwargs)
+                except (discord.Forbidden, discord.HTTPException, AttributeError):
+                    await self.alert(after, "Restauration partielle", "Impossible de restaurer automatiquement l'icône ou la bannière du serveur.")
+            await self.check_audit(after, discord.AuditLogAction.guild_update, after.id,
+                                   "antiupdate", "Modification des paramètres du serveur", undo=undo)
 
     @commands.Cog.listener()
     async def count_antiban(self, guild, target_id, description):
