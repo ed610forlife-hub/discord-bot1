@@ -82,10 +82,7 @@ class AutoLogConfirm(discord.ui.View):
                 created.append(existing.mention)
             elif existing.category != category:
                 await existing.edit(category=category)
-            if key == "antiraid":
-                await self.ctx.bot.db.set_log_channel(guild.id, "mod", existing.id)
-            else:
-                await self.ctx.bot.db.set_log_channel(guild.id, key, existing.id)
+            await self.ctx.bot.db.set_log_channel(guild.id, key, existing.id)
         for child in self.children:
             child.disabled = True
         await interaction.edit_original_response(content=f"Configuration terminée dans {category.mention}. Salons créés : {', '.join(created) if created else 'aucun (déjà présents)'}", view=self)
