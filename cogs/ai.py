@@ -43,7 +43,9 @@ class MentionAI(commands.Cog):
         if message.author.bot or self.bot.user is None:
             return
 
-        is_mention = self.bot.user in message.mentions
+        # Détecte la mention du bot partout dans le message, pas uniquement en début de phrase.
+        mention_pattern = re.compile(rf"<@!?{self.bot.user.id}>")
+        is_mention = bool(mention_pattern.search(message.content)) or self.bot.user in message.mentions
         replied_message = None
         is_reply_to_ai = False
         if message.reference is not None:
@@ -73,9 +75,8 @@ class MentionAI(commands.Cog):
             return
 
         if self.client is None:
-            await message.reply(
-                "L'IA n'est pas encore configurée. Ajoute GROQ_API_KEY dans les variables d'environnement du service.",
-                mention_author=False,
+            await message.channel.send(
+                f"{message.author.mention} L'IA n'est pas encore configurée. Ajoute GROQ_API_KEY dans les variables d'environnement du service.",
                 allowed_mentions=discord.AllowedMentions.none(),
             )
             return
@@ -84,7 +85,7 @@ class MentionAI(commands.Cog):
         if now - self.cooldowns.get(message.author.id, 0.0) < 3:
             return
 
-        content = re.sub(r"<@!?\\d+>", "", message.content).strip()
+        content = mention_pattern.sub("", message.content).strip()
         if not content and message.attachments:
             content = "Le membre a envoyé une pièce jointe sans texte. Demande-lui de décrire son contenu."
         if not content:
@@ -121,9 +122,8 @@ class MentionAI(commands.Cog):
                     answer = "Je n'ai pas réussi à formuler une réponse. Réessaie."
             except Exception:
                 log.exception("Erreur lors de l'appel à l'API Groq")
-                await message.reply(
-                    "Je rencontre un problème pour répondre. Réessaie dans un instant.",
-                    mention_author=False,
+                await message.channel.send(
+                    f"{message.author.mention} Je rencontre un problème pour répondre. Réessaie dans un instant.",
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
                 return
@@ -137,9 +137,8 @@ class MentionAI(commands.Cog):
             chunks = [answer[i:i + 1900] for i in range(0, len(answer), 1900)]
             for index, chunk in enumerate(chunks):
                 if index == 0:
-                    sent = await message.reply(
+                    sent = await message.channel.send(
                         chunk,
-                        mention_author=False,
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
                 else:
