@@ -12,7 +12,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
         "roleid", "channelid", "serverowner", "memberroles", "mypermissions", "emojilist", "ticket", "ticketclose", "emojiinfo", "poll", "suggest",
     ],
     2: ["rolepanel", "rolelist", "rolemembers", "listchannels", "categorylist", "memberage", "topmembers"],
-    3: ["sanctions", "warnings", "mute", "tempmute", "unmute", "staffcheck", "find", "vc", "case", "warncount", "rolecheck"],
+    3: ["sanctions", "warnings", "mute", "tempmute", "unmute", "staffcheck", "find", "vc", "case", "warncount", "rolecheck", "modlog", "messagelog", "voicelog", "boostlog", "rolelog", "nolog", "set"],
     4: ["warn", "avert", "clearwarnings", "kick", "nick", "clear"],
     5: ["addrole", "delrole", "removerole", "announce", "annonce", "say", "giveaway", "gaw"],
     6: ["adminlist", "allbots"],
