@@ -225,6 +225,9 @@ HELP_DESCRIPTIONS = {
     "protect on": "Active la détection des arrivées massives.",
     "protect off": "Désactive la détection des arrivées massives.",
     "protect info": "Affiche l'état et les seuils de la protection anti-raid.",
+    "perms": "Affiche la grille des niveaux de permissions et les commandes accessibles.",
+    "helpall": "Affiche la liste complète des commandes accessibles, classées par catégorie.",
+    "setpermrole": "Associe un rôle du serveur à un niveau de permission du bot.",
 }
 
 
