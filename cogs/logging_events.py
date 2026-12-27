@@ -9,7 +9,11 @@ class LoggingEvents(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    async def _send(self, guild, kind, title, body):
+    async def _send(self, guild, kind, title, body, event_key=None):
+        if event_key:
+            enabled = await self.bot.db.get_modlog_events(guild.id)
+            if not enabled.get(event_key, True):
+                return
         channels = await self.bot.db.get_log_channels(guild.id)
         channel = guild.get_channel(channels.get(kind, 0)) if channels.get(kind) else None
         if not isinstance(channel, discord.TextChannel):
@@ -62,7 +66,7 @@ class LoggingEvents(commands.Cog):
             title, action = "Déconnexion vocale", f"a quitté {before.channel.mention}"
         else:
             title, action = "Déplacement vocal", f"a quitté {before.channel.mention} pour rejoindre {after.channel.mention}"
-        await self._send(member.guild, "voice", title, f"**Membre :** {member.mention} (`{member.id}`)\n**Action :** {action}")
+        await self._send(member.guild, "voice", title, f"**Membre :** {member.mention} (`{member.id}`)\n**Action :** {action}", "voice_disconnect" if after.channel is None else None)
 
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
