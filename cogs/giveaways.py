@@ -72,7 +72,7 @@ class GiveawayConfigModal(ui.Modal, title="Paramètres du giveaway"):
 
 class GiveawayConditionsModal(ui.Modal, title="Conditions de participation"):
     conditions = ui.TextInput(label="Conditions", style=discord.TextStyle.paragraph,
-                              placeholder="Ex. : être membre du serveur depuis 7 jours", required=False,
+                              placeholder="JSON : required_roles, forbidden_roles, required_servers, forced_winners, voice", required=False,
                               max_length=800)
 
     def __init__(self, panel: "GiveawaySetupView"):
@@ -110,7 +110,7 @@ class GiveawaySetupView(ui.View):
         embed.add_field(name="Nombre de gagnants", value=str(self.winners), inline=False)
         embed.add_field(name="Emoji", value=self.emoji, inline=False)
         embed.add_field(name="Participation", value="Bouton" if self.button_mode else "Réaction", inline=False)
-        embed.add_field(name="Conditions", value=self.conditions or "Aucune", inline=False)
+        embed.add_field(name="Conditions", value=(self.conditions[:1000] if self.conditions else "Aucune"), inline=False)
         return embed
 
     async def refresh(self, interaction: discord.Interaction, note: str | None = None):
@@ -214,6 +214,15 @@ class GiveawayJoinView(ui.View):
     @ui.button(label="Participer / Se retirer", style=discord.ButtonStyle.primary,
                custom_id="crowbots:giveaway:join")
     async def join(self, interaction: discord.Interaction, button: ui.Button):
+        row = await self.cog.get_giveaway(interaction.message.id)
+        if row is None:
+            await interaction.response.send_message("Ce giveaway n'est plus actif.", ephemeral=True)
+            return
+        if interaction.user.id not in set(json.loads(row["entries"])):
+            ok, reason = await self.cog.check_conditions(interaction.guild, interaction.user.id, row["conditions"], False)
+            if not ok:
+                await interaction.response.send_message(reason, ephemeral=True)
+                return
         entered = await self.cog.toggle_entry(interaction.message.id, interaction.user.id)
         await interaction.response.send_message("Ta participation est enregistrée 🎁" if entered else "Ta participation a été retirée.", ephemeral=True)
 
@@ -271,6 +280,40 @@ class Giveaways(commands.Cog):
             view.edit_message_id = message_id
         message = await ctx.send(embed=view.preview(), view=view)
         view.message = message
+
+    async def get_giveaway(self, message_id: int):
+        async with self.bot.db.connection.execute("SELECT * FROM giveaways WHERE message_id=?", (message_id,)) as cur:
+            return await cur.fetchone()
+
+    async def check_conditions(self, guild: discord.Guild, user_id: int, raw: str, drawing: bool = False):
+        try:
+            data = json.loads(raw) if raw else {}
+        except (ValueError, TypeError):
+            data = {}
+        member = guild.get_member(user_id)
+        if member is None:
+            try:
+                member = await guild.fetch_member(user_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                return False, "Tu dois être membre du serveur."
+        role_ids = {role.id for role in member.roles}
+        required = {int(x) for x in data.get("required_roles", [])}
+        forbidden = {int(x) for x in data.get("forbidden_roles", [])}
+        if required and not role_ids.intersection(required):
+            return False, "Tu dois posséder au moins un des rôles requis."
+        if role_ids.intersection(forbidden):
+            return False, "Tu possèdes un rôle interdit pour ce giveaway."
+        if drawing and data.get("voice") and not (member.voice and member.voice.channel):
+            return False, "Tu dois être connecté en vocal au moment du tirage."
+        for server_id in data.get("required_servers", []):
+            other = self.bot.get_guild(int(server_id))
+            if other is None:
+                return False, "Le bot n'a pas accès à un serveur requis."
+            try:
+                await other.fetch_member(user_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                return False, "Tu dois également être membre des serveurs requis."
+        return True, ""
 
     async def toggle_entry(self, message_id: int, user_id: int) -> bool:
         assert self.bot.db.connection is not None
@@ -372,7 +415,22 @@ class Giveaways(commands.Cog):
                             entries.add(user.id)
             except discord.HTTPException:
                 pass
-        winners = random.sample(list(entries), min(giveaway["winners"], len(entries))) if entries else []
+        conditions = {}
+        try:
+            conditions = json.loads(giveaway.get("conditions") or "{}")
+        except (ValueError, TypeError):
+            pass
+        guild = self.bot.get_guild(int(giveaway["guild_id"]))
+        eligible = []
+        if guild:
+            for uid in entries:
+                valid, _ = await self.check_conditions(guild, uid, giveaway.get("conditions", ""), True)
+                if valid:
+                    eligible.append(uid)
+        forced = [int(uid) for uid in conditions.get("forced_winners", []) if int(uid) in eligible]
+        pool = [uid for uid in eligible if uid not in forced]
+        remaining = max(0, int(giveaway["winners"]) - len(forced))
+        winners = forced + (random.sample(pool, min(remaining, len(pool))) if pool and remaining else [])
         if winners:
             result = " ".join(f"<@{uid}>" for uid in winners)
             await channel.send(f"🎉 Félicitations {result} ! Vous avez gagné **{giveaway['prize']}**.")
@@ -445,7 +503,13 @@ class Giveaways(commands.Cog):
             await ctx.send("Aucun giveaway terminé à relancer.")
             return
         entries = json.loads(row["entries"])
-        winners = random.sample(entries, min(int(row["winners"]), len(entries))) if entries else []
+        guild = ctx.guild
+        eligible = []
+        for uid in entries:
+            valid, _ = await self.check_conditions(guild, uid, row["conditions"], True)
+            if valid:
+                eligible.append(uid)
+        winners = random.sample(eligible, min(int(row["winners"]), len(eligible))) if eligible else []
         result = ", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun participant valide."
         await ctx.send(f"🎉 Nouveau tirage pour **{row['prize']}** : {result}")
 
