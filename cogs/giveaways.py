@@ -347,7 +347,26 @@ class Giveaways(commands.Cog):
             "UPDATE giveaways SET entries=? WHERE message_id=?", (json.dumps(sorted(entries)), message_id)
         )
         await self.bot.db.connection.commit()
+        await self.refresh_participant_count(message_id)
         return entered
+
+    async def refresh_participant_count(self, message_id: int):
+        row = await self.get_giveaway(message_id)
+        if row is None or row["status"] != "active" or not row["button_mode"]:
+            return
+        channel = self.bot.get_channel(int(row["channel_id"]))
+        if not isinstance(channel, discord.TextChannel):
+            return
+        try:
+            message = await channel.fetch_message(message_id)
+            if not message.embeds:
+                return
+            embed = message.embeds[0]
+            count = len(json.loads(row["entries"]))
+            embed.description = re.sub(r"\\*\\*Participants :\\*\\* \\d+", f"**Participants :** {count}", embed.description or "")
+            await message.edit(embed=embed)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            logging.warning("Impossible de rafraîchir le compteur du giveaway %s", message_id)
 
     @commands.Cog.listener()
     async def on_raw_reaction_remove(self, payload: discord.RawReactionActionEvent):
