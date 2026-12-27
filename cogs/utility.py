@@ -4,8 +4,48 @@ import discord
 from discord.ext import commands
 
 from core.ui import HelpPanel, V2Panel
-from core.permissions import get_member_level
-from cogs.management import make_help_categories
+from cogs.management import HELP_DESCRIPTIONS
+
+
+
+async def make_accessible_help_categories(bot: commands.Bot, ctx: commands.Context):
+    """Retourne uniquement les commandes dont les vérifications d'accès passent pour cet utilisateur."""
+    groups: dict[str, list[str]] = {}
+    labels = {
+        "moderation": "Modération", "mute": "Modération",
+        "giveaways": "Giveaways", "logging_config": "Journalisation",
+        "protection": "Protection", "advanced_protection": "Protection avancée",
+        "configuration": "Configuration", "roles": "Gestion des rôles",
+        "community": "Communauté", "tickets": "Tickets",
+        "backup": "Sauvegardes", "utility": "Utilitaires",
+        "management": "Gestion du bot", "profile_settings": "Profil et présence",
+        "settings_extra": "Configuration globale", "automoderation": "Automodération",
+        "logging_events": "Journalisation", "ai": "Assistant IA",
+    }
+    for command in bot.walk_commands():
+        if command.hidden:
+            continue
+        try:
+            if not await command.can_run(ctx):
+                continue
+        except commands.CommandError:
+            continue
+        module = command.cog.__class__.__module__.rsplit(".", 1)[-1] if command.cog else "other"
+        category = labels.get(module, "Autres commandes")
+        signature = command.signature.strip()
+        invocation = f"{ctx.prefix}{command.qualified_name}" + (f" {signature}" if signature else "")
+        description = (command.help or command.brief or command.short_doc
+                       or HELP_DESCRIPTIONS.get(command.qualified_name)
+                       or HELP_DESCRIPTIONS.get(command.name)
+                       or "Commande disponible.")
+        description = " ".join(description.strip().split())
+        if len(description) > 90:
+            description = description[:87].rstrip() + "..."
+        aliases = " · Alias : " + ", ".join(ctx.prefix + alias for alias in command.aliases) if command.aliases else ""
+        groups.setdefault(category, []).append(
+            f"**{ctx.prefix}{command.qualified_name}** · {description} · `{invocation}`{aliases}"
+        )
+    return [(category, sorted(entries)) for category, entries in groups.items()]
 
 
 class Utility(commands.Cog):
@@ -33,8 +73,7 @@ class Utility(commands.Cog):
 
     @commands.command(name="help")
     async def help(self, ctx: commands.Context):
-        level = await get_member_level(ctx)
-        categories = make_help_categories(self.bot, level, ctx.prefix)
+        categories = await make_accessible_help_categories(self.bot, ctx)
         await ctx.send(view=HelpPanel(ctx, categories))
 
 
