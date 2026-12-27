@@ -140,6 +140,7 @@ HELP_DESCRIPTIONS = {
     "set server name": "Modifie le nom du profil du serveur.",
     "set server banner": "Modifie la bannière du serveur.",
     "set modlogs": "Affiche les réglages des journaux de modération.",
+    "modlogs": "Ouvre le panneau pour activer ou désactiver les événements enregistrés dans les journaux de modération.",
     "modlog": "Active, désactive ou déplace le journal des actions de modération.",
     "messagelog": "Active, désactive ou déplace le journal des messages supprimés et modifiés.",
     "voicelog": "Active, désactive ou déplace le journal des événements vocaux.",
