@@ -229,11 +229,19 @@ class Automoderation(commands.Cog):
     @permission_level(3)
     @commands.guild_only()
     async def punishmentsetup(self,ctx):
+        await self._preset_punishments(ctx)
+
+    async def _preset_punishments(self,ctx):
         await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE guild_id=?",(ctx.guild.id,))
-        for row in ((2,7200,"tempmute",1200),(4,600,"tempban",86400)):
+        for row in ((2,7200,"tempmute",1200),(2,600,"tempban",86400)):
             await self.bot.db.connection.execute("INSERT INTO automod_punishments(guild_id,threshold,window_seconds,action,duration_seconds) VALUES(?,?,?,?,?)",(ctx.guild.id,*row))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Sanctions configurées","2 strikes en 2h : mute 20 min ; 4 strikes en 10 min : ban 1 jour."))
+        await ctx.send(view=V2Panel("Sanctions configurées","2 strikes en 2h : mute 20 min ; 2 strikes en 10 min : ban 1 jour."))
+
+    @punish.command(name="setup")
+    @permission_level(3)
+    async def punish_setup(self,ctx):
+        await self._preset_punishments(ctx)
 
 async def setup(bot):
     await bot.add_cog(Automoderation(bot))
