@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+import discord
+from discord.ext import commands
+
+from core.permissions import permission_level
+from core.ui import V2Panel
+
+
+class ProfileSettings(commands.Cog):
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        self.activities: dict[str, discord.ActivityType] = {
+            "playto": discord.ActivityType.playing,
+            "watch": discord.ActivityType.watching,
+            "listen": discord.ActivityType.listening,
+            "compet": discord.ActivityType.competing,
+        }
+
+    async def _profile_image(self, ctx: commands.Context) -> bytes | None:
+        if ctx.message.attachments:
+            return await ctx.message.attachments[0].read()
+        if ctx.message.reference and isinstance(ctx.message.reference.resolved, discord.Message):
+            msg = ctx.message.reference.resolved
+            if msg.attachments:
+                return await msg.attachments[0].read()
+        return None
+
+    @commands.group(name="set", invoke_without_command=True)
+    @permission_level(9)
+    async def set_group(self, ctx: commands.Context):
+        await ctx.send(view=V2Panel("Personnalisation", "Utilise `+set profil`, `+set name <nom>` ou `+set pic`. Pour le profil serveur : `+set server profil`, `+set server name <nom>`."))
+
+    @set_group.command(name="profil")
+    @permission_level(9)
+    async def profile_panel(self, ctx: commands.Context):
+        user = self.bot.user
+        await ctx.send(view=V2Panel("Profil du bot",
+            f"**Nom :** {user.name}\n**Avatar :** [Ouvrir]({user.display_avatar.url})\n\n"
+            "Discord autorise la modification du nom et de l'avatar du bot. "
+            "Les champs bannière et bio ne sont pas modifiables par l'API des bots."))
+
+    @set_group.command(name="name")
+    @permission_level(9)
+    async def set_name(self, ctx: commands.Context, *, name: str):
+        if not 2 <= len(name) <= 32:
+            await ctx.send(view=V2Panel("Nom invalide", "Le nom doit contenir entre 2 et 32 caractères."))
+            return
+        try:
+            await self.bot.user.edit(username=name)
+        except discord.HTTPException as e:
+            await ctx.send(view=V2Panel("Modification refusée", f"Discord a refusé le changement : {e}"))
+            return
+        await ctx.send(view=V2Panel("Nom modifié", f"Le bot s'appelle maintenant **{name}**."))
+
+    @set_group.command(name="pic")
+    @permission_level(9)
+    async def set_picture(self, ctx: commands.Context, url: str | None = None):
+        data = await self._profile_image(ctx)
+        if data is None and url:
+            import aiohttp
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as response:
+                    if response.status != 200 or response.content_length and response.content_length > 8_000_000:
+                        await ctx.send(view=V2Panel("Image invalide", "Lien inaccessible ou fichier trop volumineux."))
+                        return
+                    data = await response.read()
+        if not data:
+            await ctx.send(view=V2Panel("Image manquante", "Joins une image au message ou donne un lien direct."))
+            return
+        try:
+            await self.bot.user.edit(avatar=data)
+        except discord.HTTPException as e:
+            await ctx.send(view=V2Panel("Avatar non modifié", f"Discord a refusé l'image : {e}"))
+            return
+        await ctx.send(view=V2Panel("Avatar modifié", "Le nouvel avatar du bot est enregistré."))
+
+    @commands.group(name="setserver", aliases=["set_server"], invoke_without_command=True)
+    @commands.guild_only()
+    @permission_level(9)
+    async def set_server(self, ctx: commands.Context):
+        await ctx.send(view=V2Panel("Profil du serveur", "Utilise `+setserver name <nom>` pour modifier le surnom du bot sur ce serveur."))
+
+    @set_server.command(name="profil")
+    @permission_level(9)
+    async def server_profile(self, ctx: commands.Context):
+        await ctx.send(view=V2Panel("Profil sur ce serveur",
+            f"**Surnom :** {ctx.guild.me.display_name}\n**Avatar :** [Ouvrir]({ctx.guild.me.display_avatar.url})\n"
+            "L'API Discord des bots ne permet pas de définir une bannière ou une bio distincte par serveur."))
+
+    @set_server.command(name="name")
+    @permission_level(9)
+    async def server_name(self, ctx: commands.Context, *, name: str):
+        try:
+            await ctx.guild.me.edit(nick=name[:32], reason=f"Profil du bot modifié par {ctx.author}")
+        except discord.HTTPException as e:
+            await ctx.send(view=V2Panel("Surnom non modifié", f"Discord a refusé la modification : {e}"))
+            return
+        await ctx.send(view=V2Panel("Surnom modifié", f"Le bot apparaît maintenant sous **{name[:32]}** sur ce serveur."))
+
+    @commands.command(name="playto")
+    @permission_level(9)
+    async def playto(self, ctx: commands.Context, *, text: str):
+        await self._set_activity(ctx, discord.ActivityType.playing, text)
+
+    @commands.command(name="watch")
+    @permission_level(9)
+    async def watch(self, ctx: commands.Context, *, text: str):
+        await self._set_activity(ctx, discord.ActivityType.watching, text)
+
+    @commands.command(name="listen")
+    @permission_level(9)
+    async def listen(self, ctx: commands.Context, *, text: str):
+        await self._set_activity(ctx, discord.ActivityType.listening, text)
+
+    @commands.command(name="compet")
+    @permission_level(9)
+    async def compet(self, ctx: commands.Context, *, text: str):
+        await self._set_activity(ctx, discord.ActivityType.competing, text)
+
+    @commands.command(name="activity")
+    @permission_level(9)
+    async def activity(self, ctx: commands.Context, *, text: str):
+        await self._set_activity(ctx, discord.ActivityType.custom, text)
+
+    async def _set_activity(self, ctx, kind, text):
+        parts = [p.strip() for p in text.split(",,") if p.strip()]
+        if not parts or any(len(p) > 128 for p in parts):
+            await ctx.send(view=V2Panel("Activité invalide", "Chaque activité doit contenir de 1 à 128 caractères."))
+            return
+        await self.bot.change_presence(activity=discord.Game(name=parts[0]) if kind == discord.ActivityType.playing else discord.Activity(type=kind, name=parts[0]))
+        self.bot._crow_activity_rotation = parts
+        await ctx.send(view=V2Panel("Activité modifiée", f"Activité définie : **{parts[0]}**." + (f"\n{len(parts)} activités enregistrées." if len(parts) > 1 else "")))
+
+    @commands.command(name="removeactivity", aliases=["remove_activity"])
+    @permission_level(9)
+    async def remove_activity(self, ctx: commands.Context):
+        await self.bot.change_presence(activity=None)
+        self.bot._crow_activity_rotation = []
+        await ctx.send(view=V2Panel("Activité supprimée", "L'activité du bot a été retirée."))
+
+    @commands.command(name="online")
+    @permission_level(9)
+    async def online(self, ctx): await self._status(ctx, discord.Status.online)
+
+    @commands.command(name="idle")
+    @permission_level(9)
+    async def idle(self, ctx): await self._status(ctx, discord.Status.idle)
+
+    @commands.command(name="dnd")
+    @permission_level(9)
+    async def dnd(self, ctx): await self._status(ctx, discord.Status.dnd)
+
+    @commands.command(name="invisible")
+    @permission_level(9)
+    async def invisible(self, ctx): await self._status(ctx, discord.Status.invisible)
+
+    async def _status(self, ctx, status):
+        await self.bot.change_presence(status=status)
+        await ctx.send(view=V2Panel("Statut modifié", f"Le statut du bot est maintenant **{status.name}**."))
+
+    @commands.command(name="settings")
+    @commands.guild_only()
+    @permission_level(1)
+    async def settings(self, ctx):
+        cfg = await self.bot.db.get_settings(ctx.guild.id)
+        logs = await self.bot.db.get_log_channels(ctx.guild.id)
+        protection = await self.bot.db.get_protection_settings(ctx.guild.id)
+        welcome = await self.bot.db.get_welcome(ctx.guild.id)
+        auto = await self.bot.db.get_automod_settings(ctx.guild.id) if hasattr(self.bot.db, "get_automod_settings") else {}
+        log_text = ", ".join(f"{k}: <#{v}>" for k, v in logs.items()) or "Aucun"
+        body = (f"**Préfixe :** `{cfg.get('prefix', '&')}`\n"
+                f"**Journalisation :** {log_text}\n"
+                f"**Anti-raid :** {'Activé' if protection['anti_raid_enabled'] else 'Désactivé'} "
+                f"({protection['raid_limit']} arrivées / {protection['raid_window']} s)\n"
+                f"**Bienvenue :** {'Configuré' if welcome else 'Non configuré'}\n"
+                f"**Anti-spam :** {'Activé' if cfg.get('anti_spam_enabled') else 'Désactivé'}\n"
+                f"**Automodération :** {len(auto)} réglage(s) enregistré(s)")
+        await ctx.send(view=V2Panel(f"Réglages de {ctx.guild.name}", body))
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(ProfileSettings(bot))
