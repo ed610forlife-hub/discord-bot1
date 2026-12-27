@@ -72,10 +72,6 @@ class Community(commands.Cog):
     @commands.command(name="say")
     @commands.guild_only()
     async def say(self, ctx: commands.Context, *, content: str):
-        if not (ctx.author.guild_permissions.manage_messages or ctx.author.id == ctx.guild.owner_id):
-            await ctx.send(view=V2Panel("Accès refusé", "Il faut la permission Gérer les messages."))
-            return
-
         content = content.strip()
         if not content:
             await ctx.send(view=V2Panel("Utilisation", f"Utilisation : `{ctx.prefix}say [#salon] <message>`"))
