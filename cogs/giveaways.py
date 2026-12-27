@@ -592,8 +592,8 @@ class Giveaways(commands.Cog):
         except (discord.HTTPException, IndexError):
             pass
         await self.bot.db.connection.execute(
-            "UPDATE giveaways SET status='finished' WHERE message_id=? AND status='active'",
-            (giveaway["message_id"],)
+            "UPDATE giveaways SET entries=?,status='finished' WHERE message_id=? AND status='active'",
+            (json.dumps(sorted(entries)), giveaway["message_id"])
         )
         await self.bot.db.connection.commit()
 
