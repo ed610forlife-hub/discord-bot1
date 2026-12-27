@@ -91,13 +91,14 @@ class GiveawaySetupView(ui.View):
         self.cog = cog
         self.ctx = ctx
         self.prize = "À définir"
-        self.duration = "1h"
-        self.duration_seconds = 3600
+        self.duration = "10h"
+        self.duration_seconds = 36000
         self.channel_id = ctx.channel.id
         self.winners = 1
         self.emoji = "🎁"
         self.conditions = ""
-        self.button_mode = False
+        self.button_mode = True
+        self.edit_message_id: int | None = None
         self.message: discord.Message | None = None
 
     def preview(self) -> discord.Embed:
@@ -167,7 +168,15 @@ class GiveawaySetupView(ui.View):
             embed.add_field(name="Conditions de participation", value=self.conditions, inline=False)
         embed.add_field(name="Fin du giveaway", value=f"Dans {discord.utils.format_dt(end_at, 'R')}", inline=False)
         view = GiveawayJoinView(self.cog, 0, self.emoji) if self.button_mode else None
-        message = await channel.send(embed=embed, view=view)
+        if self.edit_message_id:
+            try:
+                message = await channel.fetch_message(self.edit_message_id)
+                await message.edit(embed=embed, view=view)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                await interaction.followup.send("Impossible de modifier ce giveaway.", ephemeral=True)
+                return
+        else:
+            message = await channel.send(embed=embed, view=view)
         if self.button_mode:
             view.message_id = message.id
             await self.cog.bot.add_view(GiveawayJoinView(self.cog, message.id, self.emoji))
@@ -179,11 +188,17 @@ class GiveawaySetupView(ui.View):
                 await interaction.followup.send("Je n'ai pas pu ajouter l'emoji. Vérifie que le bot peut ajouter des réactions et utiliser cet emoji.", ephemeral=True)
                 return
         assert self.cog.bot.db.connection is not None
-        await self.cog.bot.db.connection.execute(
-            "INSERT INTO giveaways(message_id,guild_id,channel_id,host_id,prize,winners,emoji,ends_at,conditions,button_mode,entries,status) VALUES(?,?,?,?,?,?,?,?,?,?,?, 'active')",
-            (message.id, interaction.guild.id, channel.id, interaction.user.id, self.prize,
-             self.winners, self.emoji, end_at.isoformat(), self.conditions, int(self.button_mode), "[]")
-        )
+        if self.edit_message_id:
+            await self.cog.bot.db.connection.execute(
+                "UPDATE giveaways SET channel_id=?,prize=?,winners=?,emoji=?,ends_at=?,conditions=?,button_mode=? WHERE message_id=? AND status='active'",
+                (channel.id, self.prize, self.winners, self.emoji, end_at.isoformat(), self.conditions, int(self.button_mode), message.id)
+            )
+        else:
+            await self.cog.bot.db.connection.execute(
+                "INSERT INTO giveaways(message_id,guild_id,channel_id,host_id,prize,winners,emoji,ends_at,conditions,button_mode,entries,status) VALUES(?,?,?,?,?,?,?,?,?,?,?, 'active')",
+                (message.id, interaction.guild.id, channel.id, interaction.user.id, self.prize,
+                 self.winners, self.emoji, end_at.isoformat(), self.conditions, int(self.button_mode), "[]")
+            )
         await self.cog.bot.db.connection.commit()
         self.stop()
         await interaction.edit_original_response(content=f"Giveaway publié dans {channel.mention}.", embed=None, view=None)
@@ -233,8 +248,27 @@ class Giveaways(commands.Cog):
     @commands.command(name="giveaway", aliases=["gaw"])
     @commands.guild_only()
     @permission_level(5)
-    async def giveaway(self, ctx: commands.Context):
+    async def giveaway(self, ctx: commands.Context, message_id: int | None = None):
         view = GiveawaySetupView(self, ctx)
+        if message_id is not None:
+            async with self.bot.db.connection.execute(
+                "SELECT * FROM giveaways WHERE message_id=? AND guild_id=? AND status='active'",
+                (message_id, ctx.guild.id)
+            ) as cur:
+                row = await cur.fetchone()
+            if row is None:
+                await ctx.send("Aucun giveaway actif trouvé avec cet identifiant.")
+                return
+            view.prize = row["prize"]
+            remaining = max(60, int((discord.utils.parse_time(row["ends_at"]) - discord.utils.utcnow()).total_seconds()))
+            view.duration_seconds = remaining
+            view.duration = f"{remaining}s"
+            view.channel_id = int(row["channel_id"])
+            view.winners = int(row["winners"])
+            view.emoji = row["emoji"]
+            view.conditions = row["conditions"]
+            view.button_mode = bool(row["button_mode"])
+            view.edit_message_id = message_id
         message = await ctx.send(embed=view.preview(), view=view)
         view.message = message
 
@@ -245,7 +279,7 @@ class Giveaways(commands.Cog):
         ) as cur:
             row = await cur.fetchone()
         if row is None or row["status"] != "active":
-            return
+            return False
         entries = set(json.loads(row["entries"]))
         entered = user_id not in entries
         if entered:
@@ -347,7 +381,7 @@ class Giveaways(commands.Cog):
         try:
             embed = message.embeds[0]
             embed.title = f"Giveaway terminé : {giveaway['prize']}"
-            embed.colour = discord.Colour.dark_grey()
+            embed.colour = discord.Colour.default()
             embed.add_field(name="Gagnant(s)", value=", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun gagnant", inline=False)
             await message.edit(embed=embed, view=None)
         except (discord.HTTPException, IndexError):
@@ -414,6 +448,32 @@ class Giveaways(commands.Cog):
         winners = random.sample(entries, min(int(row["winners"]), len(entries))) if entries else []
         result = ", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun participant valide."
         await ctx.send(f"🎉 Nouveau tirage pour **{row['prize']}** : {result}")
+
+
+    @commands.command(name="choose")
+    @commands.guild_only()
+    @permission_level(5)
+    async def choose(self, ctx: commands.Context, prize: str = "Tirage", channel: discord.TextChannel | None = None):
+        target = channel or ctx.channel
+        await ctx.send(f"🎁 Tirage instantané pour **{prize}**. Utilise +choose-id <ID> dans le salon du message, résultat annoncé dans {target.mention}.")
+
+    @commands.command(name="choose-id")
+    @commands.guild_only()
+    @permission_level(5)
+    async def choose_id(self, ctx: commands.Context, message_id: int, *, prize: str = "Tirage"):
+        try:
+            message = await ctx.channel.fetch_message(message_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            await ctx.send("Message introuvable ou inaccessible dans ce salon.")
+            return
+        users = set()
+        for reaction in message.reactions:
+            async for user in reaction.users():
+                if not user.bot:
+                    users.add(user.id)
+        winners = random.sample(list(users), min(1, len(users))) if users else []
+        result = ", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun participant."
+        await ctx.send(f"🎉 Résultat du tirage **{prize}** : {result}")
 
     @finish_due.before_loop
     async def before_finish_due(self):
