@@ -13,26 +13,40 @@ LOG_LABELS = {"mod": "modération", "message": "messages", "voice": "vocaux", "b
 class ModLogSettingsView(discord.ui.View):
     OPTIONS = [("Sanctions", "sanctions"), ("Anti-raid", "antiraid"), ("Anti-nuke", "antinuke"), ("Déconnexions vocales", "voice_disconnect")]
 
-    def __init__(self, ctx):
+    def __init__(self, ctx, values):
         super().__init__(timeout=300)
         self.ctx = ctx
-        self.enabled = {key: True for _, key in self.OPTIONS}
+        self.values = dict(values)
+        self._render()
+
+    def _render(self):
+        self.clear_items()
         for label, key in self.OPTIONS:
-            button = discord.ui.Button(label=f"✓ {label}", style=discord.ButtonStyle.success)
-            async def toggle(interaction, k=key, b=button, name=label):
-                self.enabled[k] = not self.enabled[k]
-                b.label = f"{'✓' if self.enabled[k] else '✕'} {name}"
-                b.style = discord.ButtonStyle.success if self.enabled[k] else discord.ButtonStyle.secondary
+            enabled = self.values.get(key, True)
+            button = discord.ui.Button(
+                label=f"{'✓' if enabled else '✕'} {label}",
+                style=discord.ButtonStyle.success if enabled else discord.ButtonStyle.secondary,
+            )
+            async def toggle(interaction, k=key):
+                self.values[k] = not self.values.get(k, True)
+                self._render()
                 await interaction.response.edit_message(view=self)
             button.callback = toggle
             self.add_item(button)
+        save = discord.ui.Button(label="Enregistrer", style=discord.ButtonStyle.primary, row=2)
+        async def save_values(interaction):
+            await self.ctx.bot.db.set_modlog_events(self.ctx.guild.id, self.values)
+            for child in self.children:
+                child.disabled = True
+            await interaction.response.edit_message(content="Préférences des logs de modération enregistrées.", view=self)
+        save.callback = save_values
+        self.add_item(save)
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.ctx.author.id:
             await interaction.response.send_message("Ce panneau appartient à la personne qui l'a ouvert.", ephemeral=True)
             return False
         return True
-
 
 class AutoLogConfirm(discord.ui.View):
     def __init__(self, ctx):
@@ -56,7 +70,7 @@ class AutoLogConfirm(discord.ui.View):
                 guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
             }
             category = await guild.create_category("Logs", overwrites=overwrites, reason=f"Configuration par {interaction.user}")
-        names = {"mod": "modération", "message": "messages", "voice": "vocaux", "boost": "boosts", "role": "rôles"}
+        names = {"mod": "modération", "message": "messages", "voice": "vocaux", "boost": "boosts", "role": "rôles", "antiraid": "antiraid"}
         current = await self.ctx.bot.db.get_log_channels(guild.id)
         created = []
         for key, name in names.items():
@@ -68,7 +82,10 @@ class AutoLogConfirm(discord.ui.View):
                 created.append(existing.mention)
             elif existing.category != category:
                 await existing.edit(category=category)
-            await self.ctx.bot.db.set_log_channel(guild.id, key, existing.id)
+            if key == "antiraid":
+                await self.ctx.bot.db.set_log_channel(guild.id, "mod", existing.id)
+            else:
+                await self.ctx.bot.db.set_log_channel(guild.id, key, existing.id)
         for child in self.children:
             child.disabled = True
         await interaction.edit_original_response(content=f"Configuration terminée dans {category.mention}. Salons créés : {', '.join(created) if created else 'aucun (déjà présents)'}", view=self)
@@ -143,7 +160,8 @@ class LoggingConfig(commands.Cog):
     @set_group.command(name="modlogs", aliases=["modlog", "modlogsettings", "modlogsetting"])
     @permission_level(3)
     async def set_modlogs(self, ctx):
-        await ctx.send("**Paramètres des logs de modération**\nChoisis les événements à afficher.", view=ModLogSettingsView(ctx))
+        values = await self.bot.db.get_modlog_events(ctx.guild.id)
+        await ctx.send("**Paramètres des logs de modération**\nActive ou désactive chaque événement, puis enregistre.", view=ModLogSettingsView(ctx, values))
 
     @commands.command(name="autoconfiglog", aliases=["autoconfiglogs"])
     @commands.guild_only()
