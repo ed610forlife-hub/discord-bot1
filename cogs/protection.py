@@ -56,23 +56,6 @@ class Protection(commands.Cog):
         except (discord.Forbidden, discord.HTTPException):
             return
 
-    @commands.command(name="antispam")
-    @permission_level(8)
-    @commands.guild_only()
-    async def antispam(self, ctx: commands.Context, mode: str):
-        mode = mode.lower()
-        if mode not in {"on", "off"}:
-            await ctx.send(view=V2Panel("Utilisation", "Utilise `&antispam on` ou `&antispam off`."))
-            return
-        assert self.bot.db.connection is not None
-        await self.bot.db.connection.execute(
-            "INSERT INTO guild_settings(guild_id, anti_spam_enabled) VALUES (?, ?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET anti_spam_enabled=excluded.anti_spam_enabled",
-            (ctx.guild.id, 1 if mode == "on" else 0),
-        )
-        await self.bot.db.connection.commit()
-        self.enabled_cache[ctx.guild.id] = (mode == "on")
-        await ctx.send(view=V2Panel("Anti-spam", f"Protection anti-spam **{'activée' if mode == 'on' else 'désactivée'}**."))
 
 
 async def setup(bot: commands.Bot):
