@@ -11,7 +11,7 @@ async def send_modlog(bot, guild: discord.Guild, title: str, body: str) -> None:
     if not enabled.get(event_key, True):
         return
     channels = await bot.db.get_log_channels(guild.id)
-    channel_id = channels.get("mod") or settings.get("modlog_channel_id")
+    channel_id = (channels.get("antiraid") if event_key == "antiraid" else channels.get("mod")) or (settings.get("modlog_channel_id") if event_key != "antiraid" else None)
     if not channel_id:
         return
     channel = guild.get_channel(int(channel_id))
