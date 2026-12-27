@@ -568,7 +568,13 @@ class Giveaways(commands.Cog):
                 valid, _ = await self.check_conditions(guild, uid, giveaway.get("conditions", ""), True)
                 if valid:
                     eligible.append(uid)
-        forced = [int(uid) for uid in conditions.get("forced_winners", []) if int(uid) in eligible]
+        forced_ids = [int(uid) for uid in conditions.get("forced_winners", [])]
+        for uid in forced_ids:
+            if uid not in eligible and guild:
+                valid, _ = await self.check_conditions(guild, uid, giveaway.get("conditions", ""), True)
+                if valid:
+                    eligible.append(uid)
+        forced = [uid for uid in forced_ids if uid in eligible]
         pool = [uid for uid in eligible if uid not in forced]
         remaining = max(0, int(giveaway["winners"]) - len(forced))
         winners = forced + (random.sample(pool, min(remaining, len(pool))) if pool and remaining else [])
