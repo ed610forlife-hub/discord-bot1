@@ -193,18 +193,17 @@ class AntiRaidPanel(discord.ui.View):
             return False
         return True
 
-    def panel_view(self):
-        return V2Panel("Centre de sécurité • Anti-raid", self.cog.summary(self.cfg))
+    def panel_embed(self):
+        return discord.Embed(title="Centre de sécurité • Anti-raid", description=self.cog.summary(self.cfg))
 
     async def update(self, interaction):
         await self.cog.save_config(self.guild.id, self.cfg)
-        await interaction.response.edit_message(view=self)
-        await self.refresh()
+        await interaction.response.edit_message(embed=self.panel_embed(), view=self)
 
     async def refresh(self):
         self.cfg = await self.cog.get_config(self.guild.id)
         if self.message:
-            await self.message.edit(view=self.panel_view())
+            await self.message.edit(embed=self.panel_embed(), view=self)
 
     async def on_timeout(self):
         for item in self.children:
@@ -389,9 +388,8 @@ class AntiRaidPanelCog(commands.Cog):
             return
         panel = AntiRaidPanel(self, ctx.guild, ctx.author.id)
         panel.cfg = await self.get_config(ctx.guild.id)
-        message = await ctx.send(view=panel.panel_view())
+        message = await ctx.send(embed=panel.panel_embed(), view=panel)
         panel.message = message
-        await message.edit(view=panel)
 
     @commands.command(name="wl")
     @commands.guild_only()
