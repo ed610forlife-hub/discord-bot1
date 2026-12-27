@@ -74,6 +74,18 @@ class Database:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 active INTEGER NOT NULL DEFAULT 1
             );
+            CREATE TABLE IF NOT EXISTS log_channels (
+                guild_id INTEGER NOT NULL,
+                log_type TEXT NOT NULL,
+                channel_id INTEGER,
+                PRIMARY KEY (guild_id, log_type)
+            );
+            CREATE TABLE IF NOT EXISTS log_exclusions (
+                guild_id INTEGER NOT NULL,
+                channel_id INTEGER NOT NULL,
+                log_type TEXT NOT NULL,
+                PRIMARY KEY (guild_id, channel_id, log_type)
+            );
         """)
         # Migration sans perte des anciennes configurations de bienvenue.
         async with self.connection.execute("PRAGMA table_info(welcome_settings)") as cur:
@@ -119,6 +131,56 @@ class Database:
             (guild_id, channel_id),
         )
         await self.connection.commit()
+
+    async def set_log_channel(self, guild_id: int, log_type: str, channel_id: int | None) -> None:
+        assert self.connection is not None
+        await self.connection.execute(
+            "INSERT INTO log_channels(guild_id, log_type, channel_id) VALUES (?, ?, ?) "
+            "ON CONFLICT(guild_id, log_type) DO UPDATE SET channel_id=excluded.channel_id",
+            (guild_id, log_type, channel_id),
+        )
+        if log_type == "mod":
+            await self.connection.execute(
+                "INSERT INTO guild_settings(guild_id, modlog_channel_id) VALUES (?, ?) "
+                "ON CONFLICT(guild_id) DO UPDATE SET modlog_channel_id=excluded.modlog_channel_id",
+                (guild_id, channel_id),
+            )
+        await self.connection.commit()
+
+    async def get_log_channels(self, guild_id: int) -> dict[str, int]:
+        assert self.connection is not None
+        async with self.connection.execute(
+            "SELECT log_type, channel_id FROM log_channels WHERE guild_id=? AND channel_id IS NOT NULL",
+            (guild_id,),
+        ) as cur:
+            rows = await cur.fetchall()
+        result = {str(r["log_type"]): int(r["channel_id"]) for r in rows}
+        settings = await self.get_settings(guild_id)
+        if settings.get("modlog_channel_id") and "mod" not in result:
+            result["mod"] = int(settings["modlog_channel_id"])
+        return result
+
+    async def set_log_exclusion(self, guild_id: int, channel_id: int, log_type: str, excluded: bool) -> None:
+        assert self.connection is not None
+        if excluded:
+            await self.connection.execute(
+                "INSERT OR IGNORE INTO log_exclusions(guild_id, channel_id, log_type) VALUES (?, ?, ?)",
+                (guild_id, channel_id, log_type),
+            )
+        else:
+            await self.connection.execute(
+                "DELETE FROM log_exclusions WHERE guild_id=? AND channel_id=? AND log_type=?",
+                (guild_id, channel_id, log_type),
+            )
+        await self.connection.commit()
+
+    async def is_log_excluded(self, guild_id: int, channel_id: int, log_type: str) -> bool:
+        assert self.connection is not None
+        async with self.connection.execute(
+            "SELECT 1 FROM log_exclusions WHERE guild_id=? AND channel_id=? AND log_type=?",
+            (guild_id, channel_id, log_type),
+        ) as cur:
+            return await cur.fetchone() is not None
 
     async def set_prefix(self, guild_id: int, prefix: str) -> None:
         assert self.connection is not None
