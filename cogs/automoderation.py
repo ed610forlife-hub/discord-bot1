@@ -1,5 +1,6 @@
 from __future__ import annotations
 import re
+import asyncio
 from collections import defaultdict, deque
 from datetime import timedelta
 import discord
@@ -51,7 +52,18 @@ class Automoderation(commands.Cog):
                 action=row["action"]; dur=int(row["duration_seconds"]); reason=f"Automod: {kind}"
                 if action in ("mute","tempmute"): await member.timeout(discord.utils.utcnow()+timedelta(seconds=dur or 2419200),reason=reason)
                 elif action=="kick": await member.kick(reason=reason)
-                elif action in ("ban","tempban"): await member.ban(reason=reason,delete_message_seconds=0)
+                elif action in ("ban","tempban"):
+                await member.ban(reason=reason,delete_message_seconds=0)
+                if action == "tempban" and dur > 0:
+                    async def unban_later(guild_id, user_id, delay):
+                        await asyncio.sleep(delay)
+                        guild = self.bot.get_guild(guild_id)
+                        if guild is not None:
+                            try:
+                                await guild.unban(discord.Object(id=user_id), reason="Fin du bannissement temporaire Automod")
+                            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                                pass
+                    asyncio.create_task(unban_later(member.guild.id, member.id, dur))
             except (discord.Forbidden,discord.HTTPException): pass
             break
 
@@ -197,7 +209,7 @@ class Automoderation(commands.Cog):
         await self.put(ctx.guild.id,"established_after",n)
         await ctx.send(view=V2Panel("Ancienneté",f"Seuil : {duration}."))
 
-    @commands.group(name="punish",invoke_without_command=True)
+    @commands.group(name="punish",aliases=["punishment","punishments"],invoke_without_command=True)
     @permission_level(3)
     @commands.guild_only()
     async def punish(self,ctx):
