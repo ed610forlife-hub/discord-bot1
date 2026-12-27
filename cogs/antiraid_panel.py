@@ -350,6 +350,7 @@ class AntiRaidPanelCog(commands.Cog):
 
     async def audit_actor(self, guild, action, target_id):
         try:
+            await discord.utils.sleep_until(discord.utils.utcnow() + timedelta(seconds=1))
             async for entry in guild.audit_logs(limit=5, action=action):
                 if getattr(entry.target, "id", None) == target_id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 15:
                     return guild.get_member(entry.user_id)
@@ -601,7 +602,7 @@ class AntiRaidPanelCog(commands.Cog):
         if member.bot and cfg["modes"]["antibot"] != "off":
             mode = cfg["modes"]["antibot"]
             inviter = await self.audit_actor(member.guild, discord.AuditLogAction.bot_add, member.id)
-            if mode == "max" or (inviter and not await self.is_exempt(inviter, mode)):
+            if inviter is None or mode == "max" or not await self.is_exempt(inviter, mode):
                 try:
                     await member.kick(reason="Anti-raid : ajout de bot non autorisé")
                 except discord.HTTPException:
@@ -673,9 +674,39 @@ class AntiRaidPanelCog(commands.Cog):
             await self.check_audit(after, discord.AuditLogAction.guild_update, after.id, "antiupdate", "Modification des paramètres du serveur")
 
     @commands.Cog.listener()
+    async def count_antiban(self, guild, target_id, description):
+        cfg = await self.get_config(guild.id)
+        mode = cfg["modes"]["antiban"]
+        if mode == "off":
+            return
+        actor = await self.audit_actor(guild, discord.AuditLogAction.ban if description == "Bannissement" else discord.AuditLogAction.kick, target_id)
+        if actor is None or await self.is_exempt(actor, mode):
+            return
+        key = (guild.id, actor.id, "antiban")
+        now = monotonic()
+        window = self.action_windows[key]
+        count, seconds = cfg["thresholds"]["antiban"]
+        while window and now - window[0] > seconds:
+            window.popleft()
+        window.append(now)
+        if len(window) >= count:
+            if description == "Bannissement":
+                try:
+                    user = await self.bot.fetch_user(target_id)
+                    await guild.unban(user, reason="Anti-raid : annulation d'un bannissement massif")
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    pass
+            await self.punish(guild, actor, f"Antiban : {len(window)} {description.lower()}s en {seconds}s", mode)
+
     @commands.Cog.listener()
     async def on_member_ban(self, guild, user):
-        await self.check_audit(guild, discord.AuditLogAction.ban, user.id, "antiban", "Bannissement d'un membre")
+        await self.count_antiban(guild, user.id, "Bannissement")
+
+    @commands.Cog.listener()
+    async def on_member_remove(self, member):
+        actor = await self.audit_actor(member.guild, discord.AuditLogAction.kick, member.id)
+        if actor is not None:
+            await self.count_antiban(member.guild, member.id, "Kick")
 
     @commands.Cog.listener()
     @commands.Cog.listener()
@@ -685,7 +716,28 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_webhooks_update(self, channel):
-        await self.check_audit(channel.guild, discord.AuditLogAction.webhook_create, channel.id, "antiwebhook", "Création ou modification de webhook")
+        cfg = await self.get_config(channel.guild.id)
+        mode = cfg["modes"]["antiwebhook"]
+        if mode == "off":
+            return
+        try:
+            await discord.utils.sleep_until(discord.utils.utcnow() + timedelta(seconds=1))
+            async for entry in channel.guild.audit_logs(limit=5, action=discord.AuditLogAction.webhook_create):
+                if (discord.utils.utcnow() - entry.created_at).total_seconds() > 15:
+                    continue
+                actor = channel.guild.get_member(entry.user_id)
+                if actor is None or await self.is_exempt(actor, mode):
+                    return
+                try:
+                    webhook = discord.utils.get(await channel.webhooks(), id=getattr(entry.target, "id", None))
+                    if webhook:
+                        await webhook.delete(reason="Anti-raid : webhook non autorisé")
+                except (discord.Forbidden, discord.HTTPException):
+                    pass
+                await self.punish(channel.guild, actor, "Création de webhook", mode)
+                return
+        except (discord.Forbidden, discord.HTTPException):
+            return
 
     @commands.Cog.listener()
     @commands.Cog.listener()
