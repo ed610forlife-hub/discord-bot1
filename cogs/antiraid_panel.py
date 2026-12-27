@@ -295,9 +295,11 @@ class AntiRaidPanelCog(commands.Cog):
                  f"**Mode global :** {cfg.get('master_mode', 'off')}", ""]
         lines.extend(f"{'🟢' if modes.get(key) == 'on' else '🟠' if modes.get(key) == 'max' else '⚫'} **{label}** : {modes.get(key, 'off')}"
                      for key, label in PROTECTIONS.items())
+        log_channel = f"<#{cfg['raid_log_channel']}>" if cfg.get("raid_log_channel") else "Non configuré"
+        ping_role = f"<@&{cfg['raid_ping_role']}>" if cfg.get("raid_ping_role") else "Aucun"
         lines += ["", f"**Punition :** {cfg['punishments'].get('all', 'kick')}",
-                  f"**Salon alertes :** {f'<#{cfg['raid_log_channel']}>' if cfg.get('raid_log_channel') else 'Non configuré'}",
-                  f"**Rôle alerté :** {f'<@&{cfg['raid_ping_role']}>' if cfg.get('raid_ping_role') else 'Aucun'}",
+                  f"**Salon alertes :** {log_channel}",
+                  f"**Rôle alerté :** {ping_role}",
                   f"**Whitelist :** {len(cfg['whitelist_users'])} membre(s), {len(cfg['whitelist_roles'])} rôle(s)",
                   f"**Âge minimum :** {cfg.get('creation_limit_days', 0)} jour(s)"]
         return "\n".join(lines)
@@ -593,6 +595,7 @@ class AntiRaidPanelCog(commands.Cog):
         await self.save_config(ctx.guild.id, cfg)
         await ctx.send(view=V2Panel("Blacklist de rang mise à jour", "Configuration enregistrée."))
 
+    @commands.Cog.listener()
     async def on_member_join(self, member):
         cfg = await self.get_config(member.guild.id)
         if member.bot and cfg["modes"]["antibot"] != "off":
@@ -632,48 +635,59 @@ class AntiRaidPanelCog(commands.Cog):
             await self.alert(member.guild, "Creation limit", f"Compte récent expulsé : {member}.")
 
     @commands.Cog.listener()
+    @commands.Cog.listener()
     async def on_guild_channel_create(self, channel):
         await self.check_audit(channel.guild, discord.AuditLogAction.channel_create, channel.id, "antichannel", "Création de salon")
 
+    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel):
         await self.check_audit(channel.guild, discord.AuditLogAction.channel_delete, channel.id, "antichannel", "Suppression de salon")
 
     @commands.Cog.listener()
+    @commands.Cog.listener()
     async def on_guild_role_create(self, role):
         await self.check_audit(role.guild, discord.AuditLogAction.role_create, role.id, "antirole", "Création de rôle")
 
     @commands.Cog.listener()
+    @commands.Cog.listener()
     async def on_guild_role_delete(self, role):
         await self.check_audit(role.guild, discord.AuditLogAction.role_delete, role.id, "antirole", "Suppression de rôle")
 
+    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_role_update(self, before, after):
         if after.permissions.administrator or after.permissions.manage_guild or after.permissions.manage_roles:
             await self.check_audit(after.guild, discord.AuditLogAction.role_update, after.id, "antirole", "Modification d'un rôle dangereux")
 
     @commands.Cog.listener()
+    @commands.Cog.listener()
     async def on_guild_channel_update(self, before, after):
         if before.name != after.name or before.category_id != after.category_id or getattr(before, "overwrites", None) != getattr(after, "overwrites", None):
             await self.check_audit(after.guild, discord.AuditLogAction.channel_update, after.id, "antichannel", "Modification de salon")
 
+    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_guild_update(self, before, after):
         if before.name != after.name or before.icon != after.icon or before.banner != after.banner:
             await self.check_audit(after, discord.AuditLogAction.guild_update, after.id, "antiupdate", "Modification des paramètres du serveur")
 
     @commands.Cog.listener()
+    @commands.Cog.listener()
     async def on_member_ban(self, guild, user):
         await self.check_audit(guild, discord.AuditLogAction.ban, user.id, "antiban", "Bannissement d'un membre")
 
+    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_member_unban(self, guild, user):
         await self.check_audit(guild, discord.AuditLogAction.unban, user.id, "antiunban", "Débannissement d'un membre")
 
     @commands.Cog.listener()
+    @commands.Cog.listener()
     async def on_webhooks_update(self, channel):
         await self.check_audit(channel.guild, discord.AuditLogAction.webhook_create, channel.id, "antiwebhook", "Création ou modification de webhook")
 
+    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_message(self, message):
         if not message.guild or message.author.bot or not isinstance(message.author, discord.Member):
@@ -698,6 +712,7 @@ class AntiRaidPanelCog(commands.Cog):
                 await self.punish(message.guild, message.author, "Mentions @everyone/@here répétées", mode)
 
     @commands.Cog.listener()
+    @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
         if before.channel is None or after.channel is not None or member.bot:
             return
@@ -718,6 +733,7 @@ class AntiRaidPanelCog(commands.Cog):
         if len(window) >= count:
             await self.punish(member.guild, actor, "Déconnexions vocales répétées", mode)
 
+    @commands.Cog.listener()
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
         added = [role for role in after.roles if role not in before.roles and role != after.guild.default_role]
