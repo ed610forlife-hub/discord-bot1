@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import defaultdict, deque
 from datetime import timedelta
 from time import monotonic
@@ -39,7 +40,7 @@ class AdvancedProtection(commands.Cog):
         try:
             channel = channel or await user.create_dm()
             await channel.send(
-                f"Vous avez été {action} du serveur **{guild.name}**.\\n"
+                f"Vous avez été {action} du serveur **{guild.name}**.\n"
                 f"Raison : {reason}",
                 allowed_mentions=discord.AllowedMentions.none(),
             )
