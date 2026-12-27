@@ -460,7 +460,7 @@ class Giveaways(commands.Cog):
                 return
             embed = message.embeds[0]
             count = len(json.loads(row["entries"]))
-            embed.description = re.sub(r"\\*\\*Participants :\\*\\* \\d+", f"**Participants :** {count}", embed.description or "")
+            embed.description = re.sub(r"\*\*Participants :\*\* \d+", f"**Participants :** {count}", embed.description or "")
             await message.edit(embed=embed)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             logging.warning("Impossible de rafraîchir le compteur du giveaway %s", message_id)
@@ -697,7 +697,7 @@ class Giveaways(commands.Cog):
         if message is None:
             await ctx.send("Message introuvable dans les salons accessibles de ce serveur.")
             return
-        reaction = discord.utils.get(message.reactions, emoji=emoji)
+        reaction = next((item for item in message.reactions if str(item.emoji) == emoji), None)
         if reaction is None:
             await ctx.send(f"Aucune réaction {emoji} trouvée sur ce message.")
             return
@@ -709,7 +709,11 @@ class Giveaways(commands.Cog):
             if valid:
                 entrants.append(user.id)
         data = json.loads(conditions) if conditions else {}
-        forced = [int(uid) for uid in data.get("forced_winners", []) if int(uid) in entrants]
+        forced = []
+        for uid in [int(value) for value in data.get("forced_winners", [])]:
+            valid, _ = await self.check_conditions(ctx.guild, uid, conditions, True)
+            if valid:
+                forced.append(uid)
         pool = [uid for uid in set(entrants) if uid not in forced]
         remaining = max(0, winners_count - len(forced))
         selected = forced + (random.sample(pool, min(remaining, len(pool))) if pool and remaining else [])
