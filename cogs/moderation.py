@@ -63,6 +63,16 @@ class Moderation(commands.Cog):
         await send_modlog(self.bot, ctx.guild, f"Sanction : {kind}",
                           f"Membre : {member.mention} (`{member.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
 
+    async def _notify_dm(self, user: discord.User, guild: discord.Guild, action: str, reason: str):
+        try:
+            await user.send(
+                f"Vous avez été {action} du serveur **{guild.name}**.\n"
+                f"Raison : {reason}",
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except (discord.Forbidden, discord.HTTPException):
+            pass
+
     @commands.command(name="warn", aliases=["avert"])
     @permission_level(4)
     @commands.guild_only()
@@ -102,6 +112,7 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas expulser ce membre."))
             return
         await member.kick(reason=f"{ctx.author} : {reason}")
+        await self._notify_dm(member, ctx.guild, "expulsé", reason)
         await self._record(ctx, member, "Expulsion", reason)
         await ctx.send(view=V2Panel("Membre expulsé", f"{member} a été expulsé.\nMotif : {reason}"))
 
@@ -156,6 +167,7 @@ class Moderation(commands.Cog):
             return
 
         await member.ban(reason=f"{ctx.author} : {reason}", delete_message_seconds=0)
+        await self._notify_dm(member, ctx.guild, "banni", reason)
         await self._record(ctx, member, "Bannissement", reason)
         await ctx.send(view=V2Panel("Membre banni", f"{member} a été banni.\\nMotif : {reason}"))
 
@@ -167,6 +179,7 @@ class Moderation(commands.Cog):
     async def unban(self, ctx: commands.Context, user_id: int, *, reason: str = "Aucun motif fourni"):
         user = await self.bot.fetch_user(user_id)
         await ctx.guild.unban(user, reason=f"{ctx.author} : {reason}")
+        await self._notify_dm(user, ctx.guild, "débanni", reason)
         await send_modlog(self.bot, ctx.guild, "Débannissement", f"Utilisateur : {user} (`{user.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
         await ctx.send(view=V2Panel("Débannissement effectué", f"{user} a été débanni."))
 
@@ -333,6 +346,7 @@ class Moderation(commands.Cog):
     async def hackban(self, ctx: commands.Context, user_id: int, *, reason: str = "Aucun motif fourni"):
         user = await self.bot.fetch_user(user_id)
         await ctx.guild.ban(user, reason=f"Hackban par {ctx.author} : {reason}", delete_message_seconds=0)
+        await self._notify_dm(user, ctx.guild, "banni", reason)
         await send_modlog(self.bot, ctx.guild, "Hackban", f"Utilisateur : {user} (`{user.id}`)\\nModérateur : {ctx.author.mention}\\nMotif : {reason}")
         await ctx.send(view=V2Panel("Hackban effectué", f"{user} (`{user.id}`) a été banni."))
 
