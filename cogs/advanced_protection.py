@@ -91,7 +91,7 @@ class AdvancedProtection(commands.Cog):
         if member.top_role >= ctx.guild.me.top_role:
             await ctx.send(view=V2Panel("Action refusée", "Le rôle de ce membre est égal ou supérieur au rôle de CrowBots."))
             return
-        dm_channel = await self._prepare_dm(member)
+        await self._notify_dm(member, ctx.guild, "va être banni et ajouté à la blacklist", reason)
         try:
             await ctx.guild.ban(member, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})", delete_message_seconds=0)
         except discord.Forbidden:
@@ -100,7 +100,6 @@ class AdvancedProtection(commands.Cog):
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le bannissement. Réessaie."))
             return
-        await self._notify_dm(member, ctx.guild, "banni et ajouté à la blacklist", reason, dm_channel)
         await ctx.send(view=V2Panel("Membre blacklisté", f"**{discord.utils.escape_markdown(str(member))}** a été banni de ce serveur.\nMotif : {discord.utils.escape_markdown(reason)}"))
 
     @commands.command(name="unbl")
@@ -109,6 +108,7 @@ class AdvancedProtection(commands.Cog):
     @commands.bot_has_permissions(ban_members=True)
     async def unblacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist levée par CrowBots"):
         """Débannit un utilisateur du serveur."""
+        await self._notify_dm(user, ctx.guild, "va être débanni et retiré de la blacklist", reason)
         try:
             await ctx.guild.unban(user, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})")
         except discord.NotFound:
@@ -120,7 +120,6 @@ class AdvancedProtection(commands.Cog):
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le débannissement. Réessaie."))
             return
-        await self._notify_dm(user, ctx.guild, "débanni et retiré de la blacklist", reason)
         await ctx.send(view=V2Panel("Blacklist levée", f"**{discord.utils.escape_markdown(str(user))}** peut de nouveau rejoindre ce serveur."))
 
     @commands.command(name="blist")
