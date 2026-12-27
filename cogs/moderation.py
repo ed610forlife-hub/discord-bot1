@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import discord
 import logging
+from time import monotonic
 from datetime import timedelta
 from discord.ext import commands
 
@@ -233,6 +234,7 @@ class Moderation(commands.Cog):
 
         amount = 1000
         self._clear_locks.add(ctx.channel.id)
+        started_at = monotonic()
         try:
             # Supprime immédiatement le message qui lance la commande.
             try:
@@ -269,7 +271,11 @@ class Moderation(commands.Cog):
                     await message.delete()
                     deleted_count += 1
 
-            target_label = f" de {member.display_name}" if member else ""
+            target_label = f" de **{discord.utils.escape_markdown(member.display_name)}**" if member else ""
+            elapsed = max(0.0, monotonic() - started_at)
+            elapsed_text = f"{elapsed:.1f}".replace(".", ",")
+            noun = "message" if deleted_count == 1 else "messages"
+            verb = "supprimé" if deleted_count == 1 else "supprimés"
             try:
                 await send_modlog(
                     self.bot, ctx.guild, "Messages supprimés",
@@ -279,10 +285,8 @@ class Moderation(commands.Cog):
                 logging.exception("Échec du journal de modération pour clear")
 
             result_message = await ctx.send(
-                view=V2Panel(
-                    "Nettoyage effectué",
-                    f"**{deleted_count}** message(s){target_label} supprimé(s).\\nRecherche limitée aux 1 000 messages les plus récents.",
-                ),
+                f"🗑️ **{deleted_count}** {noun}{target_label} {verb} en **{elapsed_text} s** "
+                "(je n'en ai pas trouvé plus).",
                 allowed_mentions=discord.AllowedMentions.none()
             )
             await result_message.delete(delay=5)
