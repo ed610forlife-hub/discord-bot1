@@ -27,15 +27,24 @@ class AdvancedProtection(commands.Cog):
     async def _trusted(self, member: discord.Member) -> bool:
         return await self._is_owner(member) or await self.bot.db.is_trusted(member.guild.id, member.id)
 
-    async def _notify_dm(self, user: discord.User, guild: discord.Guild, action: str, reason: str):
+    async def _prepare_dm(self, user: discord.User):
+        """Ouvre le canal privé avant une sanction qui retire le serveur commun."""
         try:
-            await user.send(
+            return await user.create_dm()
+        except (discord.Forbidden, discord.HTTPException) as error:
+            logging.warning("Impossible de préparer le MP de %s : %s", user.id, error)
+            return None
+
+    async def _notify_dm(self, user: discord.User, guild: discord.Guild, action: str, reason: str, channel=None):
+        try:
+            channel = channel or await user.create_dm()
+            await channel.send(
                 f"Vous avez été {action} du serveur **{guild.name}**.\\n"
                 f"Raison : {reason}",
                 allowed_mentions=discord.AllowedMentions.none(),
             )
-        except (discord.Forbidden, discord.HTTPException):
-            pass
+        except (discord.Forbidden, discord.HTTPException) as error:
+            logging.warning("Échec du MP de sanction à %s : %s", user.id, error)
 
     @commands.command(name="owner")
     @commands.guild_only()
@@ -81,6 +90,7 @@ class AdvancedProtection(commands.Cog):
         if member.top_role >= ctx.guild.me.top_role:
             await ctx.send(view=V2Panel("Action refusée", "Le rôle de ce membre est égal ou supérieur au rôle de CrowBots."))
             return
+        dm_channel = await self._prepare_dm(member)
         try:
             await ctx.guild.ban(member, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})", delete_message_seconds=0)
         except discord.Forbidden:
@@ -89,7 +99,7 @@ class AdvancedProtection(commands.Cog):
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le bannissement. Réessaie."))
             return
-        await self._notify_dm(member, ctx.guild, "banni et ajouté à la blacklist", reason)
+        await self._notify_dm(member, ctx.guild, "banni et ajouté à la blacklist", reason, dm_channel)
         await ctx.send(view=V2Panel("Membre blacklisté", f"**{discord.utils.escape_markdown(str(member))}** a été banni de ce serveur.\nMotif : {discord.utils.escape_markdown(reason)}"))
 
     @commands.command(name="unbl")
