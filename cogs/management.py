@@ -40,7 +40,7 @@ HELP_DESCRIPTIONS = {
     "unmuteall": "Retire le rôle Muted à tous les membres du serveur.",
     "unmute": "Retire le rôle Muted d'un membre.",
     "giveaway": "Crée un giveaway avec les paramètres définis.",
-    "clear": "Supprime jusqu’à 1000 messages. Syntaxe : clear [membre] <nombre>. Le membre est facultatif.",
+    "clear": "Supprime jusqu’aux 1 000 messages les plus récents. Syntaxe : clear [membre]. Le membre est facultatif.",
     "nick": "Modifie le surnom d'un membre.",
     "softban": "Bannit puis débannit un membre pour nettoyer ses messages récents.",
     "hackban": "Bannit un utilisateur à partir de son identifiant.",
