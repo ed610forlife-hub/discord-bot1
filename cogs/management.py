@@ -8,10 +8,6 @@ from core.ui import HelpPanel, PermissionsPanel, V2Panel
 
 
 HELP_DESCRIPTIONS = {
-    "trust": "Gère la liste des membres de confiance du serveur.",
-    "trust add": "Ajoute un membre à la liste Trust.",
-    "trust remove": "Retire un membre de la liste Trust.",
-    "trust list": "Affiche les membres de confiance.",
     "bl": "Bannit un membre du serveur.",
     "unbl": "Débannit un utilisateur du serveur.",
     "blist": "Affiche la liste des membres bannis du serveur.",
