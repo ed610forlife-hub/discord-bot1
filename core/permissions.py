@@ -43,16 +43,15 @@ async def get_member_level(ctx: commands.Context) -> int:
         return 0
 
     bot = ctx.bot
-    # Seul le propriétaire du bot bénéficie du Trust automatique.
+    # Buyer (BOT_OWNER_ID) et Owners (membres Trust) ont tous les droits.
     if await bot.is_owner(ctx.author):
+        return 9
+
+    if await bot.db.is_trusted(ctx.guild.id, ctx.author.id):
         return 9
 
     if await bot.db.is_blacklisted(ctx.guild.id, ctx.author.id):
         return 0
-
-    # Les membres Trust disposent de tous les niveaux de commandes.
-    if await bot.db.is_trusted(ctx.guild.id, ctx.author.id):
-        return 9
 
     role_levels = await bot.db.get_role_levels(ctx.guild.id)
     member_role_ids = {role.id for role in getattr(ctx.author, "roles", [])}
