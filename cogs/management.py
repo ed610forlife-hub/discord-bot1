@@ -96,7 +96,32 @@ HELP_DESCRIPTIONS = {
     "topmembers": "Affiche jusqu'à dix membres ayant le plus de rôles.",
     "serverowner": "Affiche le propriétaire du serveur.",
     "memberroles": "Liste les rôles attribués à un membre.",
-    "mypermissions": "Affiche les permissions Discord dont tu disposes."
+    "mypermissions": "Affiche les permissions Discord dont tu disposes.",
+    "activity": "Définit une activité personnalisée pour le bot.",
+    "playto": "Définit le jeu auquel le bot indique jouer.",
+    "watch": "Définit le contenu que le bot indique regarder.",
+    "listen": "Définit le contenu que le bot indique écouter.",
+    "compet": "Définit l'activité de compétition affichée par le bot.",
+    "online": "Passe le bot en statut en ligne.",
+    "idle": "Passe le bot en statut absent.",
+    "dnd": "Passe le bot en mode Ne pas déranger.",
+    "invisible": "Passe le bot en statut invisible.",
+    "profile": "Affiche les options de personnalisation du profil du bot.",
+    "profile profil": "Affiche le profil actuel du bot.",
+    "profile name": "Modifie le nom d'utilisateur du bot.",
+    "profile pic": "Modifie l'avatar du bot à partir d'une image jointe ou d'un lien.",
+    "prefix": "Change le préfixe des commandes sur le serveur actuel.",
+    "mainprefix": "Change le préfixe principal par défaut du bot.",
+    "alias": "Affiche les alias d'une commande.",
+    "alias add": "Ajoute un alias personnalisé à une commande.",
+    "alias del": "Supprime un alias personnalisé.",
+    "theme": "Modifie la couleur des panneaux du bot.",
+    "reset": "Réinitialise les réglages du serveur après confirmation.",
+    "resetall": "Réinitialise les réglages de tous les serveurs après confirmation.",
+    "antispam": "Active ou désactive la protection anti-spam.",
+    "badwords": "Configure les mots interdits et leur action.",
+    "clearbadwords": "Efface la liste des mots interdits.",
+    "punish add": "Ajoute une règle de sanction automatique."
 }
 
 
@@ -116,6 +141,11 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
         "backup": "Sauvegardes",
         "utility": "Utilitaires",
         "management": "Gestion du bot",
+        "profile_settings": "Profil et présence",
+        "settings_extra": "Configuration globale",
+        "automoderation": "Automodération",
+        "logging_events": "Journalisation",
+        "ai": "Assistant IA",
     }
     for command in bot.walk_commands():
         if command.hidden:
@@ -129,7 +159,7 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
         category = labels.get(module, "Autres commandes")
         signature = command.signature.strip()
         invocation = f"{prefix}{command.qualified_name}" + (f" {signature}" if signature else "")
-        description = command.help or command.brief or command.short_doc or HELP_DESCRIPTIONS.get(command.qualified_name) or HELP_DESCRIPTIONS.get(root_name) or f"Commande du module {category.lower()}."
+        description = command.help or command.brief or command.short_doc or HELP_DESCRIPTIONS.get(command.qualified_name) or HELP_DESCRIPTIONS.get(root_name) or "Description non renseignée."
         short_description = ' '.join(description.strip().split())
         if len(short_description) > 90:
             short_description = short_description[:87].rstrip() + '...'
