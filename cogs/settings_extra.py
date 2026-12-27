@@ -63,6 +63,13 @@ class SettingsExtra(commands.Cog):
         async with db.execute("SELECT value FROM bot_global_settings WHERE key='main_prefix'") as cur:
             row = await cur.fetchone()
         self.bot.main_prefix = row["value"] if row else "&"
+        async with db.execute("SELECT value FROM bot_global_settings WHERE key='theme_colour'") as cur:
+            theme_row = await cur.fetchone()
+        if theme_row:
+            try:
+                V2Panel.theme_colour = discord.Colour(int(theme_row["value"]))
+            except (ValueError, TypeError):
+                pass
         async with db.execute("SELECT command_name, alias FROM command_aliases") as cur:
             rows = await cur.fetchall()
         for row in rows:
