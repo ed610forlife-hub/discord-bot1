@@ -200,40 +200,25 @@ class Moderation(commands.Cog):
 
     @commands.command(
         name="clear",
-        help="Supprime le nombre de messages indiqué dans le salon actuel. Syntaxe : clear [membre] <nombre>. Si un membre est précisé, seuls ses messages sont supprimés."
+        help="Supprime jusqu'aux 1 000 messages les plus récents du salon. Syntaxe : clear [membre]. Si un membre est précisé, seuls ses messages sont supprimés."
     )
     @permission_level(4)
     @commands.guild_only()
     @commands.bot_has_permissions(manage_messages=True, read_message_history=True)
-    async def clear(self, ctx: commands.Context, *, arguments: str):
+    async def clear(self, ctx: commands.Context, *, target: str = ""):
         if ctx.channel.id in self._clear_locks:
             await ctx.send(view=V2Panel("Nettoyage déjà en cours", "Un nettoyage est déjà lancé dans ce salon. Attends qu'il se termine."))
             return
 
-        parts = arguments.split()
         member = None
-        if len(parts) == 1:
-            amount_text = parts[0]
-        elif len(parts) == 2:
+        if target.strip():
             try:
-                member = await commands.MemberConverter().convert(ctx, parts[0])
+                member = await commands.MemberConverter().convert(ctx, target.strip())
             except commands.MemberNotFound:
-                await ctx.send(view=V2Panel("Utilisation", f"Utilise {ctx.prefix}clear [membre] <nombre>."))
+                await ctx.send(view=V2Panel("Membre introuvable", f"Utilise {ctx.prefix}clear [membre], avec une mention, un ID ou un nom reconnu."))
                 return
-            amount_text = parts[1]
-        else:
-            await ctx.send(view=V2Panel("Utilisation", f"Utilise {ctx.prefix}clear [membre] <nombre>."))
-            return
 
-        try:
-            amount = int(amount_text)
-        except ValueError:
-            await ctx.send(view=V2Panel("Quantité invalide", "Le dernier argument doit être un nombre."))
-            return
-        if not 1 <= amount <= 1000:
-            await ctx.send(view=V2Panel("Quantité invalide", "Choisis un nombre entre 1 et 1000."))
-            return
-
+        amount = 1000
         self._clear_locks.add(ctx.channel.id)
         try:
             # Supprime immédiatement le message qui lance la commande.
@@ -242,7 +227,7 @@ class Moderation(commands.Cog):
             except discord.HTTPException:
                 pass
 
-            # Aucun message de progression : la confirmation est envoyée uniquement à la fin.
+            # Recherche dans les 1 000 messages les plus récents.
             matched_messages = []
             async for message in ctx.channel.history(limit=1000, oldest_first=False):
                 if message.id == ctx.message.id:
@@ -271,11 +256,11 @@ class Moderation(commands.Cog):
                     await message.delete()
                     deleted_count += 1
 
-            target = f" de {member.display_name}" if member else ""
+            target_label = f" de {member.display_name}" if member else ""
             try:
                 await send_modlog(
                     self.bot, ctx.guild, "Messages supprimés",
-                    f"Salon : {ctx.channel.mention}\\nModérateur : {ctx.author.mention}\\nNombre : {deleted_count}{target}"
+                    f"Salon : {ctx.channel.mention}\\nModérateur : {ctx.author.mention}\\nNombre : {deleted_count}{target_label}"
                 )
             except Exception:
                 logging.exception("Échec du journal de modération pour clear")
@@ -283,7 +268,7 @@ class Moderation(commands.Cog):
             result_message = await ctx.send(
                 view=V2Panel(
                     "Nettoyage effectué",
-                    f"**{deleted_count}** message(s){target} supprimé(s).\\nRecherche limitée aux 1 000 messages les plus récents."
+                    f"**{deleted_count}** message(s){target_label} supprimé(s).\\nRecherche limitée aux 1 000 messages les plus récents.",
                 ),
                 allowed_mentions=discord.AllowedMentions.none()
             )
