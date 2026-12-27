@@ -86,6 +86,12 @@ class Database:
                 log_type TEXT NOT NULL,
                 PRIMARY KEY (guild_id, channel_id, log_type)
             );
+            CREATE TABLE IF NOT EXISTS modlog_events (
+                guild_id INTEGER NOT NULL,
+                event_key TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                PRIMARY KEY (guild_id, event_key)
+            );
         """)
         # Migration sans perte des anciennes configurations de bienvenue.
         async with self.connection.execute("PRAGMA table_info(welcome_settings)") as cur:
@@ -181,6 +187,26 @@ class Database:
             (guild_id, channel_id, log_type),
         ) as cur:
             return await cur.fetchone() is not None
+
+    async def get_modlog_events(self, guild_id: int) -> dict[str, bool]:
+        assert self.connection is not None
+        async with self.connection.execute(
+            "SELECT event_key, enabled FROM modlog_events WHERE guild_id=?", (guild_id,)
+        ) as cur:
+            rows = await cur.fetchall()
+        defaults = {"sanctions": True, "antiraid": True, "antinuke": True, "voice_disconnect": True}
+        defaults.update({str(r["event_key"]): bool(r["enabled"]) for r in rows})
+        return defaults
+
+    async def set_modlog_events(self, guild_id: int, values: dict[str, bool]) -> None:
+        assert self.connection is not None
+        for key, enabled in values.items():
+            await self.connection.execute(
+                "INSERT INTO modlog_events(guild_id, event_key, enabled) VALUES (?, ?, ?) "
+                "ON CONFLICT(guild_id, event_key) DO UPDATE SET enabled=excluded.enabled",
+                (guild_id, key, int(enabled)),
+            )
+        await self.connection.commit()
 
     async def set_prefix(self, guild_id: int, prefix: str) -> None:
         assert self.connection is not None
