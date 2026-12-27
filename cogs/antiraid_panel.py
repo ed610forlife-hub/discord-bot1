@@ -363,7 +363,9 @@ class AntiRaidPanelCog(commands.Cog):
         if mode == "off":
             return
         actor = await self.audit_actor(guild, action, target_id)
-        if actor is None or await self.is_exempt(actor, mode):
+        # Les actions correctives du bot (restauration/suppression) ne doivent
+        # jamais être traitées comme une nouvelle attaque anti-raid.
+        if actor is None or (self.bot.user and actor.id == self.bot.user.id) or await self.is_exempt(actor, mode):
             return
         if undo:
             try:
