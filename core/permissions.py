@@ -21,7 +21,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
     8: [
         "antispam", "bl", "unbl", "blist", "trust", "trust add",
         "trust remove", "trust list", "protect", "protect on", "protect off",
-        "protect info", "setmodlog", "modlog", "setwelcome", "removewelcome",
+        "protect info", "setwelcome", "removewelcome",
         "lock", "unlock", "ticketsetup", "voicemove", "create", "settopic",
         "setchannelname", "createchannel", "createvoice", "createcategory",
         "rolehoist", "rolementionable", "renamechannel", "clonechannel", "setnsfw",
