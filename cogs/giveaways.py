@@ -19,8 +19,8 @@ def parse_duration(value: str) -> int:
         raise ValueError("Format attendu : 30m, 1h, 2d.")
     amount = int(match.group(1))
     seconds = amount * {"s": 1, "m": 60, "h": 3600, "d": 86400}[match.group(2)]
-    if not 60 <= seconds <= 30 * 86400:
-        raise ValueError("La durée doit être comprise entre 1 minute et 30 jours.")
+    if not 60 <= seconds <= 365 * 86400:
+        raise ValueError("La durée doit être comprise entre 1 minute et 365 jours.")
     return seconds
 
 
@@ -102,7 +102,7 @@ class GiveawaySetupView(ui.View):
 
     def preview(self) -> discord.Embed:
         channel = self.ctx.guild.get_channel(self.channel_id)
-        embed = discord.Embed(title="Paramètre du giveaway", colour=discord.Colour.dark_grey())
+        embed = discord.Embed(title="Paramètre du giveaway", colour=discord.Colour.default())
         embed.add_field(name="Gain", value=self.prize, inline=False)
         embed.add_field(name="Durée", value=f"{self.duration}\nFin : {discord.utils.format_dt(discord.utils.utcnow() + timedelta(seconds=self.duration_seconds), 'F')}", inline=False)
         embed.add_field(name="Salon", value=channel.mention if channel else "Non défini", inline=False)
@@ -157,20 +157,20 @@ class GiveawaySetupView(ui.View):
             return
         await interaction.response.defer(ephemeral=True)
         end_at = discord.utils.utcnow() + timedelta(seconds=self.duration_seconds)
-        embed = discord.Embed(title=f"Giveaway: {self.prize}", colour=discord.Colour.dark_red())
+        embed = discord.Embed(title=f"Giveaway: {self.prize}", colour=discord.Colour.default())
         embed.description = (
             f"Cliquez sur le bouton {self.emoji} pour participer.\n" if self.button_mode
             else f"Réagis avec {self.emoji} pour participer.\n"
         )
-        embed.description += f"*Nombre de gagnants: {self.winners}*"
+        embed.description += f"\n\n**Nombre de gagnants :** {self.winners}\n**Participants :** 0"
         if self.conditions:
             embed.add_field(name="Conditions de participation", value=self.conditions, inline=False)
         embed.add_field(name="Fin du giveaway", value=f"Dans {discord.utils.format_dt(end_at, 'R')}", inline=False)
-        view = GiveawayJoinView(self.cog, 0) if self.button_mode else None
+        view = GiveawayJoinView(self.cog, 0, self.emoji) if self.button_mode else None
         message = await channel.send(embed=embed, view=view)
         if self.button_mode:
             view.message_id = message.id
-            await self.cog.bot.add_view(GiveawayJoinView(self.cog, message.id))
+            await self.cog.bot.add_view(GiveawayJoinView(self.cog, message.id, self.emoji))
         else:
             try:
                 await message.add_reaction(self.emoji)
@@ -190,16 +190,17 @@ class GiveawaySetupView(ui.View):
 
 
 class GiveawayJoinView(ui.View):
-    def __init__(self, cog: "Giveaways", message_id: int):
+    def __init__(self, cog: "Giveaways", message_id: int, emoji: str = "🎁"):
         super().__init__(timeout=None)
         self.cog = cog
         self.message_id = message_id
+        self.emoji = emoji
 
-    @ui.button(label="Participer", emoji="🎁", style=discord.ButtonStyle.primary,
+    @ui.button(label="Participer / Se retirer", style=discord.ButtonStyle.primary,
                custom_id="crowbots:giveaway:join")
     async def join(self, interaction: discord.Interaction, button: ui.Button):
-        await self.cog.add_entry(interaction.message.id, interaction.user.id)
-        await interaction.response.send_message("Ta participation est enregistrée 🎁", ephemeral=True)
+        entered = await self.cog.toggle_entry(interaction.message.id, interaction.user.id)
+        await interaction.response.send_message("Ta participation est enregistrée 🎁" if entered else "Ta participation a été retirée.", ephemeral=True)
 
 
 class Giveaways(commands.Cog):
@@ -220,11 +221,11 @@ class Giveaways(commands.Cog):
         """)
         await self.bot.db.connection.commit()
         async with self.bot.db.connection.execute(
-            "SELECT message_id FROM giveaways WHERE status='active' AND button_mode=1"
+            "SELECT message_id,emoji FROM giveaways WHERE status='active' AND button_mode=1"
         ) as cur:
             rows = await cur.fetchall()
         for row in rows:
-            self.bot.add_view(GiveawayJoinView(self, int(row["message_id"])))
+            self.bot.add_view(GiveawayJoinView(self, int(row["message_id"]), str(row["emoji"])))
 
     async def cog_unload(self):
         self.finish_due.cancel()
@@ -237,7 +238,7 @@ class Giveaways(commands.Cog):
         message = await ctx.send(embed=view.preview(), view=view)
         view.message = message
 
-    async def add_entry(self, message_id: int, user_id: int):
+    async def toggle_entry(self, message_id: int, user_id: int) -> bool:
         assert self.bot.db.connection is not None
         async with self.bot.db.connection.execute(
             "SELECT entries,status FROM giveaways WHERE message_id=?", (message_id,)
@@ -246,11 +247,28 @@ class Giveaways(commands.Cog):
         if row is None or row["status"] != "active":
             return
         entries = set(json.loads(row["entries"]))
-        entries.add(user_id)
+        entered = user_id not in entries
+        if entered:
+            entries.add(user_id)
+        else:
+            entries.remove(user_id)
         await self.bot.db.connection.execute(
             "UPDATE giveaways SET entries=? WHERE message_id=?", (json.dumps(sorted(entries)), message_id)
         )
         await self.bot.db.connection.commit()
+        return entered
+
+    @commands.Cog.listener()
+    async def on_raw_reaction_remove(self, payload: discord.RawReactionActionEvent):
+        if self.bot.user and payload.user_id == self.bot.user.id:
+            return
+        async with self.bot.db.connection.execute("SELECT emoji,status,entries FROM giveaways WHERE message_id=? AND button_mode=0", (payload.message_id,)) as cur:
+            row = await cur.fetchone()
+        if row and row["status"] == "active" and str(payload.emoji) == row["emoji"]:
+            entries = set(json.loads(row["entries"]))
+            entries.discard(payload.user_id)
+            await self.bot.db.connection.execute("UPDATE giveaways SET entries=? WHERE message_id=?", (json.dumps(sorted(entries)), payload.message_id))
+            await self.bot.db.connection.commit()
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
@@ -272,7 +290,10 @@ class Giveaways(commands.Cog):
                     except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                         return
                 if member is not None and not member.bot:
-                    await self.add_entry(payload.message_id, payload.user_id)
+                    entries = set(json.loads(row["entries"]))
+                    entries.add(payload.user_id)
+                    await self.bot.db.connection.execute("UPDATE giveaways SET entries=? WHERE message_id=?", (json.dumps(sorted(entries)), payload.message_id))
+                    await self.bot.db.connection.commit()
 
     @tasks.loop(seconds=15)
     async def finish_due(self):
