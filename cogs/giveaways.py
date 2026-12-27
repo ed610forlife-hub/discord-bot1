@@ -358,6 +358,63 @@ class Giveaways(commands.Cog):
         )
         await self.bot.db.connection.commit()
 
+
+    @commands.command(name="participant", aliases=["participants"])
+    @commands.guild_only()
+    @permission_level(5)
+    async def participant(self, ctx: commands.Context, message_id: int):
+        async with self.bot.db.connection.execute(
+            "SELECT entries FROM giveaways WHERE message_id=? AND guild_id=?",
+            (message_id, ctx.guild.id)
+        ) as cur:
+            row = await cur.fetchone()
+        if row is None:
+            await ctx.send("Aucun giveaway trouvé avec cet identifiant.")
+            return
+        ids = json.loads(row["entries"])
+        shown = [f"<@{uid}>" for uid in ids[:50]]
+        embed = discord.Embed(title="Participants du giveaway", description="\\n".join(shown) if shown else "Aucun participant.", colour=discord.Colour.default())
+        embed.add_field(name="Total", value=str(len(ids)))
+        await ctx.send(embed=embed)
+
+    @commands.group(name="end", invoke_without_command=True)
+    @commands.guild_only()
+    @permission_level(5)
+    async def end(self, ctx: commands.Context):
+        await ctx.send("Utilisation : +end giveaway <ID>")
+
+    @end.command(name="giveaway")
+    @commands.guild_only()
+    @permission_level(5)
+    async def end_giveaway(self, ctx: commands.Context, message_id: int):
+        async with self.bot.db.connection.execute(
+            "SELECT * FROM giveaways WHERE message_id=? AND guild_id=? AND status='active'",
+            (message_id, ctx.guild.id)
+        ) as cur:
+            row = await cur.fetchone()
+        if row is None:
+            await ctx.send("Giveaway actif introuvable.")
+            return
+        await self.finish_one(dict(row))
+        await ctx.send("Le giveaway a été terminé.")
+
+    @commands.command(name="reroll")
+    @commands.guild_only()
+    @permission_level(5)
+    async def reroll(self, ctx: commands.Context):
+        async with self.bot.db.connection.execute(
+            "SELECT * FROM giveaways WHERE guild_id=? AND status='finished' ORDER BY ends_at DESC LIMIT 1",
+            (ctx.guild.id,)
+        ) as cur:
+            row = await cur.fetchone()
+        if row is None:
+            await ctx.send("Aucun giveaway terminé à relancer.")
+            return
+        entries = json.loads(row["entries"])
+        winners = random.sample(entries, min(int(row["winners"]), len(entries))) if entries else []
+        result = ", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun participant valide."
+        await ctx.send(f"🎉 Nouveau tirage pour **{row['prize']}** : {result}")
+
     @finish_due.before_loop
     async def before_finish_due(self):
         await self.bot.wait_until_ready()
