@@ -304,7 +304,11 @@ class AntiRaidPanelCog(commands.Cog):
         return "\n".join(lines)
 
     async def is_exempt(self, member, mode):
-        if await self.bot.is_owner(member):
+        # Buyer (propriétaire du bot), propriétaire du serveur et Owners
+        # (membres Trust) ne doivent jamais subir les sanctions anti-raid.
+        if await self.bot.is_owner(member) or member.id == member.guild.owner_id:
+            return True
+        if await self.bot.db.is_trusted(member.guild.id, member.id):
             return True
         if mode == "off":
             return True
