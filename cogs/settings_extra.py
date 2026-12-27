@@ -33,7 +33,14 @@ class ConfirmReset(discord.ui.View):
         if self.guild_id is None:
             for table in RESET_TABLES:
                 await db.execute(f"DELETE FROM {table}")
-            await db.execute("DELETE FROM guild_settings")
+            await db.execute("DELETE FROM command_aliases")
+            await db.execute("DELETE FROM bot_global_settings")
+            for alias, command in list(self.cog.bot.all_commands.items()):
+                if alias in command.aliases:
+                    command.aliases.remove(alias)
+                    self.cog.bot.all_commands.pop(alias, None)
+            self.cog.bot.main_prefix = "&"
+            V2Panel.theme_colour = discord.Colour.blurple()
             message = "Les réglages ont été réinitialisés sur tous les serveurs."
         else:
             for table in RESET_TABLES:
