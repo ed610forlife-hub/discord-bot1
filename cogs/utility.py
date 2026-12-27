@@ -4,6 +4,8 @@ import discord
 from discord.ext import commands
 
 from core.ui import HelpPanel, V2Panel
+from core.permissions import get_member_level
+from cogs.management import make_help_categories
 
 
 class Utility(commands.Cog):
@@ -31,10 +33,9 @@ class Utility(commands.Cog):
 
     @commands.command(name="help")
     async def help(self, ctx: commands.Context):
-        await ctx.send(view=V2Panel("Centre d'aide",
-            f"Utilise `{ctx.prefix}helpall` pour voir les commandes accessibles selon tes permissions.\n"
-            f"Utilise `{ctx.prefix}perms` pour consulter les 9 niveaux d'accès.\n"
-            "Les commandes d'administration sont réservées aux rôles configurés."))
+        level = await get_member_level(ctx)
+        categories = make_help_categories(self.bot, level, ctx.prefix)
+        await ctx.send(view=HelpPanel(ctx, categories))
 
 
     @commands.command(name="emojilist")
