@@ -31,15 +31,19 @@ class ConfirmReset(discord.ui.View):
         await interaction.response.defer()
         db = self.cog.bot.db.connection
         if self.guild_id is None:
+            async with db.execute("SELECT alias FROM command_aliases") as cur:
+                custom_aliases = [row["alias"] for row in await cur.fetchall()]
             for table in RESET_TABLES:
                 await db.execute(f"DELETE FROM {table}")
             await db.execute("DELETE FROM command_aliases")
             await db.execute("DELETE FROM bot_global_settings")
-            for alias, command in list(self.cog.bot.all_commands.items()):
-                if alias in command.aliases:
+            for alias in custom_aliases:
+                command = self.cog.bot.all_commands.get(alias)
+                if command and alias in command.aliases:
                     command.aliases.remove(alias)
                     self.cog.bot.all_commands.pop(alias, None)
-            self.cog.bot.main_prefix = "&"
+            import os
+            self.cog.bot.main_prefix = os.getenv("BOT_PREFIX", "&")
             V2Panel.theme_colour = discord.Colour.blurple()
             message = "Les réglages ont été réinitialisés sur tous les serveurs."
         else:
