@@ -6,15 +6,15 @@ from discord.ext import commands
 PERMISSION_COMMANDS: dict[int, list[str]] = {
     1: [
         "help", "helpall", "perms", "ping", "botinfo", "invite", "serverinfo",
-        "userinfo", "roleinfo", "channelinfo", "avatar", "banner", "membercount",
-        "servericon", "serverbanner", "channelcount", "rolecount", "categoryinfo",
+        "userinfo", "roleinfo", "avatar", "banner", "membercount",
+        "servericon", "serverbanner", "rolecount",
         "servercreated", "onlinecount", "botcount", "randommember", "memberid",
         "roleid", "channelid", "serverowner", "memberroles", "mypermissions", "emojilist", "ticket", "ticketclose", "emojiinfo", "poll", "suggest",
     ],
-    2: ["rolepanel", "rolelist", "rolemembers", "listchannels", "categorylist", "memberage", "topmembers"],
+    2: ["rolepanel", "rolelist", "rolemembers", "listchannels", "memberage", "topmembers"],
     3: ["sanctions", "warnings", "mute", "tempmute", "unmute", "staffcheck", "find", "vc", "case", "warncount", "rolecheck", "modlog", "messagelog", "voicelog", "boostlog", "rolelog", "nolog", "set"],
     4: ["warn", "avert", "clearwarnings", "kick", "nick", "clear"],
-    5: ["addrole", "delrole", "removerole", "announce", "annonce", "say", "giveaway", "gaw"],
+    5: ["addrole", "delrole", "removerole", "say", "giveaway", "gaw"],
     6: ["adminlist", "allbots"],
     7: ["ban", "unban", "slowmode", "rolecolor", "deleterole", "deafen", "undeafen",
         "voicekick", "unwarn", "unbanall"],
@@ -23,12 +23,10 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
         "trust remove", "trust list", "protect", "protect on", "protect off",
         "protect info", "setwelcome", "removewelcome",
         "lock", "unlock", "ticketsetup", "voicemove", "create", "settopic",
-        "setchannelname", "createchannel", "createvoice", "createcategory",
-        "rolehoist", "rolementionable", "renamechannel", "clonechannel", "setnsfw",
-        "roleposition", "channelposition", "ticketadd", "ticketremove", "ticketrename",
+        "rolehoist", "setnsfw", "ticketadd", "ticketremove", "ticketrename",
         "ticketclaim", "tickettranscript", "rolemute", "unmuteall",
     ],
-    9: ["setpermrole", "setprefix", "backup", "backuprestore", "deletechannel", "softban", "hackban"],
+    9: ["setpermrole", "setprefix", "backup", "backuprestore", "softban", "hackban"],
 }
 
 
