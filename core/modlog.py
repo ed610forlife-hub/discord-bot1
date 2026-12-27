@@ -6,7 +6,12 @@ from core.ui import V2Panel
 
 async def send_modlog(bot, guild: discord.Guild, title: str, body: str) -> None:
     settings = await bot.db.get_settings(guild.id)
-    channel_id = settings.get("modlog_channel_id")
+    enabled = await bot.db.get_modlog_events(guild.id)
+    event_key = "antiraid" if "raid" in title.lower() else "antinuke" if "nuke" in title.lower() else "sanctions"
+    if not enabled.get(event_key, True):
+        return
+    channels = await bot.db.get_log_channels(guild.id)
+    channel_id = channels.get("mod") or settings.get("modlog_channel_id")
     if not channel_id:
         return
     channel = guild.get_channel(int(channel_id))
