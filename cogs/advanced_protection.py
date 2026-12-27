@@ -157,6 +157,9 @@ class AdvancedProtection(commands.Cog):
         cfg = await self.bot.db.get_protection_settings(member.guild.id)
         if not cfg["anti_raid_enabled"] or member.bot:
             return
+        # Buyer et Owners ne participent pas au compteur et ne peuvent pas déclencher l'anti-raid.
+        if await self._trusted(member):
+            return
         now = monotonic()
         arrivals = self.joins[member.guild.id]
         window = int(cfg["raid_window"])
