@@ -42,7 +42,7 @@ class Automoderation(commands.Cog):
         n = int(await self.get(member.guild.id,f"strike_{kind}_{'new' if fresh else 'old'}",2 if fresh else 1))
         await self.bot.db.connection.execute("INSERT INTO automod_strikes(guild_id,user_id,trigger,strikes) VALUES(?,?,?,?)",(member.guild.id,member.id,kind,n))
         await self.bot.db.connection.commit()
-        async with self.bot.db.connection.execute("SELECT threshold,window_seconds,action,duration_seconds FROM automod_punishments WHERE guild_id=? ORDER BY threshold",(member.guild.id,)) as c:
+        async with self.bot.db.connection.execute("SELECT threshold,window_seconds,action,duration_seconds FROM automod_punishments WHERE guild_id=? ORDER BY window_seconds ASC",(member.guild.id,)) as c:
             rows=await c.fetchall()
         for row in rows:
             async with self.bot.db.connection.execute("SELECT COALESCE(SUM(strikes),0) total FROM automod_strikes WHERE guild_id=? AND user_id=? AND created_at>=datetime('now',?)",(member.guild.id,member.id,f"-{row['window_seconds']} seconds")) as c:
@@ -53,17 +53,17 @@ class Automoderation(commands.Cog):
                 if action in ("mute","tempmute"): await member.timeout(discord.utils.utcnow()+timedelta(seconds=dur or 2419200),reason=reason)
                 elif action=="kick": await member.kick(reason=reason)
                 elif action in ("ban","tempban"):
-                await member.ban(reason=reason,delete_message_seconds=0)
-                if action == "tempban" and dur > 0:
-                    async def unban_later(guild_id, user_id, delay):
-                        await asyncio.sleep(delay)
-                        guild = self.bot.get_guild(guild_id)
-                        if guild is not None:
-                            try:
-                                await guild.unban(discord.Object(id=user_id), reason="Fin du bannissement temporaire Automod")
-                            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                                pass
-                    asyncio.create_task(unban_later(member.guild.id, member.id, dur))
+                    await member.ban(reason=reason,delete_message_seconds=0)
+                    if action == "tempban" and dur > 0:
+                        async def unban_later(guild_id, user_id, delay):
+                            await asyncio.sleep(delay)
+                            guild = self.bot.get_guild(guild_id)
+                            if guild is not None:
+                                try:
+                                    await guild.unban(discord.Object(id=user_id), reason="Fin du bannissement temporaire Automod")
+                                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                                    pass
+                        asyncio.create_task(unban_later(member.guild.id, member.id, dur))
             except (discord.Forbidden,discord.HTTPException): pass
             break
 
