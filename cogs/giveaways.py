@@ -81,7 +81,21 @@ class GiveawayConditionsModal(ui.Modal, title="Conditions de participation"):
         self.conditions.default = panel.conditions
 
     async def on_submit(self, interaction: discord.Interaction):
-        self.panel.conditions = str(self.conditions.value).strip()
+        raw = str(self.conditions.value).strip()
+        try:
+            data = json.loads(raw) if raw else {}
+            if not isinstance(data, dict):
+                raise ValueError()
+            for key in ("required_roles", "forbidden_roles", "required_servers", "forced_winners"):
+                values = data.get(key, [])
+                if not isinstance(values, list) or len(values) > 25:
+                    raise ValueError()
+                data[key] = [int(value) for value in values]
+            data["voice"] = bool(data.get("voice", False))
+            self.panel.conditions = json.dumps(data)
+        except (ValueError, TypeError, json.JSONDecodeError):
+            await interaction.response.send_message("JSON invalide. Listes d'IDs limitées à 25 éléments.", ephemeral=True)
+            return
         await self.panel.refresh(interaction, "Conditions mises à jour.")
 
 
