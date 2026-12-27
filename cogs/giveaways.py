@@ -241,6 +241,103 @@ class GiveawayJoinView(ui.View):
         await interaction.response.send_message("Ta participation est enregistrée 🎁" if entered else "Ta participation a été retirée.", ephemeral=True)
 
 
+class GiveawayChooseView(ui.View):
+    def __init__(self, cog, ctx, prize, channel):
+        super().__init__(timeout=600)
+        self.cog, self.ctx, self.prize, self.channel = cog, ctx, prize, channel
+        self.winners, self.emoji, self.conditions = 1, "🎉", ""
+
+    def preview(self):
+        embed = discord.Embed(title="Tirage instantané", colour=discord.Colour.default())
+        embed.add_field(name="Gain", value=self.prize)
+        embed.add_field(name="Salon d'annonce", value=getattr(self.channel, "mention", "Salon actuel"))
+        embed.add_field(name="Nombre de gagnants", value=str(self.winners))
+        embed.add_field(name="Emoji à compter", value=self.emoji)
+        embed.add_field(name="Conditions", value=self.conditions or "Aucune", inline=False)
+        embed.set_footer(text="Valide puis envoie l'ID du message à tirer.")
+        return embed
+
+    @ui.button(label="Modifier", emoji="✏️", style=discord.ButtonStyle.secondary)
+    async def edit(self, interaction, button):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Seule la personne ayant lancé le tirage peut le modifier.", ephemeral=True)
+            return
+        await interaction.response.send_modal(GiveawayChooseModal(self))
+
+    @ui.button(label="Conditions", emoji="🛠️", style=discord.ButtonStyle.secondary)
+    async def conditions_button(self, interaction, button):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Cette configuration ne t'appartient pas.", ephemeral=True)
+            return
+        await interaction.response.send_modal(GiveawayChooseConditionsModal(self))
+
+    @ui.button(label="Valider", style=discord.ButtonStyle.success)
+    async def validate(self, interaction, button):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Seule la personne ayant lancé le tirage peut valider.", ephemeral=True)
+            return
+        await interaction.response.send_message("Envoie l'ID du message contenant les réactions dans ce salon.", ephemeral=True)
+        self.stop()
+        def check(message):
+            return message.author.id == self.ctx.author.id and message.channel.id == self.ctx.channel.id and message.content.isdigit()
+        try:
+            response = await self.cog.bot.wait_for("message", check=check, timeout=120)
+            await self.cog.draw_message(response, int(response.content), self.prize, self.winners, self.emoji, self.conditions, self.channel)
+        except TimeoutError:
+            await self.ctx.send("Temps écoulé. Relance +choose.")
+
+class GiveawayChooseModal(ui.Modal, title="Paramètres du tirage"):
+    prize = ui.TextInput(label="Gain", max_length=150)
+    winners = ui.TextInput(label="Nombre de gagnants", default="1", max_length=2)
+    emoji = ui.TextInput(label="Emoji à compter", default="🎉", max_length=30)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        self.prize.default = panel.prize
+        self.winners.default = str(panel.winners)
+        self.emoji.default = panel.emoji
+
+    async def on_submit(self, interaction):
+        try:
+            count = int(self.winners.value)
+            if not 1 <= count <= 20:
+                raise ValueError()
+        except ValueError:
+            await interaction.response.send_message("Le nombre de gagnants doit être compris entre 1 et 20.", ephemeral=True)
+            return
+        self.panel.prize = str(self.prize.value).strip()
+        self.panel.winners = count
+        self.panel.emoji = str(self.emoji.value).strip() or "🎉"
+        await interaction.response.edit_message(embed=self.panel.preview(), view=self.panel)
+
+class GiveawayChooseConditionsModal(ui.Modal, title="Conditions du tirage"):
+    conditions = ui.TextInput(label="Conditions JSON", style=discord.TextStyle.paragraph, required=False, max_length=800)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        self.conditions.default = panel.conditions
+
+    async def on_submit(self, interaction):
+        raw = str(self.conditions.value).strip()
+        try:
+            data = json.loads(raw) if raw else {}
+            if not isinstance(data, dict):
+                raise ValueError()
+            for key in ("required_roles", "forbidden_roles", "required_servers", "forced_winners"):
+                values = data.get(key, [])
+                if not isinstance(values, list) or len(values) > 25:
+                    raise ValueError()
+                data[key] = [int(value) for value in values]
+            data["voice"] = bool(data.get("voice", False))
+            self.panel.conditions = json.dumps(data)
+        except (ValueError, TypeError, json.JSONDecodeError):
+            await interaction.response.send_message("JSON invalide. Listes d'IDs limitées à 25 éléments.", ephemeral=True)
+            return
+        await interaction.response.edit_message(embed=self.panel.preview(), view=self.panel)
+
+
 class Giveaways(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -561,27 +658,44 @@ class Giveaways(commands.Cog):
     @commands.command(name="choose")
     @commands.guild_only()
     @permission_level(5)
-    async def choose(self, ctx: commands.Context, prize: str = "Tirage", channel: discord.TextChannel | None = None):
-        target = channel or ctx.channel
-        await ctx.send(f"🎁 Tirage instantané pour **{prize}**. Utilise +choose-id <ID> dans le salon du message, résultat annoncé dans {target.mention}.")
+    async def choose(self, ctx: commands.Context, *, args: str = ""):
+        channel = ctx.channel
+        prize = "Tirage"
+        parts = args.split()
+        if parts and parts[-1].startswith("<#") and parts[-1].endswith(">"):
+            candidate = ctx.guild.get_channel(int(parts.pop() [2:-1]))
+            if candidate:
+                channel = candidate
+        if parts:
+            prize = " ".join(parts)
+        view = GiveawayChooseView(self, ctx, prize, channel)
+        await ctx.send(embed=view.preview(), view=view)
 
-    @commands.command(name="choose-id")
-    @commands.guild_only()
-    @permission_level(5)
-    async def choose_id(self, ctx: commands.Context, message_id: int, *, prize: str = "Tirage"):
+    async def draw_message(self, ctx: commands.Context, message_id: int, prize: str, winners_count: int,
+                           emoji: str, conditions: str, target: discord.abc.Messageable):
         try:
             message = await ctx.channel.fetch_message(message_id)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            await ctx.send("Message introuvable ou inaccessible dans ce salon.")
+            await ctx.send("Message introuvable ou inaccessible dans le salon actuel.")
             return
-        users = set()
-        for reaction in message.reactions:
-            async for user in reaction.users():
-                if not user.bot:
-                    users.add(user.id)
-        winners = random.sample(list(users), min(1, len(users))) if users else []
-        result = ", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun participant."
-        await ctx.send(f"🎉 Résultat du tirage **{prize}** : {result}")
+        reaction = discord.utils.get(message.reactions, emoji=emoji)
+        if reaction is None:
+            await ctx.send(f"Aucune réaction {emoji} trouvée sur ce message.")
+            return
+        entrants = []
+        async for user in reaction.users():
+            if user.bot:
+                continue
+            valid, _ = await self.check_conditions(ctx.guild, user.id, conditions, True)
+            if valid:
+                entrants.append(user.id)
+        data = json.loads(conditions) if conditions else {}
+        forced = [int(uid) for uid in data.get("forced_winners", []) if int(uid) in entrants]
+        pool = [uid for uid in set(entrants) if uid not in forced]
+        remaining = max(0, winners_count - len(forced))
+        selected = forced + (random.sample(pool, min(remaining, len(pool))) if pool and remaining else [])
+        result = ", ".join(f"<@{uid}>" for uid in selected) if selected else "Aucun participant éligible."
+        await target.send(f"🎉 Tirage **{prize}** : {result}")
 
     @finish_due.before_loop
     async def before_finish_due(self):
