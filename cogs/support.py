@@ -221,8 +221,10 @@ class SupportRoles(commands.Cog):
     def _status_text(self, member):
         parts = []
         for activity in getattr(member, "activities", ()):
-            if isinstance(activity, discord.CustomActivity) and activity.name:
-                parts.append(activity.name)
+            if isinstance(activity, discord.CustomActivity):
+                value = getattr(activity, "state", None) or getattr(activity, "name", None)
+                if value and value != "Custom Status":
+                    parts.append(value)
         return " ".join(parts)
 
     async def _invite_matches(self, guild, text):
@@ -253,7 +255,9 @@ class SupportRoles(commands.Cog):
         matched = any(p.casefold() in lowered for p in accepted)
         invite_match = bool(settings["accept_invites"]) and await self._invite_matches(member.guild, text)
         if settings["exact_status"]:
-            return any(text.casefold() == p.casefold() for p in accepted) or invite_match
+            exact_phrase = any(text.casefold() == p.casefold() for p in accepted)
+            exact_invite = bool(settings["accept_invites"]) and bool(INVITE_RE.fullmatch(text.strip())) and invite_match
+            return exact_phrase or exact_invite
         return matched or invite_match
 
     def _matches_tag(self, member, guild):
