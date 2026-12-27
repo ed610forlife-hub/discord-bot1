@@ -14,7 +14,7 @@ from core.ui import V2Panel
 
 
 class AdvancedProtection(commands.Cog):
-    """Anti-raid événementiel, listes Trust/Blacklist et alertes anti-nuke."""
+    """Anti-raid événementiel, rangs Owner et alertes anti-nuke."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -26,41 +26,6 @@ class AdvancedProtection(commands.Cog):
 
     async def _trusted(self, member: discord.Member) -> bool:
         return await self._is_owner(member) or await self.bot.db.is_trusted(member.guild.id, member.id)
-
-    @commands.group(name="trust", invoke_without_command=True)
-    @commands.guild_only()
-    @permission_level(8)
-    async def trust(self, ctx: commands.Context):
-        await ctx.send(view=V2Panel("Gestion Trust", "Utilisation : `&trust add @membre`, `&trust remove @membre`, `&trust list`."))
-
-    @trust.command(name="add")
-    @permission_level(8)
-    async def trust_add(self, ctx: commands.Context, member: discord.Member):
-        if not await self.bot.is_owner(ctx.author):
-            await ctx.send(view=V2Panel("Accès refusé", "Seul le propriétaire du bot peut ajouter des membres à la liste Trust."))
-            return
-        if await self.bot.is_owner(member):
-            await ctx.send(view=V2Panel("Trust", "Le propriétaire du bot est déjà considéré comme fiable."))
-            return
-        await self.bot.db.trust_user(ctx.guild.id, member.id, ctx.author.id)
-        await ctx.send(view=V2Panel("Trust ajouté", f"{member.mention} est maintenant dans la liste de confiance."))
-
-    @trust.command(name="remove", aliases=["delete", "del"])
-    @permission_level(8)
-    async def trust_remove(self, ctx: commands.Context, member: discord.Member):
-        if not await self.bot.is_owner(ctx.author):
-            await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut retirer un Owner."))
-            return
-        removed = await self.bot.db.untrust_user(ctx.guild.id, member.id)
-        await ctx.send(view=V2Panel("Trust retiré" if removed else "Introuvable",
-                                    f"{member.mention} {'a été retiré de' if removed else 'ne figure pas dans'} la liste Trust."))
-
-    @trust.command(name="list")
-    @permission_level(8)
-    async def trust_list(self, ctx: commands.Context):
-        ids = await self.bot.db.list_trusted(ctx.guild.id)
-        body = "\n".join(f"• <@{uid}> (`{uid}`)" for uid in ids) if ids else "La liste Trust est vide."
-        await ctx.send(view=V2Panel("Membres de confiance", body))
 
     @commands.command(name="owner")
     @commands.guild_only()
