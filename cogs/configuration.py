@@ -51,7 +51,7 @@ class Configuration(commands.Cog):
         await self.bot.db.set_welcome(ctx.guild.id, None)
         await ctx.send(view=V2Panel("Bienvenue désactivée", "Les messages de bienvenue sont désactivés."))
 
-    @commands.command(name="setprefix", aliases=["prefix"])
+    @commands.command(name="setprefix")
     @permission_level(9)
     @commands.guild_only()
     async def setprefix(self, ctx: commands.Context, prefix: str):
