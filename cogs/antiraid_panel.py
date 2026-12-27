@@ -322,9 +322,17 @@ class AntiRaidPanelCog(commands.Cog):
         if channel_id:
             channel = guild.get_channel(channel_id)
             if channel:
-                ping = f"<@&{cfg['raid_ping_role']}> " if cfg.get("raid_ping_role") else ""
+                # Plusieurs événements liés à une même action peuvent produire
+                # plusieurs journaux. Le rôle d'alerte n'est mentionné qu'une
+                # fois sur 15 secondes, mais chaque journal reste envoyé.
+                now = monotonic()
+                last_ping = self.alert_cooldowns.get(guild.id, 0)
+                should_ping = bool(cfg.get("raid_ping_role")) and now - last_ping >= 15
+                if should_ping:
+                    self.alert_cooldowns[guild.id] = now
+                ping = f"<@&{cfg['raid_ping_role']}> " if should_ping else ""
                 try:
-                    await channel.send(ping + f"**{title}**\n{description}",
+                    await channel.send(ping + f"**{title}**\\n{description}",
                         allowed_mentions=discord.AllowedMentions(roles=True, users=False, everyone=False))
                 except discord.HTTPException:
                     pass
