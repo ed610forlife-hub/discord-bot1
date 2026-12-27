@@ -236,10 +236,39 @@ class RoleTools(commands.Cog):
     async def rolepanel(self, ctx: commands.Context):
         await ctx.send(view=RolePanel(ctx))
 
+    async def _member_and_role_from_arguments(self, ctx: commands.Context, arguments: str):
+        """Accepte un membre en premier argument ou le membre auquel on répond."""
+        arguments = arguments.strip()
+        reference = ctx.message.reference
+        if reference is not None:
+            replied = reference.resolved
+            if isinstance(replied, discord.Message):
+                target = replied.author
+            elif isinstance(replied, discord.Member):
+                target = replied
+            else:
+                replied_message = await ctx.channel.fetch_message(reference.message_id)
+                target = replied_message.author
+            member = target if isinstance(target, discord.Member) else ctx.guild.get_member(target.id)
+            role_name = arguments
+        else:
+            if not arguments:
+                raise commands.BadArgument("Indique un membre puis un rôle, ou réponds au message d'un membre avec le nom du rôle.")
+            member_token, separator, role_name = arguments.partition(" ")
+            member = await commands.MemberConverter().convert(ctx, member_token)
+            role_name = role_name.strip() if separator else ""
+
+        if member is None or member.guild.id != ctx.guild.id:
+            raise commands.BadArgument("Impossible de retrouver le membre ciblé sur ce serveur.")
+        if not role_name:
+            raise commands.BadArgument("Indique le nom, la mention ou l'identifiant du rôle.")
+        return member, role_name
+
     @commands.command(name="addrole", aliases=["roleadd"])
     @permission_level(5)
     @commands.guild_only()
-    async def addrole(self, ctx: commands.Context, member: discord.Member, *, role_name: str):
+    async def addrole(self, ctx: commands.Context, *, arguments: str):
+        member, role_name = await self._member_and_role_from_arguments(ctx, arguments)
         role = self._resolve_role(ctx.guild, role_name)
         if role is None:
             await ctx.send(view=V2Panel("Rôle introuvable", f"Aucun rôle ne correspond exactement à **{discord.utils.escape_markdown(role_name)}**. Tu peux utiliser son nom, sa mention ou son ID."))
@@ -250,7 +279,7 @@ class RoleTools(commands.Cog):
         try:
             await member.add_roles(role, reason=f"Ajouté par {ctx.author}")
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permission insuffisante", "Discord refuse l'attribution. Vérifie que le rôle de CrowBots est placé au-dessus de « friends » et qu'il possède la permission **Gérer les rôles**."))
+            await ctx.send(view=V2Panel("Permission insuffisante", "Discord refuse l'attribution. Vérifie la permission **Gérer les rôles** et la position du rôle de CrowBots."))
             return
         except discord.NotFound:
             await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle n'existe plus sur ce serveur."))
@@ -263,7 +292,8 @@ class RoleTools(commands.Cog):
     @commands.command(name="delrole", aliases=["removerole", "role-remove"])
     @permission_level(5)
     @commands.guild_only()
-    async def delrole(self, ctx: commands.Context, member: discord.Member, *, role_name: str):
+    async def delrole(self, ctx: commands.Context, *, arguments: str):
+        member, role_name = await self._member_and_role_from_arguments(ctx, arguments)
         role = self._resolve_role(ctx.guild, role_name)
         if role is None:
             await ctx.send(view=V2Panel("Rôle introuvable", f"Aucun rôle ne correspond exactement à **{discord.utils.escape_markdown(role_name)}**. Tu peux utiliser son nom, sa mention ou son ID."))
