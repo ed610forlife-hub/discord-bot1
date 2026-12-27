@@ -43,9 +43,9 @@ class MentionAI(commands.Cog):
         if message.author.bot or self.bot.user is None:
             return
 
-        # Détecte la mention du bot partout dans le message, pas uniquement en début de phrase.
-        mention_pattern = re.compile(rf"<@!?{self.bot.user.id}>")
-        is_mention = bool(mention_pattern.search(message.content)) or self.bot.user in message.mentions
+        # Déclenche l'IA uniquement si la mention du bot est au début du message.
+        mention_pattern = re.compile(rf"^\\s*<@!?{self.bot.user.id}>(?:\\s|$)")
+        is_mention = bool(mention_pattern.search(message.content))
         replied_message = None
         is_reply_to_ai = False
         if message.reference is not None:
