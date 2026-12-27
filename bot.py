@@ -30,13 +30,13 @@ intents.message_content = True
 
 async def dynamic_prefix(bot, message):
     if message.guild is None or not hasattr(bot, "db") or bot.db.connection is None:
-        return commands.when_mentioned_or(PREFIX)(bot, message)
+        return commands.when_mentioned_or(getattr(bot, "main_prefix", PREFIX))(bot, message)
     cached = bot.prefix_cache.get(message.guild.id)
     if cached is None:
         settings = await bot.db.get_settings(message.guild.id)
         cached = settings.get("prefix") or PREFIX
         bot.prefix_cache[message.guild.id] = cached
-    return commands.when_mentioned_or(cached)(bot, message)
+    return commands.when_mentioned_or(cached, getattr(bot, "main_prefix", PREFIX))(bot, message)
 
 
 class ManagementBot(commands.Bot):
@@ -52,7 +52,7 @@ class ManagementBot(commands.Bot):
     async def setup_hook(self):
         await self.db.connect()
         for extension in ("cogs.management", "cogs.moderation", "cogs.logging_config", "cogs.automoderation", "cogs.protection",
-                    "cogs.advanced_protection", "cogs.profile_settings", "cogs.configuration", "cogs.roles",
+                    "cogs.advanced_protection", "cogs.profile_settings", "cogs.settings_extra", "cogs.configuration", "cogs.roles",
                     "cogs.community", "cogs.tickets", "cogs.backup", "cogs.utility",
                     "cogs.ai", "cogs.giveaways", "cogs.mute", "cogs.logging_events"):
             await self.load_extension(extension)
