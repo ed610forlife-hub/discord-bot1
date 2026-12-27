@@ -51,12 +51,12 @@ class Configuration(commands.Cog):
         await self.bot.db.set_welcome(ctx.guild.id, None)
         await ctx.send(view=V2Panel("Bienvenue désactivée", "Les messages de bienvenue sont désactivés."))
 
-    @commands.command(name="setprefix")
+    @commands.command(name="setprefix", aliases=["prefix"])
     @permission_level(9)
     @commands.guild_only()
     async def setprefix(self, ctx: commands.Context, prefix: str):
-        if not 1 <= len(prefix) <= 5 or any(ch.isspace() for ch in prefix):
-            await ctx.send(view=V2Panel("Préfixe invalide", "Choisis entre 1 et 5 caractères sans espace."))
+        if not 1 <= len(prefix) <= 10 or any(ch.isspace() for ch in prefix):
+            await ctx.send(view=V2Panel("Préfixe invalide", "Choisis entre 1 et 10 caractères sans espace."))
             return
         await self.bot.db.set_prefix(ctx.guild.id, prefix)
         self.bot.prefix_cache.pop(ctx.guild.id, None)
