@@ -71,19 +71,55 @@ class Community(commands.Cog):
 
     @commands.command(name="say")
     @commands.guild_only()
-    async def say(self, ctx: commands.Context, channel: discord.TextChannel, *, message: str):
+    async def say(self, ctx: commands.Context, *, content: str):
         if not (ctx.author.guild_permissions.manage_messages or ctx.author.id == ctx.guild.owner_id):
             await ctx.send(view=V2Panel("Accès refusé", "Il faut la permission Gérer les messages."))
             return
-        if len(message) > 1900:
+
+        content = content.strip()
+        if not content:
+            await ctx.send(view=V2Panel("Utilisation", f"Utilisation : `{ctx.prefix}say [#salon] <message>`"))
+            return
+
+        # Le salon est facultatif : sans salon au début, le message part dans le salon actuel.
+        channel = ctx.channel
+        parts = content.split(maxsplit=1)
+        if len(parts) == 2:
+            target = parts[0]
+            channel_match = None
+            if target.startswith("<#") and target.endswith(">"):
+                raw_id = target[2:-1]
+                if raw_id.isdigit():
+                    channel_match = ctx.guild.get_channel(int(raw_id))
+            elif target.isdigit():
+                channel_match = ctx.guild.get_channel(int(target))
+            else:
+                channel_match = discord.utils.get(ctx.guild.text_channels, name=target.lstrip("#"))
+
+            if isinstance(channel_match, discord.TextChannel):
+                channel = channel_match
+                content = parts[1]
+
+        if not content:
+            await ctx.send(view=V2Panel("Utilisation", f"Utilisation : `{ctx.prefix}say [#salon] <message>`"))
+            return
+        if len(content) > 1900:
             await ctx.send(view=V2Panel("Message trop long", "Limite : 1900 caractères."))
             return
-        await channel.send(message)
+
+        try:
+            await channel.send(content, allowed_mentions=discord.AllowedMentions.none())
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Permission manquante", "Le bot ne peut pas envoyer de message dans ce salon."))
+            return
+        except discord.HTTPException:
+            await ctx.send(view=V2Panel("Erreur", "Discord n'a pas accepté l'envoi du message."))
+            return
+
         try:
             await ctx.message.delete()
         except discord.HTTPException:
             pass
-
 
     @commands.command(name="poll")
     @commands.guild_only()
