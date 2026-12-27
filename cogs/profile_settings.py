@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 
 from core.permissions import permission_level
 from core.ui import V2Panel
@@ -16,6 +16,31 @@ class ProfileSettings(commands.Cog):
             "listen": discord.ActivityType.listening,
             "compet": discord.ActivityType.competing,
         }
+        self._rotation_index = 0
+        self.rotate_activity.start()
+
+    def cog_unload(self):
+        self.rotate_activity.cancel()
+
+    @tasks.loop(seconds=20)
+    async def rotate_activity(self):
+        items = getattr(self.bot, "_crow_activity_rotation", [])
+        if len(items) < 2:
+            return
+        kind = getattr(self.bot, "_crow_activity_type", discord.ActivityType.playing)
+        text = items[self._rotation_index % len(items)]
+        self._rotation_index += 1
+        if kind == discord.ActivityType.playing:
+            activity = discord.Game(name=text)
+        elif kind == discord.ActivityType.custom:
+            activity = discord.CustomActivity(name=text)
+        else:
+            activity = discord.Activity(type=kind, name=text)
+        await self.bot.change_presence(activity=activity)
+
+    @rotate_activity.before_loop
+    async def before_rotate_activity(self):
+        await self.bot.wait_until_ready()
 
     async def _profile_image(self, ctx: commands.Context) -> bytes | None:
         if ctx.message.attachments:
@@ -128,8 +153,11 @@ class ProfileSettings(commands.Cog):
         if not parts or any(len(p) > 128 for p in parts):
             await ctx.send(view=V2Panel("Activité invalide", "Chaque activité doit contenir de 1 à 128 caractères."))
             return
-        await self.bot.change_presence(activity=(discord.Game(name=parts[0]) if kind == discord.ActivityType.playing else discord.CustomActivity(name=parts[0]) if kind == discord.ActivityType.custom else discord.Activity(type=kind, name=parts[0])))
+        self.bot._crow_activity_type = kind
         self.bot._crow_activity_rotation = parts
+        self._rotation_index = 1
+        activity = (discord.Game(name=parts[0]) if kind == discord.ActivityType.playing else discord.CustomActivity(name=parts[0]) if kind == discord.ActivityType.custom else discord.Activity(type=kind, name=parts[0]))
+        await self.bot.change_presence(activity=activity)
         await ctx.send(view=V2Panel("Activité modifiée", f"Activité définie : **{parts[0]}**." + (f"\n{len(parts)} activités enregistrées." if len(parts) > 1 else "")))
 
     @commands.command(name="removeactivity", aliases=["remove_activity"])
@@ -137,6 +165,7 @@ class ProfileSettings(commands.Cog):
     async def remove_activity(self, ctx: commands.Context):
         await self.bot.change_presence(activity=None)
         self.bot._crow_activity_rotation = []
+        self.bot._crow_activity_type = discord.ActivityType.playing
         await ctx.send(view=V2Panel("Activité supprimée", "L'activité du bot a été retirée."))
 
     @commands.command(name="online")
