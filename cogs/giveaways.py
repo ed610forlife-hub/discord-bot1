@@ -656,7 +656,15 @@ class Giveaways(commands.Cog):
             valid, _ = await self.check_conditions(guild, uid, row["conditions"], True)
             if valid:
                 eligible.append(uid)
-        winners = random.sample(eligible, min(int(row["winners"]), len(eligible))) if eligible else []
+        data = json.loads(row["conditions"]) if row["conditions"] else {}
+        forced_ids = [int(uid) for uid in data.get("forced_winners", [])]
+        forced = []
+        for uid in forced_ids:
+            valid, _ = await self.check_conditions(guild, uid, row["conditions"], True)
+            if valid:
+                forced.append(uid)
+        pool = [uid for uid in eligible if uid not in forced]
+        winners = forced + (random.sample(pool, min(max(0, int(row["winners"]) - len(forced)), len(pool))) if pool else [])
         result = ", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun participant valide."
         await ctx.send(f"🎉 Nouveau tirage pour **{row['prize']}** : {result}")
 
