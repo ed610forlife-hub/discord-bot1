@@ -118,6 +118,22 @@ class LoggingConfig(commands.Cog):
         await self.bot.db.set_log_channel(ctx.guild.id, kind, target.id)
         await ctx.send(view=V2Panel("Logs configurés", f"Les logs {LOG_LABELS[kind]} seront envoyés dans {target.mention}."))
 
+    async def _read_profile_image(self, ctx, url=None):
+        data = await ctx.message.attachments[0].read() if ctx.message.attachments else None
+        if data is None and url:
+            import aiohttp
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, timeout=aiohttp.ClientTimeout(total=20)) as response:
+                    if response.status != 200:
+                        raise ValueError("Le lien est inaccessible.")
+                    if response.content_length and response.content_length > 10_000_000:
+                        raise ValueError("L'image dépasse 10 Mo.")
+                    data = await response.read()
+        if not data:
+            raise ValueError("Joins une image ou indique un lien direct.")
+        if len(data) > 10_000_000:
+            raise ValueError("L'image dépasse 10 Mo.")
+        return data
     @commands.command(name="modlog")
     @permission_level(3)
     @commands.guild_only()
@@ -160,8 +176,8 @@ class LoggingConfig(commands.Cog):
         user = self.bot.user
         await ctx.send(view=V2Panel("Profil du bot",
             f"**Nom :** {user.name}\\n**Avatar :** [Ouvrir]({user.display_avatar.url})\\n\\n"
-            "Le profil du bot peut être modifié avec `+set name` et `+set pic`. "
-            "La bannière et la bio ne sont pas modifiables par l'API Discord standard des bots."))
+            "Le profil du bot peut être modifié avec `+set name`, `+set pic` et `+set banner`. "
+            "La bio n’est pas modifiable via cette commande."))
 
     @set_group.command(name="name")
     @permission_level(9)
@@ -193,6 +209,20 @@ class LoggingConfig(commands.Cog):
             await ctx.send(view=V2Panel("Avatar non modifié", f"Discord a refusé l'image : {exc}")); return
         await ctx.send(view=V2Panel("Avatar modifié", "Le nouvel avatar du bot est enregistré."))
 
+    @set_group.command(name="banner")
+    @permission_level(9)
+    async def set_profile_banner(self, ctx, url: str | None = None):
+        try:
+            data = await self._read_profile_image(ctx, url)
+        except ValueError as exc:
+            await ctx.send(view=V2Panel("Bannière manquante ou invalide", str(exc)))
+            return
+        try:
+            await self.bot.user.edit(banner=data)
+        except (discord.HTTPException, ValueError) as exc:
+            await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord a refusé la bannière : {exc}"))
+            return
+        await ctx.send(view=V2Panel("Bannière modifiée", "La bannière globale du bot a été mise à jour."))
     @set_group.group(name="server", invoke_without_command=True)
     @permission_level(9)
     @commands.guild_only()
@@ -200,8 +230,7 @@ class LoggingConfig(commands.Cog):
         member = ctx.guild.me
         await ctx.send(view=V2Panel("Profil du bot sur ce serveur",
             f"**Surnom :** {member.display_name}\\n"
-            "Utilise `+set server name <nom>` pour le modifier. "
-            "Les changements d'avatar, bannière et bio par serveur ne sont pas exposés par l'API standard des bots."))
+            "Utilise `+set server name <nom>` ou `+set server banner` pour personnaliser le profil du bot sur ce serveur."))
 
     @set_server_profile.command(name="profil")
     @permission_level(9)
@@ -219,6 +248,20 @@ class LoggingConfig(commands.Cog):
             await ctx.send(view=V2Panel("Surnom non modifié", f"Discord a refusé la modification : {exc}")); return
         await ctx.send(view=V2Panel("Surnom modifié", f"Le bot apparaît maintenant sous **{name[:32]}** sur ce serveur."))
 
+    @set_server_profile.command(name="banner")
+    @permission_level(9)
+    async def set_server_profile_banner(self, ctx, url: str | None = None):
+        try:
+            data = await self._read_profile_image(ctx, url)
+        except ValueError as exc:
+            await ctx.send(view=V2Panel("Bannière manquante ou invalide", str(exc)))
+            return
+        try:
+            await ctx.guild.me.edit(banner=data, reason=f"Bannière du profil serveur modifiée par {ctx.author}")
+        except (discord.HTTPException, ValueError) as exc:
+            await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord a refusé la bannière du serveur : {exc}"))
+            return
+        await ctx.send(view=V2Panel("Bannière du serveur modifiée", "La bannière du profil du bot sur ce serveur a été mise à jour."))
     @set_group.command(name="modlogs", aliases=["modlog", "modlogsettings", "modlogsetting"])
     @permission_level(3)
     async def set_modlogs(self, ctx):
