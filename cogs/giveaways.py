@@ -109,7 +109,7 @@ class GiveawaySetupView(ui.View):
         self.duration_seconds = 36000
         self.channel_id = ctx.channel.id
         self.winners = 1
-        self.emoji = "🎁"
+        self.emoji = "🎉"
         self.conditions = ""
         self.button_mode = True
         self.edit_message_id: int | None = None
