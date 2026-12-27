@@ -33,8 +33,9 @@ async def dynamic_prefix(bot, message):
         return commands.when_mentioned_or(getattr(bot, "main_prefix", PREFIX))(bot, message)
     cached = bot.prefix_cache.get(message.guild.id)
     if cached is None:
-        settings = await bot.db.get_settings(message.guild.id)
-        cached = settings.get("prefix") or PREFIX
+        async with bot.db.connection.execute("SELECT prefix FROM guild_settings WHERE guild_id=?", (message.guild.id,)) as cur:
+            row = await cur.fetchone()
+        cached = row["prefix"] if row else getattr(bot, "main_prefix", PREFIX)
         bot.prefix_cache[message.guild.id] = cached
     return commands.when_mentioned_or(cached, getattr(bot, "main_prefix", PREFIX))(bot, message)
 
