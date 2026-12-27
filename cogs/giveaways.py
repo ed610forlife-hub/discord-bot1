@@ -282,7 +282,7 @@ class GiveawayChooseView(ui.View):
             return message.author.id == self.ctx.author.id and message.channel.id == self.ctx.channel.id and message.content.isdigit()
         try:
             response = await self.cog.bot.wait_for("message", check=check, timeout=120)
-            await self.cog.draw_message(response, int(response.content), self.prize, self.winners, self.emoji, self.conditions, self.channel)
+            await self.cog.draw_message(self.ctx, int(response.content), self.prize, self.winners, self.emoji, self.conditions, self.channel)
         except TimeoutError:
             await self.ctx.send("Temps écoulé. Relance +choose.")
 
@@ -687,10 +687,15 @@ class Giveaways(commands.Cog):
 
     async def draw_message(self, ctx: commands.Context, message_id: int, prize: str, winners_count: int,
                            emoji: str, conditions: str, target: discord.abc.Messageable):
-        try:
-            message = await ctx.channel.fetch_message(message_id)
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            await ctx.send("Message introuvable ou inaccessible dans le salon actuel.")
+        message = None
+        for source_channel in ctx.guild.text_channels:
+            try:
+                message = await source_channel.fetch_message(message_id)
+                break
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                continue
+        if message is None:
+            await ctx.send("Message introuvable dans les salons accessibles de ce serveur.")
             return
         reaction = discord.utils.get(message.reactions, emoji=emoji)
         if reaction is None:
