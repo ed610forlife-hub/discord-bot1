@@ -55,7 +55,7 @@ class ManagementBot(commands.Bot):
         for extension in ("cogs.management", "cogs.moderation", "cogs.logging_config", "cogs.automoderation", "cogs.protection",
                     "cogs.advanced_protection", "cogs.antiraid_panel", "cogs.profile_settings", "cogs.configuration", "cogs.roles",
                     "cogs.community", "cogs.tickets", "cogs.backup", "cogs.utility",
-                    "cogs.ai", "cogs.giveaways", "cogs.mute", "cogs.logging_events", "cogs.settings_extra"):
+                    "cogs.giveaways", "cogs.mute", "cogs.logging_events", "cogs.settings_extra"):
             await self.load_extension(extension)
 
     async def close(self):
