@@ -27,6 +27,16 @@ class AdvancedProtection(commands.Cog):
     async def _trusted(self, member: discord.Member) -> bool:
         return await self._is_owner(member) or await self.bot.db.is_trusted(member.guild.id, member.id)
 
+    async def _notify_dm(self, user: discord.User, guild: discord.Guild, action: str, reason: str):
+        try:
+            await user.send(
+                f"Vous avez été {action} du serveur **{guild.name}**.\\n"
+                f"Raison : {reason}",
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except (discord.Forbidden, discord.HTTPException):
+            pass
+
     @commands.command(name="owner")
     @commands.guild_only()
     async def owner(self, ctx: commands.Context, member: discord.Member | None = None):
@@ -79,6 +89,7 @@ class AdvancedProtection(commands.Cog):
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le bannissement. Réessaie."))
             return
+        await self._notify_dm(member, ctx.guild, "banni et ajouté à la blacklist", reason)
         await ctx.send(view=V2Panel("Membre blacklisté", f"**{discord.utils.escape_markdown(str(member))}** a été banni de ce serveur.\nMotif : {discord.utils.escape_markdown(reason)}"))
 
     @commands.command(name="unbl")
@@ -98,6 +109,7 @@ class AdvancedProtection(commands.Cog):
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le débannissement. Réessaie."))
             return
+        await self._notify_dm(user, ctx.guild, "débanni et retiré de la blacklist", reason)
         await ctx.send(view=V2Panel("Blacklist levée", f"**{discord.utils.escape_markdown(str(user))}** peut de nouveau rejoindre ce serveur."))
 
     @commands.command(name="blist")
