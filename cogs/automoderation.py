@@ -152,7 +152,7 @@ class PunishPresetConfirm(discord.ui.View):
     async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.edit_message(content="Action annulée.", view=None)
 
-NSFW_DOMAINS = re.compile(r"(?:pornhub|xvideos|xnxx|redtube|youporn|xhamster|onlyfans|rule34|e621|nhentai|hentai)\\.(?:com|net|org|xxx|to)", re.I)
+NSFW_DOMAINS = re.compile(r"(?:pornhub|xvideos|xnxx|redtube|youporn|xhamster|onlyfans|rule34|e621|nhentai|hentai)\.(?:com|net|org|xxx|to)", re.I)
 
 class NsfwActionSelect(discord.ui.Select):
     def __init__(self, panel, current):
@@ -180,7 +180,7 @@ class NsfwPanel(discord.ui.LayoutView):
         media = await self.cog.get(gid, "antinsfw_media", "off") == "on"
         action = await self.cog.get(gid, "antinsfw_action", "delete")
         labels = {"delete":"Suppression seule", "warn":"Suppression + avertissement", "mute":"Suppression + mute 10 min"}
-        body = f"Liens adultes : **{'Activés' if links else 'Désactivés'}**\\nImages/vidéos : **{'Bloquées' if media else 'Autorisées'}**\\nSanction : **{labels.get(action, 'Suppression seule')}**\\n\\nLe filtre médias bloque toutes les images et vidéos, pas seulement les contenus sexuels."
+        body = f"Liens adultes : **{'Activés' if links else 'Désactivés'}**\nImages/vidéos : **{'Bloquées' if media else 'Autorisées'}**\nSanction : **{labels.get(action, 'Suppression seule')}**\n\nLe filtre médias bloque toutes les images et vidéos, pas seulement les contenus sexuels."
         box = discord.ui.Container()
         box.add_item(discord.ui.TextDisplay("**Panel anti-NSFW**"))
         box.add_item(discord.ui.Separator())
