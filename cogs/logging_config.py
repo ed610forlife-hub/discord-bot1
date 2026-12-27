@@ -164,109 +164,16 @@ class LoggingConfig(commands.Cog):
     async def rolelog(self, ctx, mode: str, channel: discord.TextChannel | None = None):
         await self._configure(ctx, "role", mode, channel)
 
-    @commands.group(name="set", invoke_without_command=True)
+    @commands.command(name="modlogs", aliases=["modlogsettings", "modlogsetting"])
     @permission_level(3)
     @commands.guild_only()
-    async def set_group(self, ctx):
-        await ctx.send(view=V2Panel("Réglages", "Utilise `+set modlogs` pour ouvrir le panneau des logs de modération."))
-
-    @set_group.command(name="profil")
-    @permission_level(9)
-    async def set_profile(self, ctx):
-        user = self.bot.user
-        await ctx.send(view=V2Panel("Profil du bot",
-            f"**Nom :** {user.name}\\n**Avatar :** [Ouvrir]({user.display_avatar.url})\\n\\n"
-            "Le profil du bot peut être modifié avec `+set name`, `+set pic` et `+set banner`. "
-            "La bio n’est pas modifiable via cette commande."))
-
-    @set_group.command(name="name")
-    @permission_level(9)
-    async def set_profile_name(self, ctx, *, name: str):
-        if not 2 <= len(name) <= 32:
-            await ctx.send(view=V2Panel("Nom invalide", "Le nom doit contenir entre 2 et 32 caractères.")); return
-        try:
-            await self.bot.user.edit(username=name)
-        except discord.HTTPException as exc:
-            await ctx.send(view=V2Panel("Modification refusée", f"Discord a refusé le changement : {exc}")); return
-        await ctx.send(view=V2Panel("Nom modifié", f"Le bot s'appelle maintenant **{name}**."))
-
-    @set_group.command(name="pic")
-    @permission_level(9)
-    async def set_profile_pic(self, ctx, url: str | None = None):
-        data = await ctx.message.attachments[0].read() if ctx.message.attachments else None
-        if data is None and url:
-            import aiohttp
-            async with aiohttp.ClientSession() as session:
-                async with session.get(url) as response:
-                    if response.status != 200 or (response.content_length and response.content_length > 8_000_000):
-                        await ctx.send(view=V2Panel("Image invalide", "Lien inaccessible ou fichier trop volumineux.")); return
-                    data = await response.read()
-        if not data:
-            await ctx.send(view=V2Panel("Image manquante", "Joins une image ou indique un lien direct.")); return
-        try:
-            await self.bot.user.edit(avatar=data)
-        except discord.HTTPException as exc:
-            await ctx.send(view=V2Panel("Avatar non modifié", f"Discord a refusé l'image : {exc}")); return
-        await ctx.send(view=V2Panel("Avatar modifié", "Le nouvel avatar du bot est enregistré."))
-
-    @set_group.command(name="banner")
-    @permission_level(9)
-    async def set_profile_banner(self, ctx, url: str | None = None):
-        try:
-            data = await self._read_profile_image(ctx, url)
-        except ValueError as exc:
-            await ctx.send(view=V2Panel("Bannière manquante ou invalide", str(exc)))
-            return
-        try:
-            await self.bot.user.edit(banner=data)
-        except (discord.HTTPException, ValueError) as exc:
-            await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord a refusé la bannière : {exc}"))
-            return
-        await ctx.send(view=V2Panel("Bannière modifiée", "La bannière globale du bot a été mise à jour."))
-    @set_group.group(name="server", invoke_without_command=True)
-    @permission_level(9)
-    @commands.guild_only()
-    async def set_server_profile(self, ctx):
-        member = ctx.guild.me
-        await ctx.send(view=V2Panel("Profil du bot sur ce serveur",
-            f"**Surnom :** {member.display_name}\\n"
-            "Utilise `+set server name <nom>` ou `+set server banner` pour personnaliser le profil du bot sur ce serveur."))
-
-    @set_server_profile.command(name="profil")
-    @permission_level(9)
-    async def set_server_profile_show(self, ctx):
-        member = ctx.guild.me
-        await ctx.send(view=V2Panel("Profil du bot sur ce serveur",
-            f"**Surnom :** {member.display_name}\\n**Avatar :** [Ouvrir]({member.display_avatar.url})"))
-
-    @set_server_profile.command(name="name")
-    @permission_level(9)
-    async def set_server_profile_name(self, ctx, *, name: str):
-        try:
-            await ctx.guild.me.edit(nick=name[:32], reason=f"Profil modifié par {ctx.author}")
-        except discord.HTTPException as exc:
-            await ctx.send(view=V2Panel("Surnom non modifié", f"Discord a refusé la modification : {exc}")); return
-        await ctx.send(view=V2Panel("Surnom modifié", f"Le bot apparaît maintenant sous **{name[:32]}** sur ce serveur."))
-
-    @set_server_profile.command(name="banner")
-    @permission_level(9)
-    async def set_server_profile_banner(self, ctx, url: str | None = None):
-        try:
-            data = await self._read_profile_image(ctx, url)
-        except ValueError as exc:
-            await ctx.send(view=V2Panel("Bannière manquante ou invalide", str(exc)))
-            return
-        try:
-            await ctx.guild.me.edit(banner=data, reason=f"Bannière du profil serveur modifiée par {ctx.author}")
-        except (discord.HTTPException, ValueError) as exc:
-            await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord a refusé la bannière du serveur : {exc}"))
-            return
-        await ctx.send(view=V2Panel("Bannière du serveur modifiée", "La bannière du profil du bot sur ce serveur a été mise à jour."))
-    @set_group.command(name="modlogs", aliases=["modlog", "modlogsettings", "modlogsetting"])
-    @permission_level(3)
     async def set_modlogs(self, ctx):
+        """Ouvre le panneau de configuration des journaux de modération."""
         values = await self.bot.db.get_modlog_events(ctx.guild.id)
-        await ctx.send("**Paramètres des logs de modération**\nActive ou désactive chaque événement, puis enregistre.", view=ModLogSettingsView(ctx, values))
+        await ctx.send(
+            "**Paramètres des logs de modération**\nActive ou désactive chaque événement, puis enregistre.",
+            view=ModLogSettingsView(ctx, values),
+        )
 
     @commands.command(name="autoconfiglog", aliases=["autoconfiglogs"])
     @commands.guild_only()
