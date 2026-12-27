@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import discord
 import logging
 from time import monotonic
@@ -289,8 +290,9 @@ class Moderation(commands.Cog):
 
             deleted_count = 0
             if matched_messages:
-                recent = [m for m in matched_messages if (discord.utils.utcnow() - m.created_at).days < 14]
-                old = [m for m in matched_messages if (discord.utils.utcnow() - m.created_at).days >= 14]
+                cutoff = discord.utils.utcnow() - timedelta(days=14)
+                recent = [m for m in matched_messages if m.created_at > cutoff]
+                old = [m for m in matched_messages if m.created_at <= cutoff]
 
                 for offset in range(0, len(recent), 100):
                     batch = recent[offset:offset + 100]
@@ -301,9 +303,21 @@ class Moderation(commands.Cog):
                         await ctx.channel.delete_messages(batch)
                         deleted_count += len(batch)
 
-                for message in old:
-                    await message.delete()
-                    deleted_count += 1
+                if old:
+                    # Discord interdit le bulk-delete des messages de plus de 14 jours.
+                    # Suppressions individuelles avec concurrence limitée.
+                    semaphore = asyncio.Semaphore(5)
+
+                    async def delete_old(message: discord.Message) -> bool:
+                        async with semaphore:
+                            try:
+                                await message.delete()
+                                return True
+                            except discord.NotFound:
+                                return False
+
+                    results = await asyncio.gather(*(delete_old(message) for message in old))
+                    deleted_count += sum(results)
 
             target_label = f" de **{discord.utils.escape_markdown(member.display_name)}**" if member else ""
             elapsed = max(0.0, monotonic() - started_at)
