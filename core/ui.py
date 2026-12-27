@@ -6,15 +6,9 @@ from discord.ext import commands
 
 
 class V2Panel(ui.LayoutView):
-    theme_colour = discord.Colour.blurple()
-
     def __init__(self, title: str, body: str):
         super().__init__(timeout=180)
         container = ui.Container()
-        try:
-            container.accent_colour = self.theme_colour
-        except (AttributeError, TypeError):
-            pass
         container.add_item(ui.TextDisplay(f"**{title}**"))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(body))
