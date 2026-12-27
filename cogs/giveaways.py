@@ -381,6 +381,17 @@ class Giveaways(commands.Cog):
                     except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                         return
                 if member is not None and not member.bot:
+                    full = await self.get_giveaway(payload.message_id)
+                    ok, reason = await self.check_conditions(guild, payload.user_id, full["conditions"] if full else "", False)
+                    if not ok:
+                        try:
+                            channel = self.bot.get_channel(payload.channel_id)
+                            msg = await channel.fetch_message(payload.message_id)
+                            await msg.remove_reaction(payload.emoji, member)
+                            await member.send(f"Tu ne peux pas participer au giveaway de {guild.name} : {reason}")
+                        except (discord.Forbidden, discord.HTTPException, AttributeError):
+                            pass
+                        return
                     entries = set(json.loads(row["entries"]))
                     entries.add(payload.user_id)
                     await self.bot.db.connection.execute("UPDATE giveaways SET entries=? WHERE message_id=?", (json.dumps(sorted(entries)), payload.message_id))
