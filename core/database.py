@@ -28,6 +28,24 @@ class Database:
                 anti_spam_limit INTEGER NOT NULL DEFAULT 6,
                 anti_spam_window INTEGER NOT NULL DEFAULT 8
             );
+
+            CREATE TABLE IF NOT EXISTS support_settings (
+                guild_id INTEGER PRIMARY KEY,
+                status_role_id INTEGER,
+                tag_role_id INTEGER,
+                accept_invites INTEGER NOT NULL DEFAULT 0,
+                exact_status INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS support_phrases (
+                guild_id INTEGER NOT NULL,
+                phrase TEXT NOT NULL,
+                PRIMARY KEY (guild_id, phrase)
+            );
+            CREATE TABLE IF NOT EXISTS support_forbidden_roles (
+                guild_id INTEGER NOT NULL,
+                role_id INTEGER NOT NULL,
+                PRIMARY KEY (guild_id, role_id)
+            );
             CREATE TABLE IF NOT EXISTS trusted_users (
                 guild_id INTEGER NOT NULL,
                 user_id INTEGER NOT NULL,
