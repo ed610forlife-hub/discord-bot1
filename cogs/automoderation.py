@@ -55,11 +55,16 @@ class Automoderation(commands.Cog):
             except (discord.Forbidden,discord.HTTPException): pass
             break
 
+    async def channel_enabled(self, guild_id, channel_id, protection, enabled):
+        async with self.bot.db.connection.execute("SELECT mode FROM automod_channel_overrides WHERE guild_id=? AND channel_id=? AND protection=?", (guild_id,channel_id,protection)) as cur:
+            row=await cur.fetchone()
+        return row["mode"] == "deny" if row else enabled
+
     async def inspect(self,msg):
         if not msg.guild or msg.author.bot or not isinstance(msg.author,discord.Member) or await self.exempt(msg.author): return
         gid=msg.guild.id; cid=msg.channel.id; content=msg.content
         violation=None
-        if await self.get(gid,"antispam","off")=="on":
+        if await self.channel_enabled(gid,cid,"spam",await self.get(gid,"antispam","off")=="on"):
             q=self.spam[(gid,msg.author.id)]; now=discord.utils.utcnow()
             win=int(await self.get(gid,"spam_window",5)); limit=int(await self.get(gid,"spam_limit",5))
             while q and (now-q[0].created_at).total_seconds()>win: q.popleft()
@@ -70,7 +75,7 @@ class Automoderation(commands.Cog):
                     try: await m.delete()
                     except discord.HTTPException: pass
                 q.clear()
-        if violation is None and await self.get(gid,"antilink","off")=="on":
+        if violation is None and await self.channel_enabled(gid,cid,"link",await self.get(gid,"antilink","off")=="on"):
             inv=re.search(r"(discord\.gg/|discord(?:app)?\.com/invite/)[\w-]+",content,re.I)
             url=re.search(r"https?://\S+",content,re.I)
             if inv or (await self.get(gid,"link_mode","invite")=="all" and url): violation="link"
