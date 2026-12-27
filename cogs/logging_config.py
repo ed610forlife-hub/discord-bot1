@@ -154,6 +154,45 @@ class LoggingConfig(commands.Cog):
     async def set_group(self, ctx):
         await ctx.send(view=V2Panel("Réglages", "Utilise `+set modlogs` pour ouvrir le panneau des logs de modération."))
 
+    @set_group.command(name="profil")
+    @permission_level(9)
+    async def set_profile(self, ctx):
+        user = self.bot.user
+        await ctx.send(view=V2Panel("Profil du bot",
+            f"**Nom :** {user.name}\\n**Avatar :** [Ouvrir]({user.display_avatar.url})\\n\\n"
+            "Le profil du bot peut être modifié avec `+set name` et `+set pic`. "
+            "La bannière et la bio ne sont pas modifiables par l'API Discord standard des bots."))
+
+    @set_group.command(name="name")
+    @permission_level(9)
+    async def set_profile_name(self, ctx, *, name: str):
+        if not 2 <= len(name) <= 32:
+            await ctx.send(view=V2Panel("Nom invalide", "Le nom doit contenir entre 2 et 32 caractères.")); return
+        try:
+            await self.bot.user.edit(username=name)
+        except discord.HTTPException as exc:
+            await ctx.send(view=V2Panel("Modification refusée", f"Discord a refusé le changement : {exc}")); return
+        await ctx.send(view=V2Panel("Nom modifié", f"Le bot s'appelle maintenant **{name}**."))
+
+    @set_group.command(name="pic")
+    @permission_level(9)
+    async def set_profile_pic(self, ctx, url: str | None = None):
+        data = await ctx.message.attachments[0].read() if ctx.message.attachments else None
+        if data is None and url:
+            import aiohttp
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as response:
+                    if response.status != 200 or (response.content_length and response.content_length > 8_000_000):
+                        await ctx.send(view=V2Panel("Image invalide", "Lien inaccessible ou fichier trop volumineux.")); return
+                    data = await response.read()
+        if not data:
+            await ctx.send(view=V2Panel("Image manquante", "Joins une image ou indique un lien direct.")); return
+        try:
+            await self.bot.user.edit(avatar=data)
+        except discord.HTTPException as exc:
+            await ctx.send(view=V2Panel("Avatar non modifié", f"Discord a refusé l'image : {exc}")); return
+        await ctx.send(view=V2Panel("Avatar modifié", "Le nouvel avatar du bot est enregistré."))
+
     @set_group.command(name="modlogs", aliases=["modlog", "modlogsettings", "modlogsetting"])
     @permission_level(3)
     async def set_modlogs(self, ctx):
