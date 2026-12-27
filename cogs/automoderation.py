@@ -355,7 +355,7 @@ class Automoderation(commands.Cog):
     async def punish(self, ctx):
         view = PunishPanel(ctx, self)
         await view.refresh()
-        await ctx.send(view=view)
+        view.message = await ctx.send(view=view)
 
     @punish.command(name="add")
     @permission_level(3)
