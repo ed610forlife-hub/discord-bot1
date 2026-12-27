@@ -13,6 +13,145 @@ def seconds(value):
     if not m: raise ValueError("Durée attendue : 10s, 5m, 2h ou 1d.")
     return int(m.group(1)) * {"s":1,"m":60,"h":3600,"d":86400}[m.group(2)]
 
+
+class PunishAddModal(discord.ui.Modal, title="Ajouter une sanction automatique"):
+    threshold = discord.ui.TextInput(label="Nombre de strikes", placeholder="Ex. 3", max_length=4)
+    window = discord.ui.TextInput(label="Fenêtre de temps", placeholder="Ex. 1h", max_length=16)
+    action = discord.ui.TextInput(label="Action", placeholder="mute, tempmute, kick, ban ou tempban", max_length=16)
+    duration = discord.ui.TextInput(label="Durée (tempban/tempmute)", placeholder="Ex. 10m, sinon 0s", default="0s", max_length=16)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            threshold = int(self.threshold.value)
+            if not 1 <= threshold <= 1000:
+                raise ValueError("Le nombre de strikes doit être compris entre 1 et 1000.")
+            action = self.action.value.strip().lower()
+            if action not in ("mute", "tempmute", "kick", "ban", "tempban"):
+                raise ValueError("Action invalide. Choisis mute, tempmute, kick, ban ou tempban.")
+            win = seconds(self.window.value.strip())
+            dur = seconds(self.duration.value.strip()) if action in ("tempmute", "tempban") else 0
+            if win < 1 or dur < 0:
+                raise ValueError("Durée invalide.")
+            async with self.panel.cog.bot.db.connection.execute(
+                "SELECT COUNT(*) n FROM automod_punishments WHERE guild_id=?", (self.panel.ctx.guild.id,)
+            ) as cur:
+                count = int((await cur.fetchone())["n"])
+            if count >= 5:
+                raise ValueError("Maximum 5 règles de sanction. Supprime-en une avant d'en ajouter.")
+            await self.panel.cog.bot.db.connection.execute(
+                "INSERT INTO automod_punishments(guild_id,threshold,window_seconds,action,duration_seconds) VALUES(?,?,?,?,?)",
+                (self.panel.ctx.guild.id, threshold, win, action, dur),
+            )
+            await self.panel.cog.bot.db.connection.commit()
+        except (ValueError, TypeError) as exc:
+            await interaction.response.send_message(f"Impossible d'ajouter la règle : {exc}", ephemeral=True)
+            return
+        await interaction.response.send_message("Règle de sanction ajoutée.", ephemeral=True)
+        await self.panel.refresh()
+        await self.panel.message.edit(view=self.panel)
+
+
+class PunishDeleteSelect(discord.ui.Select):
+    def __init__(self, panel, rows):
+        self.panel = panel
+        options = [
+            discord.SelectOption(
+                label=f"{i}. {row['threshold']} strikes / {row['window_seconds']}s",
+                description=f"{row['action']} · {row['duration_seconds']}s",
+                value=str(row["id"]),
+            )
+            for i, row in enumerate(rows, 1)
+        ]
+        super().__init__(placeholder="Sélectionner une règle à supprimer", min_values=1, max_values=1, options=options)
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.panel.ctx.author.id:
+            await interaction.response.send_message("Ce panneau appartient à la personne qui l'a ouvert.", ephemeral=True)
+            return
+        await self.panel.cog.bot.db.connection.execute(
+            "DELETE FROM automod_punishments WHERE guild_id=? AND id=?",
+            (self.panel.ctx.guild.id, int(self.values[0])),
+        )
+        await self.panel.cog.bot.db.connection.commit()
+        await interaction.response.defer()
+        await self.panel.refresh()
+        await self.panel.message.edit(view=self.panel)
+
+
+class PunishPanel(discord.ui.LayoutView):
+    def __init__(self, ctx, cog):
+        super().__init__(timeout=300)
+        self.ctx = ctx
+        self.cog = cog
+        self.message = None
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau appartient à la personne qui l'a ouvert.", ephemeral=True)
+            return False
+        return True
+
+    async def refresh(self):
+        async with self.cog.bot.db.connection.execute(
+            "SELECT id, threshold, window_seconds, action, duration_seconds FROM automod_punishments WHERE guild_id=? ORDER BY threshold, window_seconds",
+            (self.ctx.guild.id,),
+        ) as cur:
+            rows = await cur.fetchall()
+        lines = []
+        for i, row in enumerate(rows, 1):
+            duration = f" · durée {row['duration_seconds']}s" if row["duration_seconds"] else ""
+            lines.append(f"**{i}.** {row['threshold']} strike(s) en {row['window_seconds']}s → **{row['action']}**{duration}")
+        body = "\n".join(lines) if lines else "Aucune règle de sanction automatique configurée."
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay("**Panel des sanctions automatiques**"))
+        container.add_item(discord.ui.Separator())
+        container.add_item(discord.ui.TextDisplay(body))
+        container.add_item(discord.ui.Separator())
+        row = discord.ui.ActionRow()
+        add = discord.ui.Button(label="Ajouter une règle", style=discord.ButtonStyle.secondary)
+        preset = discord.ui.Button(label="Préréglages", style=discord.ButtonStyle.secondary)
+        add.callback = self._add
+        preset.callback = self._preset
+        row.add_item(add)
+        row.add_item(preset)
+        container.add_item(row)
+        if rows:
+            container.add_item(discord.ui.ActionRow(PunishDeleteSelect(self, rows)))
+        self.clear_items()
+        self.add_item(container)
+
+    async def _add(self, interaction: discord.Interaction):
+        await interaction.response.send_modal(PunishAddModal(self))
+
+    async def _preset(self, interaction: discord.Interaction):
+        confirm = PunishPresetConfirm(self)
+        await interaction.response.send_message(
+            "Remplacer toutes les règles actuelles par les deux préréglages ?",
+            view=confirm,
+            ephemeral=True,
+        )
+
+
+class PunishPresetConfirm(discord.ui.View):
+    def __init__(self, panel):
+        super().__init__(timeout=60)
+        self.panel = panel
+
+    @discord.ui.button(label="Confirmer", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.panel.cog._preset_punishments(self.panel.ctx)
+        await interaction.response.edit_message(content="Préréglages appliqués.", view=None)
+        await self.panel.refresh()
+        await self.panel.message.edit(view=self.panel)
+
+    @discord.ui.button(label="Annuler", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(content="Action annulée.", view=None)
+
 class Automoderation(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -209,51 +348,75 @@ class Automoderation(commands.Cog):
         await self.put(ctx.guild.id,"established_after",n)
         await ctx.send(view=V2Panel("Ancienneté",f"Seuil : {duration}."))
 
-    @commands.group(name="punish",aliases=["punishment","punishments"],invoke_without_command=True)
+
+    @commands.group(name="punish", aliases=["punishment", "punishments"], invoke_without_command=True)
     @permission_level(3)
     @commands.guild_only()
-    async def punish(self,ctx):
-        async with self.bot.db.connection.execute("SELECT threshold,window_seconds,action,duration_seconds FROM automod_punishments WHERE guild_id=? ORDER BY threshold",(ctx.guild.id,)) as c: rows=await c.fetchall()
-        body="\n".join(f"{r['threshold']} strikes / {r['window_seconds']}s : {r['action']} ({r['duration_seconds']}s)" for r in rows) or "Aucune sanction automatique."
-        await ctx.send(view=V2Panel("Sanctions automatiques",body))
+    async def punish(self, ctx):
+        view = PunishPanel(ctx, self)
+        await view.refresh()
+        await ctx.send(view=view)
 
     @punish.command(name="add")
     @permission_level(3)
-    async def punish_add(self,ctx,threshold:int,window,action,duration="0s"):
-        if not 1<=threshold<=1000 or action not in ("mute","tempmute","kick","ban","tempban"):
-            await ctx.send(view=V2Panel("Paramètres invalides","Actions : mute, tempmute, kick, ban, tempban.")); return
-        try: win=seconds(window); dur=seconds(duration) if action in ("tempmute","tempban") else 0
-        except ValueError as e: await ctx.send(view=V2Panel("Durée invalide",str(e))); return
-        async with self.bot.db.connection.execute("SELECT COUNT(*) n FROM automod_punishments WHERE guild_id=?",(ctx.guild.id,)) as c: count=int((await c.fetchone())["n"])
-        if count>=5: await ctx.send(view=V2Panel("Limite atteinte","Maximum 5 sanctions.")); return
-        await self.bot.db.connection.execute("INSERT INTO automod_punishments(guild_id,threshold,window_seconds,action,duration_seconds) VALUES(?,?,?,?,?)",(ctx.guild.id,threshold,win,action,dur)); await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Sanction ajoutée",f"{threshold} strikes en {window} : {action}."))
+    async def punish_add(self, ctx, threshold: int, window, action, duration="0s"):
+        await self._add_punishment(ctx, threshold, window, action, duration)
+
+    async def _add_punishment(self, ctx, threshold, window, action, duration):
+        if not 1 <= threshold <= 1000 or action not in ("mute", "tempmute", "kick", "ban", "tempban"):
+            await ctx.send(view=V2Panel("Paramètres invalides", "Actions : mute, tempmute, kick, ban, tempban."))
+            return False
+        try:
+            win = seconds(window)
+            dur = seconds(duration) if action in ("tempmute", "tempban") else 0
+        except ValueError as exc:
+            await ctx.send(view=V2Panel("Durée invalide", str(exc)))
+            return False
+        async with self.bot.db.connection.execute("SELECT COUNT(*) n FROM automod_punishments WHERE guild_id=?", (ctx.guild.id,)) as cur:
+            count = int((await cur.fetchone())["n"])
+        if count >= 5:
+            await ctx.send(view=V2Panel("Limite atteinte", "Maximum 5 sanctions."))
+            return False
+        await self.bot.db.connection.execute(
+            "INSERT INTO automod_punishments(guild_id,threshold,window_seconds,action,duration_seconds) VALUES(?,?,?,?,?)",
+            (ctx.guild.id, threshold, win, action, dur),
+        )
+        await self.bot.db.connection.commit()
+        return True
 
     @punish.command(name="del")
     @permission_level(3)
-    async def punish_del(self,ctx,number:int):
-        async with self.bot.db.connection.execute("SELECT id FROM automod_punishments WHERE guild_id=? ORDER BY threshold",(ctx.guild.id,)) as c: rows=await c.fetchall()
-        if not 1<=number<=len(rows): await ctx.send(view=V2Panel("Numéro invalide","Sanction introuvable.")); return
-        await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE id=?",(rows[number-1]["id"],)); await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Sanction supprimée",f"Sanction {number} supprimée."))
+    async def punish_del(self, ctx, number: int):
+        async with self.bot.db.connection.execute("SELECT id FROM automod_punishments WHERE guild_id=? ORDER BY threshold", (ctx.guild.id,)) as cur:
+            rows = await cur.fetchall()
+        if not 1 <= number <= len(rows):
+            await ctx.send(view=V2Panel("Numéro invalide", "Sanction introuvable."))
+            return
+        await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE id=?", (rows[number - 1]["id"],))
+        await self.bot.db.connection.commit()
+        await ctx.send(view=V2Panel("Sanction supprimée", f"Sanction {number} supprimée."))
 
-    @commands.command(name="punishmentsetup",aliases=["punishmentssetup"])
+    @commands.command(name="punishmentsetup", aliases=["punishmentssetup"])
     @permission_level(3)
     @commands.guild_only()
-    async def punishmentsetup(self,ctx):
+    async def punishmentsetup(self, ctx):
         await self._preset_punishments(ctx)
+        await ctx.send(view=V2Panel("Sanctions configurées", "Préréglages appliqués : 2 strikes en 2h = mute 20 min ; 2 strikes en 10 min = ban 1 jour."))
 
-    async def _preset_punishments(self,ctx):
-        await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE guild_id=?",(ctx.guild.id,))
-        for row in ((2,7200,"tempmute",1200),(2,600,"tempban",86400)):
-            await self.bot.db.connection.execute("INSERT INTO automod_punishments(guild_id,threshold,window_seconds,action,duration_seconds) VALUES(?,?,?,?,?)",(ctx.guild.id,*row))
+    async def _preset_punishments(self, ctx):
+        await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE guild_id=?", (ctx.guild.id,))
+        for row in ((2, 7200, "tempmute", 1200), (2, 600, "tempban", 86400)):
+            await self.bot.db.connection.execute(
+                "INSERT INTO automod_punishments(guild_id,threshold,window_seconds,action,duration_seconds) VALUES(?,?,?,?,?)",
+                (ctx.guild.id, *row),
+            )
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Sanctions configurées","2 strikes en 2h : mute 20 min ; 2 strikes en 10 min : ban 1 jour."))
 
     @punish.command(name="setup")
     @permission_level(3)
-    async def punish_setup(self,ctx):
+    async def punish_setup(self, ctx):
         await self._preset_punishments(ctx)
+        await ctx.send(view=V2Panel("Sanctions configurées", "Préréglages appliqués : 2 strikes en 2h = mute 20 min ; 2 strikes en 10 min = ban 1 jour."))
 
 async def setup(bot):
     await bot.add_cog(Automoderation(bot))
