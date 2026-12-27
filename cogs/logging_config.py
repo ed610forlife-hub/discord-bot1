@@ -164,11 +164,12 @@ class LoggingConfig(commands.Cog):
     async def rolelog(self, ctx, mode: str, channel: discord.TextChannel | None = None):
         await self._configure(ctx, "role", mode, channel)
 
-    @commands.group(name="set", invoke_without_command=False)
+    @commands.group(name="set", invoke_without_command=True)
     @permission_level(3)
     @commands.guild_only()
     async def set_group(self, ctx):
-        await ctx.send(view=V2Panel("Réglages", "Utilise `+set modlogs` pour ouvrir le panneau des logs de modération."))
+        # Le groupe sert uniquement de parent aux sous-commandes +set.
+        return
 
     @set_group.command(name="profil")
     @permission_level(9)
