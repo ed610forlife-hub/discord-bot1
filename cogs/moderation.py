@@ -69,12 +69,30 @@ class BanListView(discord.ui.LayoutView):
         await self._move(interaction, 1)
 
 
-class UnbanAllConfirmView(discord.ui.View):
+
+class UnbanAllConfirmView(discord.ui.LayoutView):
     def __init__(self, ctx: commands.Context, entries: list):
         super().__init__(timeout=60)
         self.ctx = ctx
         self.entries = entries
         self.message = None
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay("**Confirmation du débannissement massif**"))
+        container.add_item(discord.ui.Separator())
+        container.add_item(discord.ui.TextDisplay(
+            f"**{len(entries)}** utilisateur(s) seront débannis de ce serveur.\n\n"
+            "Cette action retirera tous les bannissements Discord de ce serveur.\n"
+            "**Vérifie soigneusement avant de confirmer.**"
+        ))
+        row = discord.ui.ActionRow()
+        confirm = discord.ui.Button(label="Confirmer tous les débannissements", style=discord.ButtonStyle.danger)
+        cancel = discord.ui.Button(label="Annuler", style=discord.ButtonStyle.secondary)
+        confirm.callback = self._confirm
+        cancel.callback = self._cancel
+        row.add_item(confirm)
+        row.add_item(cancel)
+        container.add_item(row)
+        self.add_item(container)
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.ctx.author.id:
@@ -82,8 +100,7 @@ class UnbanAllConfirmView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="Confirmer tous les débannissements", style=discord.ButtonStyle.danger)
-    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def _confirm(self, interaction: discord.Interaction):
         await interaction.response.defer()
         success = failed = 0
         for entry in self.entries:
@@ -92,23 +109,23 @@ class UnbanAllConfirmView(discord.ui.View):
                 success += 1
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 failed += 1
-        for child in self.children:
-            child.disabled = True
-        await interaction.edit_original_response(content=f"Débannissement massif terminé : **{success}** utilisateur(s) débanni(s), **{failed}** échec(s).", embed=None, view=self)
+        await interaction.edit_original_response(view=V2Panel(
+            "Débannissement massif terminé",
+            f"**{success}** utilisateur(s) débanni(s), **{failed}** échec(s)."
+        ))
 
-    @discord.ui.button(label="Annuler", style=discord.ButtonStyle.secondary)
-    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
-        for child in self.children:
-            child.disabled = True
-        await interaction.response.edit_message(content="Débannissement massif annulé. Aucun utilisateur n'a été débanni.", embed=None, view=self)
+    async def _cancel(self, interaction: discord.Interaction):
+        await interaction.response.edit_message(view=V2Panel(
+            "Débannissement massif annulé",
+            "Aucun utilisateur n'a été débanni."
+        ))
 
     async def on_timeout(self):
-        for child in self.children:
-            child.disabled = True
-        try:
-            await self.message.edit(content="Confirmation expirée. Aucun utilisateur n'a été débanni.", embed=None, view=self)
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException, AttributeError):
-            pass
+        if self.message:
+            try:
+                await self.message.edit(view=V2Panel("Confirmation expirée", "Aucun utilisateur n'a été débanni."))
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                pass
 
 
 class Moderation(commands.Cog):
@@ -288,16 +305,7 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Aucun bannissement", "La liste des utilisateurs bannis est déjà vide."))
             return
         view = UnbanAllConfirmView(ctx, entries)
-        view.message = await ctx.send(
-            view=V2Panel(
-                "Confirmation du débannissement massif",
-                f"**{len(entries)}** utilisateur(s) seront débannis de ce serveur.\n\n"
-                "Cette action retirera tous les bannissements Discord de ce serveur.\n"
-                "**Vérifie soigneusement avant de confirmer.**",
-            )
-        )
-        # Les boutons de confirmation restent attachés à un message sans embed coloré.
-        await view.message.edit(view=view)
+        view.message = await ctx.send(view=view)
 
 
     @commands.command(
