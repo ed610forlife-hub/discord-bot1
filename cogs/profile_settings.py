@@ -26,7 +26,7 @@ class ProfileSettings(commands.Cog):
                 return await msg.attachments[0].read()
         return None
 
-    @commands.group(name="set", invoke_without_command=True)
+    @commands.group(name="profile", invoke_without_command=True)
     @permission_level(9)
     async def set_group(self, ctx: commands.Context):
         await ctx.send(view=V2Panel("Personnalisation", "Utilise `+set profil`, `+set name <nom>` ou `+set pic`. Pour le profil serveur : `+set server profil`, `+set server name <nom>`."))
