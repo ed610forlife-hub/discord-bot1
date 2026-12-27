@@ -29,7 +29,7 @@ class GiveawayConfigModal(ui.Modal, title="Paramètres du giveaway"):
     duration = ui.TextInput(label="Durée", placeholder="1h, 30m, 2d", default="1h", max_length=10)
     channel = ui.TextInput(label="Salon (mention ou ID)", placeholder="#giveaway ou ID")
     winners = ui.TextInput(label="Nombre de gagnants", default="1", max_length=3)
-    emoji = ui.TextInput(label="Emoji de participation", default="🎁", max_length=30)
+    emoji = ui.TextInput(label="Emoji de participation", default="🎉", max_length=30)
 
     def __init__(self, panel: "GiveawaySetupView"):
         super().__init__()
