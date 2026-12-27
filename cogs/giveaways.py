@@ -276,7 +276,7 @@ class Giveaways(commands.Cog):
             return
         assert self.bot.db.connection is not None
         async with self.bot.db.connection.execute(
-            "SELECT emoji,status FROM giveaways WHERE message_id=? AND button_mode=0",
+            "SELECT emoji,status,entries FROM giveaways WHERE message_id=? AND button_mode=0",
             (payload.message_id,)
         ) as cur:
             row = await cur.fetchone()
