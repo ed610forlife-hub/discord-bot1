@@ -12,6 +12,63 @@ from core.permissions import permission_level
 from core.ui import V2Panel
 
 
+
+class BanListView(discord.ui.LayoutView):
+    PAGE_SIZE = 10
+
+    def __init__(self, ctx: commands.Context, entries: list):
+        super().__init__(timeout=180)
+        self.ctx = ctx
+        self.entries = entries
+        self.page = 0
+        self.message = None
+        self._render()
+
+    def _render(self):
+        total_pages = max(1, (len(self.entries) + self.PAGE_SIZE - 1) // self.PAGE_SIZE)
+        start = self.page * self.PAGE_SIZE
+        page_entries = self.entries[start:start + self.PAGE_SIZE]
+        lines = []
+        for index, entry in enumerate(page_entries, start + 1):
+            reason = entry.reason or "Aucun motif indiqué"
+            if len(reason) > 160:
+                reason = reason[:157] + "..."
+            lines.append(f"**{index}. {discord.utils.escape_markdown(str(entry.user))}** · `{entry.user.id}`\nMotif : {discord.utils.escape_markdown(reason)}")
+        body = "\n\n".join(lines) if lines else "Aucun utilisateur banni."
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay("**Liste des utilisateurs bannis**"))
+        container.add_item(discord.ui.Separator())
+        container.add_item(discord.ui.TextDisplay(f"**Total : {len(self.entries)}**\n\n{body}\n\nPage {self.page + 1}/{total_pages}"))
+        row = discord.ui.ActionRow()
+        previous = discord.ui.Button(label="◀", style=discord.ButtonStyle.secondary, disabled=self.page == 0)
+        following = discord.ui.Button(label="▶", style=discord.ButtonStyle.secondary, disabled=self.page >= total_pages - 1)
+        previous.callback = self._previous
+        following.callback = self._next
+        row.add_item(previous)
+        row.add_item(following)
+        container.add_item(row)
+        self.clear_items()
+        self.add_item(container)
+
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Cette liste appartient à la personne qui l'a ouverte.", ephemeral=True)
+            return False
+        return True
+
+    async def _move(self, interaction, delta):
+        total_pages = max(1, (len(self.entries) + self.PAGE_SIZE - 1) // self.PAGE_SIZE)
+        self.page = max(0, min(total_pages - 1, self.page + delta))
+        self._render()
+        await interaction.response.edit_message(view=self)
+
+    async def _previous(self, interaction):
+        await self._move(interaction, -1)
+
+    async def _next(self, interaction):
+        await self._move(interaction, 1)
+
+
 class UnbanAllConfirmView(discord.ui.View):
     def __init__(self, ctx: commands.Context, entries: list):
         super().__init__(timeout=60)
@@ -182,6 +239,25 @@ class Moderation(commands.Cog):
         await ctx.send(view=V2Panel("Membre banni", f"{member} a été banni.\nMotif : {reason}"))
 
 
+
+    @commands.command(name="banlist")
+    @permission_level(7)
+    @commands.guild_only()
+    @commands.bot_has_permissions(ban_members=True)
+    async def banlist(self, ctx: commands.Context):
+        """Affiche la liste des utilisateurs bannis du serveur."""
+        try:
+            entries = [entry async for entry in ctx.guild.bans(limit=None)]
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.send(view=V2Panel("Erreur", "Impossible de récupérer la liste des bannissements. Vérifie mes permissions."))
+            return
+        entries.sort(key=lambda entry: (str(entry.user).lower(), entry.user.id))
+        if not entries:
+            await ctx.send(view=V2Panel("Liste des bannissements", "Aucun utilisateur n'est actuellement banni."))
+            return
+        view = BanListView(ctx, entries)
+        view.message = await ctx.send(view=view)
+
     @commands.command(name="unban")
     @permission_level(7)
     @commands.guild_only()
@@ -198,8 +274,10 @@ class Moderation(commands.Cog):
     @commands.bot_has_permissions(ban_members=True)
     async def unbanall(self, ctx: commands.Context):
         """Débannit tous les utilisateurs après confirmation."""
-        if ctx.author.id != ctx.guild.owner_id and not await self.bot.is_owner(ctx.author):
-            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du serveur ou du bot."))
+        is_buyer = await self.bot.is_owner(ctx.author)
+        is_owner = await self.bot.db.is_trusted(ctx.guild.id, ctx.author.id)
+        if not (is_buyer or is_owner):
+            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer et aux Owners du bot."))
             return
         try:
             entries = [entry async for entry in ctx.guild.bans(limit=None)]
@@ -210,16 +288,16 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Aucun bannissement", "La liste des utilisateurs bannis est déjà vide."))
             return
         view = UnbanAllConfirmView(ctx, entries)
-        embed = discord.Embed(
-            title="⚠️ Confirmation du débannissement massif",
-            description=(
+        view.message = await ctx.send(
+            view=V2Panel(
+                "Confirmation du débannissement massif",
                 f"**{len(entries)}** utilisateur(s) seront débannis de ce serveur.\n\n"
                 "Cette action retirera tous les bannissements Discord de ce serveur.\n"
-                "**Vérifie soigneusement avant de confirmer.**"
-            ),
-            colour=discord.Colour.orange()
+                "**Vérifie soigneusement avant de confirmer.**",
+            )
         )
-        view.message = await ctx.send(embed=embed, view=view)
+        # Les boutons de confirmation restent attachés à un message sans embed coloré.
+        await view.message.edit(view=view)
 
 
     @commands.command(
