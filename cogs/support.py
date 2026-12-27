@@ -24,11 +24,11 @@ class PhraseModal(discord.ui.Modal, title="Ajouter un texte accepté"):
         if not value:
             await interaction.response.send_message("Le texte ne peut pas être vide.", ephemeral=True)
             return
-        await self.panel.cog.db.execute(
+        await self.panel.cog.db.connection.execute(
             "INSERT OR IGNORE INTO support_phrases(guild_id,phrase) VALUES(?,?)",
             (self.panel.ctx.guild.id, value),
         )
-        await self.panel.cog.db.commit()
+        await self.panel.cog.db.connection.commit()
         await interaction.response.send_message(f"Texte ajouté : **{discord.utils.escape_markdown(value)}**", ephemeral=True)
         await self.panel.refresh()
         await self.panel.message.edit(view=self.panel)
@@ -46,12 +46,12 @@ class SupportRoleSelect(discord.ui.RoleSelect):
             await interaction.response.send_message("Je ne peux pas gérer ce rôle : vérifie mes permissions et la hiérarchie.", ephemeral=True)
             return
         column = "status_role_id" if self.kind == "status" else "tag_role_id"
-        await self.panel.cog.db.execute(
+        await self.panel.cog.db.connection.execute(
             f"INSERT INTO support_settings(guild_id,{column}) VALUES(?,?) "
             f"ON CONFLICT(guild_id) DO UPDATE SET {column}=excluded.{column}",
             (self.panel.ctx.guild.id, role.id if role else None),
         )
-        await self.panel.cog.db.commit()
+        await self.panel.cog.db.connection.commit()
         await interaction.response.defer()
         await self.panel.refresh()
         await self.panel.message.edit(view=self.panel)
@@ -64,11 +64,11 @@ class ForbiddenRoleSelect(discord.ui.RoleSelect):
 
     async def callback(self, interaction: discord.Interaction):
         for role in self.values:
-            await self.panel.cog.db.execute(
+            await self.panel.cog.db.connection.execute(
                 "INSERT OR IGNORE INTO support_forbidden_roles(guild_id,role_id) VALUES(?,?)",
                 (self.panel.ctx.guild.id, role.id),
             )
-        await self.panel.cog.db.commit()
+        await self.panel.cog.db.connection.commit()
         await interaction.response.send_message("Rôles interdits mis à jour.", ephemeral=True)
         await self.panel.refresh()
         await self.panel.message.edit(view=self.panel)
@@ -89,12 +89,12 @@ class SupportPanel(discord.ui.LayoutView):
 
     async def refresh(self):
         guild_id = self.ctx.guild.id
-        async with self.cog.db.execute("SELECT * FROM support_settings WHERE guild_id=?", (guild_id,)) as cur:
+        async with self.cog.db.connection.execute("SELECT * FROM support_settings WHERE guild_id=?", (guild_id,)) as cur:
             settings = await cur.fetchone()
         settings = dict(settings) if settings else {}
-        async with self.cog.db.execute("SELECT phrase FROM support_phrases WHERE guild_id=? ORDER BY phrase", (guild_id,)) as cur:
+        async with self.cog.db.connection.execute("SELECT phrase FROM support_phrases WHERE guild_id=? ORDER BY phrase", (guild_id,)) as cur:
             phrases = [row["phrase"] for row in await cur.fetchall()]
-        async with self.cog.db.execute("SELECT role_id FROM support_forbidden_roles WHERE guild_id=? ORDER BY role_id", (guild_id,)) as cur:
+        async with self.cog.db.connection.execute("SELECT role_id FROM support_forbidden_roles WHERE guild_id=? ORDER BY role_id", (guild_id,)) as cur:
             forbidden = [self.ctx.guild.get_role(row["role_id"]) for row in await cur.fetchall()]
         status_role = self.ctx.guild.get_role(settings.get("status_role_id") or 0)
         tag_role = self.ctx.guild.get_role(settings.get("tag_role_id") or 0)
@@ -136,7 +136,7 @@ class SupportPanel(discord.ui.LayoutView):
         await interaction.response.send_modal(PhraseModal(self))
 
     async def _remove_phrase(self, interaction):
-        async with self.cog.db.execute("SELECT phrase FROM support_phrases WHERE guild_id=? ORDER BY phrase", (self.ctx.guild.id,)) as cur:
+        async with self.cog.db.connection.execute("SELECT phrase FROM support_phrases WHERE guild_id=? ORDER BY phrase", (self.ctx.guild.id,)) as cur:
             rows = await cur.fetchall()
         if not rows:
             await interaction.response.send_message("Aucun texte à retirer.", ephemeral=True)
@@ -144,8 +144,8 @@ class SupportPanel(discord.ui.LayoutView):
         options = [discord.SelectOption(label=row["phrase"][:100], value=row["phrase"]) for row in rows[:25]]
         select = discord.ui.Select(placeholder="Choisir le texte à retirer", options=options)
         async def callback(select_interaction):
-            await self.cog.db.execute("DELETE FROM support_phrases WHERE guild_id=? AND phrase=?", (self.ctx.guild.id, select.values[0]))
-            await self.cog.db.commit()
+            await self.cog.db.connection.execute("DELETE FROM support_phrases WHERE guild_id=? AND phrase=?", (self.ctx.guild.id, select.values[0]))
+            await self.cog.db.connection.commit()
             await select_interaction.response.send_message("Texte supprimé.", ephemeral=True)
             await self.refresh()
             await self.message.edit(view=self)
@@ -155,28 +155,28 @@ class SupportPanel(discord.ui.LayoutView):
         await interaction.response.send_message("Quel texte retirer ?", view=view, ephemeral=True)
 
     async def _toggle_invites(self, interaction):
-        await self.cog.db.execute(
+        await self.cog.db.connection.execute(
             "INSERT INTO support_settings(guild_id,accept_invites) VALUES(?,1) ON CONFLICT(guild_id) DO UPDATE SET accept_invites=1-accept_invites",
             (self.ctx.guild.id,),
         )
-        await self.cog.db.commit()
+        await self.cog.db.connection.commit()
         await interaction.response.defer()
         await self.refresh()
         await self.message.edit(view=self)
 
     async def _toggle_exact(self, interaction):
-        await self.cog.db.execute(
+        await self.cog.db.connection.execute(
             "INSERT INTO support_settings(guild_id,exact_status) VALUES(?,1) ON CONFLICT(guild_id) DO UPDATE SET exact_status=1-exact_status",
             (self.ctx.guild.id,),
         )
-        await self.cog.db.commit()
+        await self.cog.db.connection.commit()
         await interaction.response.defer()
         await self.refresh()
         await self.message.edit(view=self)
 
     async def _clear_forbidden(self, interaction):
-        await self.cog.db.execute("DELETE FROM support_forbidden_roles WHERE guild_id=?", (self.ctx.guild.id,))
-        await self.cog.db.commit()
+        await self.cog.db.connection.execute("DELETE FROM support_forbidden_roles WHERE guild_id=?", (self.ctx.guild.id,))
+        await self.cog.db.connection.commit()
         await interaction.response.defer()
         await self.refresh()
         await self.message.edit(view=self)
@@ -189,7 +189,7 @@ class SupportRoles(commands.Cog):
         self.invite_cache = {}
 
     async def cog_load(self):
-        await self.db.execute("""
+        await self.db.connection.execute("""
             CREATE TABLE IF NOT EXISTS support_settings (
                 guild_id INTEGER PRIMARY KEY,
                 status_role_id INTEGER,
@@ -198,21 +198,21 @@ class SupportRoles(commands.Cog):
                 exact_status INTEGER NOT NULL DEFAULT 0
             )
         """)
-        await self.db.execute("""
+        await self.db.connection.execute("""
             CREATE TABLE IF NOT EXISTS support_phrases (
                 guild_id INTEGER NOT NULL,
                 phrase TEXT NOT NULL,
                 PRIMARY KEY(guild_id, phrase)
             )
         """)
-        await self.db.execute("""
+        await self.db.connection.execute("""
             CREATE TABLE IF NOT EXISTS support_forbidden_roles (
                 guild_id INTEGER NOT NULL,
                 role_id INTEGER NOT NULL,
                 PRIMARY KEY(guild_id, role_id)
             )
         """)
-        await self.db.commit()
+        await self.db.connection.commit()
 
     def can_assign(self, guild, role):
         me = guild.me
@@ -268,13 +268,13 @@ class SupportRoles(commands.Cog):
         if member.bot:
             return
         guild = member.guild
-        async with self.db.execute("SELECT * FROM support_settings WHERE guild_id=?", (guild.id,)) as cur:
+        async with self.db.connection.execute("SELECT * FROM support_settings WHERE guild_id=?", (guild.id,)) as cur:
             settings = await cur.fetchone()
         if not settings:
             return
-        async with self.db.execute("SELECT phrase FROM support_phrases WHERE guild_id=?", (guild.id,)) as cur:
+        async with self.db.connection.execute("SELECT phrase FROM support_phrases WHERE guild_id=?", (guild.id,)) as cur:
             phrases = [row["phrase"] for row in await cur.fetchall()]
-        async with self.db.execute("SELECT role_id FROM support_forbidden_roles WHERE guild_id=?", (guild.id,)) as cur:
+        async with self.db.connection.execute("SELECT role_id FROM support_forbidden_roles WHERE guild_id=?", (guild.id,)) as cur:
             forbidden_ids = {row["role_id"] for row in await cur.fetchall()}
         if any(role.id in forbidden_ids for role in member.roles):
             status_ok = tag_ok = False
