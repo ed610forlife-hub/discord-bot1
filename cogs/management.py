@@ -3,7 +3,7 @@ from __future__ import annotations
 import discord
 from discord.ext import commands
 
-from core.permissions import PERMISSION_COMMANDS, get_member_level, permission_level
+from core.permissions import PERMISSION_COMMANDS, get_member_level, permission_level, required_level
 from core.ui import HelpPanel, PermissionsPanel, V2Panel
 
 
@@ -267,8 +267,9 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
         if command.hidden:
             continue
         root_name = command.qualified_name.split(" ")[0]
-        required = next((lvl for lvl, names in PERMISSION_COMMANDS.items()
-                         if root_name in names or command.name in names), 1)
+        required = required_level(command.qualified_name)
+        if required == 1 and command.qualified_name != root_name:
+            required = max(required_level(root_name), required_level(command.name))
         if required > level:
             continue
         module = command.cog.__class__.__module__.rsplit(".", 1)[-1] if command.cog else "other"
