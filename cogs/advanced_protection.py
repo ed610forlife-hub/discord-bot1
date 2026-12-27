@@ -59,6 +59,32 @@ class AdvancedProtection(commands.Cog):
         body = "\n".join(f"• <@{uid}> (`{uid}`)" for uid in ids) if ids else "La liste Trust est vide."
         await ctx.send(view=V2Panel("Membres de confiance", body))
 
+    @commands.command(name="owner")
+    @commands.guild_only()
+    async def owner(self, ctx: commands.Context, member: discord.Member | None = None):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut gérer les Owners."))
+            return
+        if member is None:
+            ids = await self.bot.db.list_trusted(ctx.guild.id)
+            body = "\n".join(f"• <@{uid}> ({uid})" for uid in ids) if ids else "Aucun Owner configuré."
+            await ctx.send(view=V2Panel("Owners du bot", body))
+            return
+        if await self.bot.is_owner(member):
+            await ctx.send(view=V2Panel("Owner", "Le Buyer possède déjà tous les droits."))
+            return
+        await self.bot.db.trust_user(ctx.guild.id, member.id, ctx.author.id)
+        await ctx.send(view=V2Panel("Owner ajouté", f"{member.mention} est maintenant Owner (rang Trust)."))
+
+    @commands.command(name="unowner")
+    @commands.guild_only()
+    async def unowner(self, ctx: commands.Context, member: discord.Member):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut gérer les Owners."))
+            return
+        removed = await self.bot.db.untrust_user(ctx.guild.id, member.id)
+        await ctx.send(view=V2Panel("Owner retiré" if removed else "Introuvable", f"{member.mention} a été traité."))
+
     @commands.command(name="bl")
     @commands.guild_only()
     @permission_level(8)
