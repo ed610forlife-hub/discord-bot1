@@ -22,7 +22,7 @@ class AdvancedProtection(commands.Cog):
         self.last_raid_alert: dict[int, float] = {}
 
     async def _is_owner(self, member: discord.Member) -> bool:
-        return member.id == member.guild.owner_id or await self.bot.is_owner(member)
+        return await self.bot.is_owner(member) or await self.bot.db.is_trusted(member.guild.id, member.id)
 
     async def _trusted(self, member: discord.Member) -> bool:
         return await self._is_owner(member) or await self.bot.db.is_trusted(member.guild.id, member.id)
@@ -48,6 +48,9 @@ class AdvancedProtection(commands.Cog):
     @trust.command(name="remove", aliases=["delete", "del"])
     @permission_level(8)
     async def trust_remove(self, ctx: commands.Context, member: discord.Member):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut retirer un Owner."))
+            return
         removed = await self.bot.db.untrust_user(ctx.guild.id, member.id)
         await ctx.send(view=V2Panel("Trust retiré" if removed else "Introuvable",
                                     f"{member.mention} {'a été retiré de' if removed else 'ne figure pas dans'} la liste Trust."))
