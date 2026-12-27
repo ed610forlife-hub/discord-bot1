@@ -128,7 +128,7 @@ class ProfileSettings(commands.Cog):
         if not parts or any(len(p) > 128 for p in parts):
             await ctx.send(view=V2Panel("Activité invalide", "Chaque activité doit contenir de 1 à 128 caractères."))
             return
-        await self.bot.change_presence(activity=discord.Game(name=parts[0]) if kind == discord.ActivityType.playing else discord.Activity(type=kind, name=parts[0]))
+        await self.bot.change_presence(activity=(discord.Game(name=parts[0]) if kind == discord.ActivityType.playing else discord.CustomActivity(name=parts[0]) if kind == discord.ActivityType.custom else discord.Activity(type=kind, name=parts[0])))
         self.bot._crow_activity_rotation = parts
         await ctx.send(view=V2Panel("Activité modifiée", f"Activité définie : **{parts[0]}**." + (f"\n{len(parts)} activités enregistrées." if len(parts) > 1 else "")))
 
