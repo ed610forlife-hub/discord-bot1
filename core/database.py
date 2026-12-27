@@ -35,6 +35,11 @@ class Database:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (guild_id, user_id)
             );
+            CREATE TABLE IF NOT EXISTS automod_settings (guild_id INTEGER NOT NULL, setting TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (guild_id, setting));
+            CREATE TABLE IF NOT EXISTS automod_words (guild_id INTEGER NOT NULL, word TEXT NOT NULL, PRIMARY KEY (guild_id, word));
+            CREATE TABLE IF NOT EXISTS automod_channel_overrides (guild_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, protection TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('allow','deny')), PRIMARY KEY (guild_id, channel_id, protection));
+            CREATE TABLE IF NOT EXISTS automod_strikes (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL, trigger TEXT NOT NULL, strikes INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS automod_punishments (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL, threshold INTEGER NOT NULL, window_seconds INTEGER NOT NULL, action TEXT NOT NULL, duration_seconds INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS bot_blacklist (
                 guild_id INTEGER NOT NULL,
                 user_id INTEGER NOT NULL,
