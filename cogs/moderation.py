@@ -75,7 +75,7 @@ class Moderation(commands.Cog):
         try:
             channel = channel or await user.create_dm()
             await channel.send(
-                f"Vous avez été {action} du serveur **{guild.name}**.\\n"
+                f"Vous avez été {action} du serveur **{guild.name}**.\n"
                 f"Raison : {reason}",
                 allowed_mentions=discord.AllowedMentions.none(),
             )
@@ -180,7 +180,7 @@ class Moderation(commands.Cog):
         await member.ban(reason=f"{ctx.author} : {reason}", delete_message_seconds=0)
         await self._notify_dm(member, ctx.guild, "banni", reason, dm_channel)
         await self._record(ctx, member, "Bannissement", reason)
-        await ctx.send(view=V2Panel("Membre banni", f"{member} a été banni.\\nMotif : {reason}"))
+        await ctx.send(view=V2Panel("Membre banni", f"{member} a été banni.\nMotif : {reason}"))
 
 
     @commands.command(name="unban")
@@ -303,7 +303,7 @@ class Moderation(commands.Cog):
             try:
                 await send_modlog(
                     self.bot, ctx.guild, "Messages supprimés",
-                    f"Salon : {ctx.channel.mention}\\nModérateur : {ctx.author.mention}\\nNombre : {deleted_count}{target_label}"
+                    f"Salon : {ctx.channel.mention}\nModérateur : {ctx.author.mention}\nNombre : {deleted_count}{target_label}"
                 )
             except Exception:
                 logging.exception("Échec du journal de modération pour clear")
@@ -359,7 +359,7 @@ class Moderation(commands.Cog):
         dm_channel = await self._prepare_dm(user)
         await ctx.guild.ban(user, reason=f"Hackban par {ctx.author} : {reason}", delete_message_seconds=0)
         await self._notify_dm(user, ctx.guild, "banni", reason, dm_channel)
-        await send_modlog(self.bot, ctx.guild, "Hackban", f"Utilisateur : {user} (`{user.id}`)\\nModérateur : {ctx.author.mention}\\nMotif : {reason}")
+        await send_modlog(self.bot, ctx.guild, "Hackban", f"Utilisateur : {user} (`{user.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
         await ctx.send(view=V2Panel("Hackban effectué", f"{user} (`{user.id}`) a été banni."))
 
     @commands.command(name="deafen")
@@ -405,8 +405,8 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Sanction introuvable", f"Aucun dossier numéro {case_id}."))
             return
         await ctx.send(view=V2Panel(f"Dossier #{case_id}",
-            f"Membre : <@{row['user_id']}>\\nType : **{row['kind']}**\\nMotif : {row['reason']}\\n"
-            f"Modérateur : <@{row['moderator_id']}>\\nDate : {row['created_at']}\\nActive : {bool(row['active'])}"))
+            f"Membre : <@{row['user_id']}>\nType : **{row['kind']}**\nMotif : {row['reason']}\n"
+            f"Modérateur : <@{row['moderator_id']}>\nDate : {row['created_at']}\nActive : {bool(row['active'])}"))
 
 
     @commands.command(name="warncount")
