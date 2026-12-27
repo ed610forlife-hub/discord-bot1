@@ -372,7 +372,7 @@ class AntiRaidPanelCog(commands.Cog):
                 pass
         await self.punish(guild, actor, description, mode)
 
-    @commands.command(name="secur")
+    @commands.command(name="secur", aliases=["secure"])
     @commands.guild_only()
     async def secur(self, ctx, mode: str = None):
         if not await self.bot.is_owner(ctx.author):
