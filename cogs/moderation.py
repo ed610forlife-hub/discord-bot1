@@ -210,6 +210,19 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Nettoyage déjà en cours", "Un nettoyage est déjà lancé dans ce salon. Attends qu'il se termine."))
             return
 
+        if target.strip().lower() == "badwords":
+            await self.bot.db.connection.execute("DELETE FROM automod_words WHERE guild_id=?", (ctx.guild.id,))
+            await self.bot.db.connection.commit()
+            await ctx.send(view=V2Panel("Mots interdits", "La liste des mots interdits a été vidée."))
+            return
+        if target.strip().lower() == "owner":
+            if not await self.bot.is_owner(ctx.author):
+                await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut supprimer tous les Owners."))
+                return
+            await self.bot.db.connection.execute("DELETE FROM trusted_users WHERE guild_id=?", (ctx.guild.id,))
+            await self.bot.db.connection.commit()
+            await ctx.send(view=V2Panel("Owners supprimés", "Tous les membres Trust de ce serveur ont perdu le rang Owner."))
+            return
         member = None
         if target.strip():
             try:
