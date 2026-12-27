@@ -194,33 +194,6 @@ class SettingsExtra(commands.Cog):
             await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer.")); return
         await ctx.send("ATTENTION : cette action effacera les réglages de tous les serveurs du bot. Elle est irréversible. Confirmer ?", view=ConfirmReset(self, ctx, None))
 
-    @commands.command(name="help")
-    async def help_command(self, ctx, *, query: str = ""):
-        if not query:
-            command = self.bot.get_command("helpall")
-            if command:
-                await ctx.invoke(command)
-            else:
-                await ctx.send(view=V2Panel("Aide", "Utilise `+help <commande>` pour obtenir de l'aide."))
-            return
-        command = self.bot.get_command(query.split()[0])
-        if not command:
-            matches = [c for c in self.bot.walk_commands() if query.lower() in c.qualified_name.lower()]
-            if len(matches) == 1:
-                command = matches[0]
-            elif matches:
-                await ctx.send(view=V2Panel("Commandes correspondantes", ", ".join(f"`{c.qualified_name}`" for c in matches[:20])))
-                return
-            else:
-                await ctx.send(view=V2Panel("Aide introuvable", f"Aucune commande ne correspond à `{query}`."))
-                return
-        aliases = ", ".join(command.aliases) or "Aucun"
-        signature = f" {command.signature}" if command.signature else ""
-        await ctx.send(view=V2Panel(f"Aide · {command.qualified_name}",
-            f"**Utilisation :** `{ctx.prefix}{command.qualified_name}{signature}`\n"
-            f"**Description :** {command.help or command.brief or command.short_doc or 'Aucune description.'}\n"
-            f"**Alias :** {aliases}"))
-
     async def _level(self, ctx):
         from core.permissions import get_member_level
         return await get_member_level(ctx)
