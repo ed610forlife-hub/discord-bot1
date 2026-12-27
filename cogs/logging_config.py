@@ -193,6 +193,32 @@ class LoggingConfig(commands.Cog):
             await ctx.send(view=V2Panel("Avatar non modifié", f"Discord a refusé l'image : {exc}")); return
         await ctx.send(view=V2Panel("Avatar modifié", "Le nouvel avatar du bot est enregistré."))
 
+    @set_group.group(name="server", invoke_without_command=True)
+    @permission_level(9)
+    @commands.guild_only()
+    async def set_server_profile(self, ctx):
+        member = ctx.guild.me
+        await ctx.send(view=V2Panel("Profil du bot sur ce serveur",
+            f"**Surnom :** {member.display_name}\\n"
+            "Utilise `+set server name <nom>` pour le modifier. "
+            "Les changements d'avatar, bannière et bio par serveur ne sont pas exposés par l'API standard des bots."))
+
+    @set_server_profile.command(name="profil")
+    @permission_level(9)
+    async def set_server_profile_show(self, ctx):
+        member = ctx.guild.me
+        await ctx.send(view=V2Panel("Profil du bot sur ce serveur",
+            f"**Surnom :** {member.display_name}\\n**Avatar :** [Ouvrir]({member.display_avatar.url})"))
+
+    @set_server_profile.command(name="name")
+    @permission_level(9)
+    async def set_server_profile_name(self, ctx, *, name: str):
+        try:
+            await ctx.guild.me.edit(nick=name[:32], reason=f"Profil modifié par {ctx.author}")
+        except discord.HTTPException as exc:
+            await ctx.send(view=V2Panel("Surnom non modifié", f"Discord a refusé la modification : {exc}")); return
+        await ctx.send(view=V2Panel("Surnom modifié", f"Le bot apparaît maintenant sous **{name[:32]}** sur ce serveur."))
+
     @set_group.command(name="modlogs", aliases=["modlog", "modlogsettings", "modlogsetting"])
     @permission_level(3)
     async def set_modlogs(self, ctx):
