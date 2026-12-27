@@ -179,10 +179,10 @@ class AlertView(discord.ui.View):
 
 
 class AntiRaidPanel(discord.ui.View):
-    def __init__(self, cog, guild, owner_id):
+    def __init__(self, cog, guild, owner_id, cfg):
         super().__init__(timeout=300)
         self.cog, self.guild, self.owner_id = cog, guild, owner_id
-        self.cfg = None
+        self.cfg = cfg
         self.message = None
         self.add_item(ModeSelect(self))
         self.add_item(PunishmentSelect(self))
@@ -386,8 +386,8 @@ class AntiRaidPanelCog(commands.Cog):
         elif mode is not None:
             await ctx.send(view=V2Panel("Utilisation", "Commande : +secur [on|max|off]"))
             return
-        panel = AntiRaidPanel(self, ctx.guild, ctx.author.id)
-        panel.cfg = await self.get_config(ctx.guild.id)
+        cfg = await self.get_config(ctx.guild.id)
+        panel = AntiRaidPanel(self, ctx.guild, ctx.author.id, cfg)
         message = await ctx.send(embed=panel.panel_embed(), view=panel)
         panel.message = message
 
