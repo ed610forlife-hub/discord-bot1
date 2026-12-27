@@ -152,6 +152,56 @@ class PunishPresetConfirm(discord.ui.View):
     async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.edit_message(content="Action annulée.", view=None)
 
+NSFW_DOMAINS = re.compile(r"(?:pornhub|xvideos|xnxx|redtube|youporn|xhamster|onlyfans|rule34|e621|nhentai|hentai)\\.(?:com|net|org|xxx|to)", re.I)
+
+class NsfwActionSelect(discord.ui.Select):
+    def __init__(self, panel, current):
+        self.panel = panel
+        opts = [discord.SelectOption(label="Supprimer uniquement", value="delete", default=current=="delete"), discord.SelectOption(label="Supprimer + avertir", value="warn", default=current=="warn"), discord.SelectOption(label="Supprimer + mute 10 min", value="mute", default=current=="mute")]
+        super().__init__(placeholder="Choisir la sanction", min_values=1, max_values=1, options=opts)
+    async def callback(self, interaction):
+        await self.panel.cog.put(self.panel.ctx.guild.id, "antinsfw_action", self.values[0])
+        await interaction.response.defer()
+        await self.panel.refresh()
+        await self.panel.message.edit(view=self.panel)
+
+class NsfwPanel(discord.ui.LayoutView):
+    def __init__(self, ctx, cog):
+        super().__init__(timeout=300)
+        self.ctx, self.cog, self.message = ctx, cog, None
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau appartient à la personne qui l'a ouvert.", ephemeral=True)
+            return False
+        return True
+    async def refresh(self):
+        gid = self.ctx.guild.id
+        links = await self.cog.get(gid, "antinsfw_links", "on") == "on"
+        media = await self.cog.get(gid, "antinsfw_media", "off") == "on"
+        action = await self.cog.get(gid, "antinsfw_action", "delete")
+        labels = {"delete":"Suppression seule", "warn":"Suppression + avertissement", "mute":"Suppression + mute 10 min"}
+        body = f"Liens adultes : **{'Activés' if links else 'Désactivés'}**\\nImages/vidéos : **{'Bloquées' if media else 'Autorisées'}**\\nSanction : **{labels.get(action, 'Suppression seule')}**\\n\\nLe filtre médias bloque toutes les images et vidéos, pas seulement les contenus sexuels."
+        box = discord.ui.Container()
+        box.add_item(discord.ui.TextDisplay("**Panel anti-NSFW**"))
+        box.add_item(discord.ui.Separator())
+        box.add_item(discord.ui.TextDisplay(body))
+        row = discord.ui.ActionRow()
+        b1 = discord.ui.Button(label="Liens : ON/OFF", style=discord.ButtonStyle.secondary)
+        b2 = discord.ui.Button(label="Médias : ON/OFF", style=discord.ButtonStyle.secondary)
+        b1.callback = self.toggle_links
+        b2.callback = self.toggle_media
+        row.add_item(b1); row.add_item(b2); box.add_item(row)
+        box.add_item(discord.ui.ActionRow(NsfwActionSelect(self, action)))
+        self.clear_items(); self.add_item(box)
+    async def toggle_links(self, interaction):
+        key = "antinsfw_links"; old = await self.cog.get(self.ctx.guild.id, key, "on")
+        await self.cog.put(self.ctx.guild.id, key, "off" if old == "on" else "on")
+        await interaction.response.defer(); await self.refresh(); await self.message.edit(view=self)
+    async def toggle_media(self, interaction):
+        key = "antinsfw_media"; old = await self.cog.get(self.ctx.guild.id, key, "off")
+        await self.cog.put(self.ctx.guild.id, key, "off" if old == "on" else "on")
+        await interaction.response.defer(); await self.refresh(); await self.message.edit(view=self)
+
 class Automoderation(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -215,7 +265,16 @@ class Automoderation(commands.Cog):
         if not msg.guild or msg.author.bot or not isinstance(msg.author,discord.Member) or await self.exempt(msg.author): return
         gid=msg.guild.id; cid=msg.channel.id; content=msg.content
         violation=None
-        if await self.channel_enabled(gid,cid,"spam",await self.get(gid,"antispam","off")=="on"):
+        if await self.get(gid,"antinsfw_links","on")=="on" and NSFW_DOMAINS.search(content):
+            violation="nsfw"
+        if violation is None and await self.get(gid,"antinsfw_media","off")=="on":
+            for attachment in msg.attachments:
+                ctype=(attachment.content_type or "").lower()
+                filename=attachment.filename.lower()
+                if ctype.startswith(("image/","video/")) or filename.endswith((".png",".jpg",".jpeg",".gif",".webp",".mp4",".mov",".webm")):
+                    violation="nsfw_media"
+                    break
+        if violation is None and await self.channel_enabled(gid,cid,"spam",await self.get(gid,"antispam","off")=="on"):
             q=self.spam[(gid,msg.author.id)]; now=discord.utils.utcnow()
             win=int(await self.get(gid,"spam_window",5)); limit=int(await self.get(gid,"spam_limit",5))
             while q and (now-q[0].created_at).total_seconds()>win: q.popleft()
@@ -237,7 +296,16 @@ class Automoderation(commands.Cog):
         if violation:
             try: await msg.delete()
             except discord.HTTPException: pass
-            await self.strike(msg.author,violation)
+            if violation in ("nsfw", "nsfw_media"):
+                action = await self.get(gid, "antinsfw_action", "delete")
+                if action == "warn":
+                    try: await msg.channel.send(f"{msg.author.mention}, contenu interdit supprimé.", delete_after=6, allowed_mentions=discord.AllowedMentions.none())
+                    except discord.HTTPException: pass
+                elif action == "mute":
+                    try: await msg.author.timeout(discord.utils.utcnow()+timedelta(minutes=10), reason="Anti-NSFW")
+                    except (discord.Forbidden, discord.HTTPException): pass
+            else:
+                await self.strike(msg.author,violation)
 
     @commands.Cog.listener()
     async def on_message(self,message): await self.inspect(message)
@@ -245,6 +313,14 @@ class Automoderation(commands.Cog):
     @commands.Cog.listener()
     async def on_message_edit(self,before,after):
         if before.content!=after.content: await self.inspect(after)
+
+    @commands.command(name="antinsfw", aliases=["nsfw"])
+    @permission_level(3)
+    @commands.guild_only()
+    async def antinsfw(self, ctx):
+        panel = NsfwPanel(ctx, self)
+        await panel.refresh()
+        panel.message = await ctx.send(view=panel)
 
     @commands.command(name="antispam")
     @permission_level(3)
