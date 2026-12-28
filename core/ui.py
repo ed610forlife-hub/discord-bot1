@@ -39,18 +39,23 @@ class PermissionsPanel(ui.LayoutView):
 class HelpPanel(ui.LayoutView):
     """Navigation d'aide par catégorie."""
 
-    def __init__(self, ctx: commands.Context, categories: list[tuple[str, list[str]]]):
+    def __init__(self, ctx: commands.Context, categories: list[tuple[str, list[str]]], permission_mode: bool = False):
         super().__init__(timeout=180)
         self.ctx = ctx
         self.categories = categories or [("Aucune commande", ["Aucune commande accessible."])]
         self.index = 0
+        self.permission_mode = permission_mode
         self._render()
 
     def _render(self):
         title, lines = self.categories[self.index]
         container = ui.Container()
         body = "\n\n".join(lines)
-        content = f"**Centre d'aide**\n\n**{title}**\n\n{body}\n\nCatégorie **{self.index + 1}/{len(self.categories)}**"
+        if self.permission_mode:
+            intro = "Les paramètres peuvent être des noms, des mentions ou des IDs.\nUn nom avec des espaces doit être entre guillemets lorsqu’un autre paramètre le suit (ex. \\\"Jean Pierre\\\" spam). Le dernier paramètre n’en a pas besoin."
+            content = f"**Liste des commandes par permissions**\n\n*{intro}*\n\n**{title}**\n\n{body}\n\nPage **{self.index + 1}/{len(self.categories)}**"
+        else:
+            content = f"**Centre d'aide**\n\n**{title}**\n\n{body}\n\nCatégorie **{self.index + 1}/{len(self.categories)}**"
         if len(content) > 3900:
             content = content[:3880].rsplit("\n\n", 1)[0] + "\n\n… certaines commandes sont masquées pour respecter la limite Discord."
         container.add_item(ui.TextDisplay(content))
