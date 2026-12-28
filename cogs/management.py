@@ -296,6 +296,9 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         name = command.qualified_name
         seen.add(name)
         required = required_level(name)
+        root_name = name.split(' ')[0]
+        if required == 1 and name != root_name:
+            required = max(required_level(root_name), required_level(command.name))
         if required > level:
             continue
         signature = command.signature.strip()
