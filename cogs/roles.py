@@ -645,5 +645,85 @@ class RoleTools(commands.Cog):
         await ctx.send(view=V2Panel("Liste des rôles", "\n".join(lines[:60]) or "Aucun rôle."))
 
 
+    @commands.command(name="nick")
+    @commands.guild_only()
+    @permission_level(7)
+    @commands.has_permissions(manage_nicknames=True)
+    @commands.bot_has_permissions(manage_nicknames=True)
+    async def nick(self, ctx: commands.Context, member: discord.Member, *, nickname: str):
+        nickname = nickname.strip()
+        if not nickname or len(nickname) > 32:
+            await ctx.send(view=V2Panel("Pseudo invalide", "Le pseudo doit contenir entre 1 et 32 caractères."))
+            return
+        try:
+            await member.edit(nick=nickname, reason=f"Pseudo modifié par {ctx.author} ({ctx.author.id})")
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Action refusée", "Je ne peux pas modifier le pseudo de ce membre. Vérifie la hiérarchie des rôles et les permissions."))
+            return
+        except discord.HTTPException:
+            await ctx.send(view=V2Panel("Erreur Discord", "Impossible de modifier ce pseudo pour le moment."))
+            return
+        await ctx.send(view=V2Panel("Pseudo modifié", f"Le pseudo de **{discord.utils.escape_markdown(str(member))}** est maintenant **{discord.utils.escape_markdown(nickname)}**."))
+
+    @commands.command(name="lockname")
+    @commands.guild_only()
+    @permission_level(8)
+    @commands.has_permissions(manage_nicknames=True)
+    @commands.bot_has_permissions(manage_nicknames=True)
+    async def lockname(self, ctx: commands.Context, member: discord.Member, *, nickname: str):
+        nickname = nickname.strip()
+        if not nickname or len(nickname) > 32:
+            await ctx.send(view=V2Panel("Pseudo invalide", "Le pseudo doit contenir entre 1 et 32 caractères."))
+            return
+        try:
+            await member.edit(nick=nickname, reason=f"Pseudo verrouillé par {ctx.author} ({ctx.author.id})")
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Action refusée", "Je ne peux pas modifier le pseudo de ce membre. Vérifie la hiérarchie des rôles et les permissions."))
+            return
+        except discord.HTTPException:
+            await ctx.send(view=V2Panel("Erreur Discord", "Impossible de modifier ce pseudo pour le moment."))
+            return
+        await self.bot.db.set_locked_nickname(ctx.guild.id, member.id, nickname)
+        await ctx.send(view=V2Panel("Pseudo verrouillé", f"**{discord.utils.escape_markdown(str(member))}** doit conserver le pseudo **{discord.utils.escape_markdown(nickname)}**."))
+
+    @commands.command(name="unlockname")
+    @commands.guild_only()
+    @permission_level(8)
+    @commands.has_permissions(manage_nicknames=True)
+    async def unlockname(self, ctx: commands.Context, member: discord.Member):
+        removed = await self.bot.db.remove_locked_nickname(ctx.guild.id, member.id)
+        if not removed:
+            await ctx.send(view=V2Panel("Aucun verrouillage", "Ce membre n'a pas de pseudo verrouillé."))
+            return
+        await ctx.send(view=V2Panel("Pseudo déverrouillé", f"Le verrouillage du pseudo de {member.mention} a été retiré. Le membre peut de nouveau choisir son pseudo."))
+
+    @commands.command(name="locknamelist")
+    @commands.guild_only()
+    @permission_level(2)
+    async def locknamelist(self, ctx: commands.Context):
+        entries = await self.bot.db.list_locked_nicknames(ctx.guild.id)
+        if not entries:
+            await ctx.send(view=V2Panel("Pseudos verrouillés", "Aucun pseudo n'est actuellement verrouillé."))
+            return
+        lines = []
+        for user_id, nickname in entries[:50]:
+            lines.append(f"• <@{user_id}> : **{discord.utils.escape_markdown(nickname)}**")
+        if len(entries) > 50:
+            lines.append(f"… et {len(entries) - 50} autre(s).")
+        await ctx.send(view=V2Panel(f"Pseudos verrouillés ({len(entries)})", "\\n".join(lines)))
+
+    @commands.Cog.listener()
+    async def on_member_update(self, before: discord.Member, after: discord.Member):
+        if before.nick == after.nick:
+            return
+        locked = await self.bot.db.get_locked_nickname(after.guild.id, after.id)
+        if locked is None or after.nick == locked:
+            return
+        try:
+            await after.edit(nick=locked, reason="Restauration automatique d'un pseudo verrouillé")
+        except (discord.Forbidden, discord.HTTPException):
+            return
+
+
 async def setup(bot: commands.Bot):
     await bot.add_cog(RoleTools(bot))
