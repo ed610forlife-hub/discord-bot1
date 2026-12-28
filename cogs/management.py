@@ -301,6 +301,10 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         if command.hidden or command.qualified_name in seen:
             continue
         name = command.qualified_name
+        # Le groupe parent sert uniquement à afficher l'aide d'utilisation ;
+        # la commande réellement disponible est +del perm.
+        if name == "del":
+            continue
         seen.add(name)
         required = required_level(name)
         root_name = name.split(" ")[0]
