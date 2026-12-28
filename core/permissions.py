@@ -26,7 +26,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
         "ticketclaim", "tickettranscript", "rolemute", "unmuteall",
     ],
     9: [
-        "setpermrole", "setprefix", "backup", "backuprestore", "softban", "hackban",
+        "setperm", "setprefix", "backup", "backuprestore", "softban", "hackban",
         "profile", "profile profil", "profile name", "profile pic",
         "setserver", "setserver profil", "setserver name",
         "playto", "watch", "listen", "compet", "activity", "removeactivity",
