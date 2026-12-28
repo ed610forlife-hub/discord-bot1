@@ -181,6 +181,7 @@ class ServerEmojiSelectView(ui.LayoutView):
         self.panel = panel
         self.page = 0
         self.page_size = 25
+        self.selected_emoji_id = None
         self.render()
 
     @property
@@ -193,10 +194,11 @@ class ServerEmojiSelectView(ui.LayoutView):
         emojis = self.emojis
         total_pages = max(1, (len(emojis) + self.page_size - 1) // self.page_size)
         self.page = min(self.page, total_pages - 1)
+        selected = self.panel.guild.get_emoji(self.selected_emoji_id) if self.selected_emoji_id else None
         container.add_item(ui.TextDisplay(
             f"**Choisir une icône pour {self.panel.selected_role.mention}**\n"
             f"Emojis du serveur · Page {self.page + 1}/{total_pages}\n"
-            "Sélectionne un emoji dans la liste ci-dessous."
+            f"**Sélection :** {selected if selected else 'Aucun emoji sélectionné'}"
         ))
         container.add_item(ui.Separator())
 
@@ -204,69 +206,21 @@ class ServerEmojiSelectView(ui.LayoutView):
             container.add_item(ui.TextDisplay("Ce serveur ne possède aucun emoji personnalisé."))
         else:
             row = ui.ActionRow()
-            options = []
-            for emoji in emojis[self.page * self.page_size:(self.page + 1) * self.page_size]:
-                options.append(discord.SelectOption(
+            options = [
+                discord.SelectOption(
                     label=emoji.name[:100],
                     value=str(emoji.id),
                     emoji=emoji,
-                    description=f"Emoji animé" if emoji.animated else "Emoji du serveur",
-                ))
-            select = ui.Select(placeholder="Sélectionner un emoji du serveur", options=options)
-            async def select_cb(interaction):
-                emoji_id = int(select.values[0])
-                emoji = self.panel.guild.get_emoji(emoji_id)
-                role = self.panel.selected_role
-                if emoji is None or role is None:
-                    await interaction.response.send_message("Emoji ou rôle introuvable.", ephemeral=True)
-                    return
-                if not self.panel.can_manage(role):
-                    await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
-                    return
-                await interaction.response.defer(ephemeral=True)
-                try:
-                    import aiohttp
-
-                    # Les icônes de rôle doivent être des images statiques.
-                    # Convertit aussi les emojis animés en version PNG.
-                    # Utilise directement l'endpoint PNG du CDN Discord.
-                    # Cela évite les méthodes Asset qui varient selon les versions de discord.py.
-                    asset_url = f"https://cdn.discordapp.com/emojis/{emoji.id}.png?size=128&quality=lossless"
-                    timeout = aiohttp.ClientTimeout(total=15)
-                    async with aiohttp.ClientSession(timeout=timeout) as session:
-                        async with session.get(asset_url, allow_redirects=True) as response:
-                            if response.status != 200:
-                                raise RuntimeError(f"CDN Discord HTTP {response.status}")
-                            image_bytes = await response.read()
-                    if not image_bytes:
-                        raise RuntimeError("Le CDN a renvoyé une image vide.")
-                    if len(image_bytes) > 256 * 1024:
-                        raise RuntimeError("L'image dépasse la limite de 256 Ko.")
-                except Exception as error:
-                    import logging
-                    logging.getLogger(__name__).warning(
-                        "Impossible de télécharger l'emoji %s (%s): %s",
-                        emoji.id, emoji.name, error,
-                    )
-                    await interaction.edit_original_response(
-                        view=V2Panel("Erreur", f"Impossible de télécharger cet emoji depuis Discord ({type(error).__name__}). Essaie un autre emoji.")
-                    )
-                    return
-
-                try:
-                    await role.edit(
-                        icon=image_bytes,
-                        unicode_emoji=None,
-                        reason=f"Icône définie depuis un emoji du serveur par {interaction.user}",
-                    )
-                except discord.HTTPException:
-                    await interaction.edit_original_response(
-                        view=V2Panel("Impossible de modifier l'icône", "Discord a refusé cette icône. Vérifie la fonctionnalité **ROLE_ICONS** et les permissions du bot.")
-                    )
-                    return
-                await interaction.edit_original_response(
-                    view=V2Panel("Icône modifiée", f"L'emoji {emoji} est maintenant l'icône de {role.mention}.")
+                    description="Emoji animé" if emoji.animated else "Emoji du serveur",
+                    default=(emoji.id == self.selected_emoji_id),
                 )
+                for emoji in emojis[self.page * self.page_size:(self.page + 1) * self.page_size]
+            ]
+            select = ui.Select(placeholder="1. Choisir un emoji", options=options)
+            async def select_cb(interaction):
+                self.selected_emoji_id = int(select.values[0])
+                self.render()
+                await interaction.response.edit_message(view=self)
             select.callback = select_cb
             row.add_item(select)
             container.add_item(row)
@@ -274,35 +228,91 @@ class ServerEmojiSelectView(ui.LayoutView):
         nav = ui.ActionRow()
         previous = ui.Button(label="Précédent", style=discord.ButtonStyle.secondary, disabled=self.page == 0)
         next_page = ui.Button(label="Suivant", style=discord.ButtonStyle.secondary, disabled=self.page >= total_pages - 1)
+        apply_button = ui.Button(label="Appliquer l'emoji", style=discord.ButtonStyle.success, disabled=self.selected_emoji_id is None)
         clear = ui.Button(label="Retirer l'icône", style=discord.ButtonStyle.danger)
         custom = ui.Button(label="Autre icône / URL", style=discord.ButtonStyle.secondary)
-        async def custom_cb(interaction):
-            await interaction.response.send_modal(RoleIconModal(self.panel))
-        custom.callback = custom_cb
+
+        async def apply_cb(interaction):
+            role = self.panel.selected_role
+            emoji = self.panel.guild.get_emoji(self.selected_emoji_id) if self.selected_emoji_id else None
+            if role is None or emoji is None:
+                await interaction.response.send_message("Sélectionne d'abord un emoji et un rôle valide.", ephemeral=True)
+                return
+            if not self.panel.can_manage(role):
+                await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
+                return
+            await interaction.response.defer()
+            try:
+                import aiohttp
+                asset_url = f"https://cdn.discordapp.com/emojis/{emoji.id}.png?size=128&quality=lossless"
+                timeout = aiohttp.ClientTimeout(total=15)
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.get(asset_url, allow_redirects=True) as response:
+                        if response.status != 200:
+                            raise RuntimeError(f"CDN Discord HTTP {response.status}")
+                        image_bytes = await response.read()
+                if not image_bytes or len(image_bytes) > 256 * 1024:
+                    raise RuntimeError("Image vide ou supérieure à 256 Ko.")
+            except Exception as error:
+                import logging
+                logging.getLogger(__name__).warning(
+                    "Impossible de télécharger l'emoji %s (%s): %s", emoji.id, emoji.name, error
+                )
+                await interaction.edit_original_response(
+                    view=V2Panel("Erreur", f"Téléchargement de l'emoji impossible ({type(error).__name__}).")
+                )
+                return
+            try:
+                await role.edit(
+                    icon=image_bytes,
+                    unicode_emoji=None,
+                    reason=f"Icône définie depuis un emoji du serveur par {interaction.user}",
+                )
+            except discord.HTTPException as error:
+                await interaction.edit_original_response(
+                    view=V2Panel("Impossible de modifier l'icône", f"Discord a refusé cette icône (HTTP {error.status}). Vérifie ROLE_ICONS et la hiérarchie du bot.")
+                )
+                return
+            await interaction.edit_original_response(
+                view=V2Panel("Icône modifiée", f"L'emoji {emoji} est maintenant l'icône de {role.mention}.")
+            )
+
         async def previous_cb(interaction):
             self.page -= 1
             self.render()
             await interaction.response.edit_message(view=self)
+
         async def next_cb(interaction):
             self.page += 1
             self.render()
             await interaction.response.edit_message(view=self)
+
         async def clear_cb(interaction):
             role = self.panel.selected_role
             if role is None or not self.panel.can_manage(role):
                 await interaction.response.send_message("Sélectionne un rôle que le bot peut gérer.", ephemeral=True)
                 return
+            await interaction.response.defer()
             try:
                 await role.edit(icon=None, unicode_emoji=None, reason=f"Icône retirée par {interaction.user}")
-            except discord.HTTPException:
-                await interaction.response.send_message("Discord a refusé la suppression de l'icône.", ephemeral=True)
+            except discord.HTTPException as error:
+                await interaction.edit_original_response(
+                    view=V2Panel("Erreur", f"Discord a refusé la suppression de l'icône (HTTP {error.status}).")
+                )
                 return
-            await interaction.response.edit_message(view=V2Panel("Icône retirée", f"L'icône de {role.mention} a été supprimée."))
+            await interaction.edit_original_response(view=V2Panel("Icône retirée", f"L'icône de {role.mention} a été supprimée."))
+
+        async def custom_cb(interaction):
+            await interaction.response.send_modal(RoleIconModal(self.panel))
+
         previous.callback = previous_cb
         next_page.callback = next_cb
+        apply_button.callback = apply_cb
         clear.callback = clear_cb
+        custom.callback = custom_cb
         nav.add_item(previous)
         nav.add_item(next_page)
+        nav.add_item(apply_button)
         nav.add_item(clear)
         nav.add_item(custom)
         container.add_item(nav)
