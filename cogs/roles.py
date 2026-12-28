@@ -229,10 +229,12 @@ class ServerEmojiSelectView(ui.LayoutView):
 
                     # Les icônes de rôle doivent être des images statiques.
                     # Convertit aussi les emojis animés en version PNG.
-                    asset = emoji.url.with_static_format("png")
+                    # Utilise directement l'endpoint PNG du CDN Discord.
+                    # Cela évite les méthodes Asset qui varient selon les versions de discord.py.
+                    asset_url = f"https://cdn.discordapp.com/emojis/{emoji.id}.png?size=128&quality=lossless"
                     timeout = aiohttp.ClientTimeout(total=15)
                     async with aiohttp.ClientSession(timeout=timeout) as session:
-                        async with session.get(str(asset), allow_redirects=True) as response:
+                        async with session.get(asset_url, allow_redirects=True) as response:
                             if response.status != 200:
                                 raise RuntimeError(f"CDN Discord HTTP {response.status}")
                             image_bytes = await response.read()
