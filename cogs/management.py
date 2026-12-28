@@ -316,18 +316,39 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
             description = description[:102].rstrip() + "..."
         groups[required].append(f"**{prefix}{name}**\n{description}\n`{invocation}`")
 
-    # Quinze commandes maximum par page pour réduire le nombre total de pages.
-    page_size = 15
+    # Répartit toutes les commandes sur quinze pages maximum au total.
+    active_groups = [
+        (permission, sorted(entries, key=str.casefold))
+        for permission, entries in groups.items()
+        if entries
+    ]
     pages = []
-    for permission, entries in groups.items():
-        if not entries:
-            continue
-        entries = sorted(entries, key=str.casefold)
-        total_pages = (len(entries) + page_size - 1) // page_size
-        for page_index in range(total_pages):
-            page_entries = entries[page_index * page_size:(page_index + 1) * page_size]
+    if active_groups:
+        target_pages = min(15, sum(len(entries) for _, entries in active_groups))
+        allocations = {permission: 1 for permission, _ in active_groups}
+        remaining = target_pages - len(active_groups)
+
+        # Attribue les pages supplémentaires aux groupes les plus chargés.
+        while remaining > 0:
+            candidates = [
+                (len(entries) / allocations[permission], permission)
+                for permission, entries in active_groups
+                if allocations[permission] < len(entries)
+            ]
+            if not candidates:
+                break
+            _, selected_permission = max(candidates)
+            allocations[selected_permission] += 1
+            remaining -= 1
+
+        for permission, entries in active_groups:
+            total_pages = allocations[permission]
+            page_size = (len(entries) + total_pages - 1) // total_pages
             label = "Public" if permission == 1 else f"Permission {permission}"
-            pages.append((f"{label} {page_index + 1}/{total_pages}", page_entries))
+            for page_index in range(total_pages):
+                page_entries = entries[page_index * page_size:(page_index + 1) * page_size]
+                if page_entries:
+                    pages.append((f"{label} {page_index + 1}/{total_pages}", page_entries))
     return pages
 
 
