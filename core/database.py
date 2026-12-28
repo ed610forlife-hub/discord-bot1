@@ -26,6 +26,23 @@ class Database:
                 role_id INTEGER NOT NULL,
                 PRIMARY KEY (guild_id, level, role_id)
             );
+            CREATE TABLE IF NOT EXISTS permission_grants (
+                guild_id INTEGER NOT NULL, subject_type TEXT NOT NULL,
+                subject_id INTEGER NOT NULL, permission TEXT NOT NULL,
+                channel_id INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (guild_id, subject_type, subject_id, permission, channel_id)
+            );
+            CREATE TABLE IF NOT EXISTS permission_command_overrides (
+                command_name TEXT PRIMARY KEY, permission TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS public_command_settings (
+                guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS public_channel_overrides (
+                guild_id INTEGER NOT NULL, channel_id INTEGER NOT NULL,
+                mode TEXT NOT NULL CHECK(mode IN ('allow','deny')),
+                PRIMARY KEY (guild_id, channel_id)
+            );
             CREATE TABLE IF NOT EXISTS guild_settings (
                 guild_id INTEGER PRIMARY KEY,
                 prefix TEXT NOT NULL DEFAULT '&',
