@@ -39,10 +39,11 @@ async def get_member_level(ctx: commands.Context) -> int:
     subjects = [("member", ctx.author.id)]
     subjects.extend(("role", rid) for rid in role_ids)
     levels = []
+    channel_id = getattr(getattr(ctx, "channel", None), "id", 0)
     for kind, subject_id in subjects:
         async with db.execute(
             "SELECT permission FROM permission_grants WHERE guild_id=? AND subject_type=? AND subject_id=? AND (channel_id=0 OR channel_id=?)",
-            (ctx.guild.id, kind, subject_id, ctx.channel.id),
+            (ctx.guild.id, kind, subject_id, channel_id),
         ) as cur:
             rows = await cur.fetchall()
         for row in rows:
