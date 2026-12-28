@@ -1,5 +1,6 @@
 from __future__ import annotations
 import re
+import unicodedata
 import asyncio
 from collections import defaultdict, deque
 from datetime import timedelta
@@ -290,8 +291,36 @@ class Automoderation(commands.Cog):
             url=re.search(r"https?://\S+",content,re.I)
             if inv or (await self.get(gid,"link_mode","invite")=="all" and url): violation="link"
         if violation is None and await self.get(gid,"badwords","off")=="on":
-            async with self.bot.db.connection.execute("SELECT word FROM automod_words WHERE guild_id=?",(gid,)) as c: words=[r["word"] for r in await c.fetchall()]
-            if any(re.search(rf"(?<!\w){re.escape(w)}(?!\w)",content,re.I) for w in words): violation="badword"
+            async with self.bot.db.connection.execute(
+                "SELECT word FROM automod_words WHERE guild_id=?", (gid,)
+            ) as cur:
+                words = [str(row["word"]).strip() for row in await cur.fetchall() if str(row["word"]).strip()]
+
+            # Normalize Unicode so case, composed accents and emoji variation selectors
+            # do not make an otherwise identical forbidden entry invisible.
+            def normalize_filter_text(value: str) -> str:
+                value = unicodedata.normalize("NFKC", value).casefold()
+                return value.replace("\\ufe0e", "").replace("\\ufe0f", "")
+
+            normalized_content = normalize_filter_text(content)
+            for forbidden in words:
+                needle = normalize_filter_text(forbidden)
+                if not needle:
+                    continue
+                # Emoji/symbol-only entries are literal substrings. Words and phrases
+                # use whole-word matching, allowing line breaks or repeated spaces.
+                if not re.search(r"[\\w]", needle, re.UNICODE):
+                    matched = needle in normalized_content
+                else:
+                    phrase_pattern = r"\\s+".join(re.escape(part) for part in needle.split())
+                    matched = re.search(
+                        rf"(?<!\\w){phrase_pattern}(?!\\w)",
+                        normalized_content,
+                        re.UNICODE,
+                    ) is not None
+                if matched:
+                    violation = "badword"
+                    break
         if violation is None and await self.get(gid,"antimassmention","off")=="on" and len(msg.mentions)>=int(await self.get(gid,"massmention_limit",6)): violation="massmention"
         if violation:
             try: await msg.delete()
