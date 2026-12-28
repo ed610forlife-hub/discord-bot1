@@ -226,6 +226,8 @@ class GiveawayJoinView(ui.View):
         self.cog = cog
         self.message_id = message_id
         self.emoji = emoji
+        # Display the configured giveaway emoji directly on the participation button.
+        self.join.emoji = discord.PartialEmoji.from_str(emoji)
 
     @ui.button(label="Participer / Se retirer", style=discord.ButtonStyle.primary,
                custom_id="crowbots:giveaway:join")
