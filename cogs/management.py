@@ -294,7 +294,8 @@ class Management(commands.Cog):
     @commands.command(name="perms")
     @permission_level(1)
     async def perms(self, ctx: commands.Context):
-        await ctx.send(view=PermissionsPanel(PERMISSION_COMMANDS))
+        role_levels = await self.bot.db.get_role_levels(ctx.guild.id)
+        await ctx.send(view=PermissionsPanel(ctx.guild, role_levels))
 
     @commands.command(name="helpall")
     @permission_level(1)
@@ -331,7 +332,7 @@ class Management(commands.Cog):
             return
 
         await self.bot.db.set_role_level(ctx.guild.id, level, role.id)
-        await ctx.send(view=V2Panel("Permission configurée", f"Le rôle {role.mention} est maintenant associé à la permission **{level}**."))
+        await ctx.send(view=V2Panel("Permission configurée", f"Le rôle {role.mention} est maintenant associé à la permission **{level}**. Les autres rôles de ce niveau sont conservés."))
 
 
 async def setup(bot: commands.Bot):
