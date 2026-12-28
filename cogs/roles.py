@@ -84,10 +84,10 @@ class RoleColorModal(ui.Modal, title="Couleur du rôle"):
 
 class RoleIconModal(ui.Modal, title="Icône du rôle"):
     emoji = ui.TextInput(
-        label="Emoji Unicode (facultatif)",
-        placeholder="⭐",
+        label="Emoji Unicode ou emoji du serveur",
+        placeholder="⭐ ou <:nom:123456789012345678>",
         required=False,
-        max_length=32,
+        max_length=100,
     )
     image_url = ui.TextInput(
         label="URL d'une image (facultatif)",
@@ -120,7 +120,21 @@ class RoleIconModal(ui.Modal, title="Icône du rôle"):
 
         try:
             icon_bytes = None
-            if url:
+            unicode_emoji = None
+            if emoji_value:
+                parsed = discord.PartialEmoji.from_str(emoji_value)
+                if parsed.id is not None:
+                    server_emoji = self.panel.guild.get_emoji(parsed.id)
+                    if server_emoji is None:
+                        await interaction.response.send_message(
+                            "Cet emoji personnalisé n'appartient pas à ce serveur ou n'est plus disponible.",
+                            ephemeral=True,
+                        )
+                        return
+                    icon_bytes = await server_emoji.url.read()
+                else:
+                    unicode_emoji = emoji_value
+            elif url:
                 import aiohttp
                 timeout = aiohttp.ClientTimeout(total=12)
                 async with aiohttp.ClientSession(timeout=timeout) as session:
@@ -135,9 +149,10 @@ class RoleIconModal(ui.Modal, title="Icône du rôle"):
                             raise ValueError("L'image ne doit pas dépasser 256 Ko.")
                         if not icon_bytes:
                             raise ValueError("L'image est vide.")
+
             await role.edit(
                 icon=icon_bytes,
-                unicode_emoji=emoji_value or None,
+                unicode_emoji=unicode_emoji,
                 reason=f"Icône modifiée par {interaction.user}",
             )
         except ValueError as error:
@@ -151,7 +166,7 @@ class RoleIconModal(ui.Modal, title="Icône du rôle"):
             return
         except Exception:
             await interaction.response.send_message(
-                "Impossible de récupérer cette image. Vérifie l'URL et réessaie.",
+                "Impossible de récupérer cet emoji ou cette image. Vérifie qu'il est toujours disponible et réessaie.",
                 ephemeral=True,
             )
             return
