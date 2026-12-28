@@ -63,7 +63,8 @@ async def get_member_level(ctx: commands.Context) -> int:
 
     role_levels = await bot.db.get_role_levels(ctx.guild.id)
     member_role_ids = {role.id for role in getattr(ctx.author, "roles", [])}
-    levels = [level for level, role_id in role_levels.items() if role_id in member_role_ids]
+    levels = [level for level, role_ids in role_levels.items()
+              if any(role_id in member_role_ids for role_id in role_ids)]
     return max(levels, default=0)
 
 
