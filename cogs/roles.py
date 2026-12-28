@@ -225,7 +225,32 @@ class ServerEmojiSelectView(ui.LayoutView):
                     return
                 await interaction.response.defer(ephemeral=True)
                 try:
-                    image_bytes = await emoji.url.read()
+                    import aiohttp
+
+                    # Les icônes de rôle doivent être des images statiques.
+                    # Convertit aussi les emojis animés en version PNG.
+                    asset = emoji.url.with_static_format("png")
+                    timeout = aiohttp.ClientTimeout(total=15)
+                    async with aiohttp.ClientSession(timeout=timeout) as session:
+                        async with session.get(str(asset), allow_redirects=True) as response:
+                            if response.status != 200:
+                                raise RuntimeError(f"CDN Discord HTTP {response.status}")
+                            image_bytes = await response.read()
+                    if not image_bytes:
+                        raise RuntimeError("Le CDN a renvoyé une image vide.")
+                    if len(image_bytes) > 256 * 1024:
+                        raise RuntimeError("L'image dépasse la limite de 256 Ko.")
+                except Exception as error:
+                    self.panel.ctx.bot.logger.warning(
+                        "Impossible de télécharger l'emoji %s (%s): %s",
+                        emoji.id, emoji.name, error,
+                    )
+                    await interaction.edit_original_response(
+                        view=V2Panel("Erreur", f"Impossible de télécharger cet emoji depuis Discord ({type(error).__name__}). Essaie un autre emoji.")
+                    )
+                    return
+
+                try:
                     await role.edit(
                         icon=image_bytes,
                         unicode_emoji=None,
@@ -234,11 +259,6 @@ class ServerEmojiSelectView(ui.LayoutView):
                 except discord.HTTPException:
                     await interaction.edit_original_response(
                         view=V2Panel("Impossible de modifier l'icône", "Discord a refusé cette icône. Vérifie la fonctionnalité **ROLE_ICONS** et les permissions du bot.")
-                    )
-                    return
-                except Exception:
-                    await interaction.edit_original_response(
-                        view=V2Panel("Erreur", "Impossible de récupérer cet emoji. Réessaie.")
                     )
                     return
                 await interaction.edit_original_response(
