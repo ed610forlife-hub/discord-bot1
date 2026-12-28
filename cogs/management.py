@@ -238,6 +238,13 @@ HELP_DESCRIPTIONS = {
     "perms": "Affiche la grille des niveaux de permissions et les commandes accessibles.",
     "helpall": "Affiche la liste complète des commandes accessibles, classées par catégorie.",
     "setperm": "Associe un rôle du serveur à un niveau de permission du bot.",
+    "blbot": "Affiche ou bloque l'accès au bot pour un membre.",
+    "changeall": "Déplace toutes les commandes d'un niveau vers un autre. Réservé au Buyer.",
+    "change": "Modifie le niveau d'accès requis par une commande. Réservé au Buyer.",
+    "public": "Ouvre ou ferme les commandes publiques sur le serveur ou dans un salon.",
+    "clearperms": "Retire toutes les permissions personnalisées du serveur.",
+    "delperm": "Retire une permission personnalisée.",
+    "del perm": "Retire un niveau ou une permission de commande à un rôle ou un membre, éventuellement dans un salon précis.",
 }
 
 
@@ -320,7 +327,7 @@ class Management(commands.Cog):
         self.bot = bot
 
     @commands.command(name="perms")
-    @permission_level(1)
+    @permission_level(2)
     async def perms(self, ctx: commands.Context):
         role_levels = await self.bot.db.get_role_levels(ctx.guild.id)
         db = self.bot.db.connection
