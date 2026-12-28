@@ -241,7 +241,8 @@ class ServerEmojiSelectView(ui.LayoutView):
                     if len(image_bytes) > 256 * 1024:
                         raise RuntimeError("L'image dépasse la limite de 256 Ko.")
                 except Exception as error:
-                    self.panel.ctx.bot.logger.warning(
+                    import logging
+                    logging.getLogger(__name__).warning(
                         "Impossible de télécharger l'emoji %s (%s): %s",
                         emoji.id, emoji.name, error,
                     )
