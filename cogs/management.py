@@ -331,6 +331,113 @@ class Management(commands.Cog):
         level = await get_member_level(ctx)
         await ctx.send(view=HelpPanel(ctx, make_permission_help_categories(self.bot, level, ctx.prefix), permission_mode=True))
 
+    @commands.command(name="delperm", aliases=["delpermission"])
+    @permission_level(9)
+    @commands.guild_only()
+    async def delperm(self, ctx, permission: str, target: discord.Role | discord.Member, channel: discord.TextChannel | None = None):
+        permission = permission.lower().strip()
+        kind = "role" if isinstance(target, discord.Role) else "member"
+        channel_id = channel.id if channel else 0
+        db = self.bot.db.connection
+        cur = await db.execute("DELETE FROM permission_grants WHERE guild_id=? AND subject_type=? AND subject_id=? AND permission=? AND channel_id=?", (ctx.guild.id, kind, target.id, permission, channel_id))
+        if kind == "role" and permission.isdigit() and not channel:
+            await db.execute("DELETE FROM permission_role_bindings WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
+            await db.execute("DELETE FROM permission_roles WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
+        await db.commit()
+        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"{permission} a été retirée à {target.mention}." if cur.rowcount else "Aucune association correspondante."))
+
+    @commands.command(name="clearperms", aliases=["clearperm"])
+    @permission_level(9)
+    @commands.guild_only()
+    async def clearperms(self, ctx):
+        db = self.bot.db.connection
+        for table in ("permission_grants", "permission_role_bindings", "permission_roles"):
+            await db.execute(f"DELETE FROM {table} WHERE guild_id=?", (ctx.guild.id,))
+        await db.commit()
+        await ctx.send(view=V2Panel("Permissions effacées", "Toutes les permissions personnalisées de ce serveur ont été retirées. Buyer et Owners conservent leurs accès."))
+
+    @commands.command(name="public")
+    @permission_level(3)
+    @commands.guild_only()
+    async def public(self, ctx, mode: str, channel: discord.TextChannel | None = None):
+        mode = mode.lower()
+        db = self.bot.db.connection
+        if mode in ("on", "off") and channel is None:
+            await db.execute("INSERT INTO public_command_settings(guild_id,enabled) VALUES(?,?) ON CONFLICT(guild_id) DO UPDATE SET enabled=excluded.enabled", (ctx.guild.id, int(mode == "on")))
+            await db.commit()
+            await ctx.send(view=V2Panel("Commandes publiques", "Activées sur le serveur." if mode == "on" else "Désactivées sur le serveur."))
+            return
+        if mode in ("allow", "deny", "reset") and channel is not None:
+            if mode == "reset":
+                await db.execute("DELETE FROM public_channel_overrides WHERE guild_id=? AND channel_id=?", (ctx.guild.id, channel.id))
+            else:
+                await db.execute("INSERT INTO public_channel_overrides(guild_id,channel_id,mode) VALUES(?,?,?) ON CONFLICT(guild_id,channel_id) DO UPDATE SET mode=excluded.mode", (ctx.guild.id, channel.id, mode))
+            await db.commit()
+            await ctx.send(view=V2Panel("Accès public modifié", f"{channel.mention} : " + {"allow":"commandes publiques autorisées","deny":"commandes publiques bloquées","reset":"hérite du réglage du serveur"}[mode] + "."))
+            return
+        await ctx.send(view=V2Panel("Utilisation", "Utilise +public on/off ou +public allow/deny/reset #salon."))
+
+    @commands.command(name="change")
+    @commands.guild_only()
+    async def change(self, ctx, command_name: str, permission: str):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer.")); return
+        command = self.bot.get_command(command_name.lower())
+        if command is None:
+            await ctx.send(view=V2Panel("Commande inconnue", f"Aucune commande nommée {command_name}.")); return
+        permission = permission.lower()
+        if permission not in {"public", "everyone", "owner", "buyer", "off"} and not (permission.isdigit() and 1 <= int(permission) <= 9):
+            await ctx.send(view=V2Panel("Niveau invalide", "Utilise un niveau de 1 à 9, public, everyone, owner, buyer ou off.")); return
+        db = self.bot.db.connection
+        await db.execute("INSERT INTO permission_command_overrides(command_name,permission) VALUES(?,?) ON CONFLICT(command_name) DO UPDATE SET permission=excluded.permission", (command.qualified_name.lower(), permission))
+        await db.commit()
+        await ctx.send(view=V2Panel("Permission modifiée", f"{command.qualified_name} nécessite maintenant {permission}."))
+
+    @commands.command(name="changeall")
+    async def changeall(self, ctx, old: str, new_level: str):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer.")); return
+        if not old.isdigit() or not new_level.isdigit() or not (1 <= int(old) <= 9 and 1 <= int(new_level) <= 9):
+            await ctx.send(view=V2Panel("Niveaux invalides", "Utilise deux niveaux entre 1 et 9.")); return
+        db = self.bot.db.connection
+        names = set(name for names in PERMISSION_COMMANDS.values() for name in names)
+        changed = 0
+        for name in names:
+            async with db.execute("SELECT permission FROM permission_command_overrides WHERE command_name=?", (name,)) as cur:
+                row = await cur.fetchone()
+            effective = row["permission"] if row else str(required_level(name))
+            if effective == old:
+                await db.execute("INSERT INTO permission_command_overrides(command_name,permission) VALUES(?,?) ON CONFLICT(command_name) DO UPDATE SET permission=excluded.permission", (name, new_level))
+                changed += 1
+        await db.commit()
+        await ctx.send(view=V2Panel("Niveaux transférés", f"{changed} commande(s) déplacée(s) de {old} vers {new_level}."))
+
+    @commands.command(name="blbot")
+    @commands.guild_only()
+    async def blbot(self, ctx, action: str | None = None, member: discord.Member | None = None):
+        if not await self.bot.is_owner(ctx.author) and await get_member_level(ctx) < 8:
+            await ctx.send(view=V2Panel("Accès refusé", "Permission 8 ou rang Owner requis.")); return
+        db = self.bot.db.connection
+        if action is None:
+            async with db.execute("SELECT user_id,reason FROM bot_blacklist WHERE guild_id=? ORDER BY created_at", (ctx.guild.id,)) as cur:
+                rows = await cur.fetchall()
+            body = "\n".join(f"<@{row['user_id']}> · {row['reason']}" for row in rows) or "Aucun membre bloqué."
+            await ctx.send(view=V2Panel("Blacklist du bot", body)); return
+        action = action.lower()
+        if action == "clear":
+            await db.execute("DELETE FROM bot_blacklist WHERE guild_id=?", (ctx.guild.id,)); await db.commit()
+            await ctx.send(view=V2Panel("Blacklist vidée", "Tous les membres ont retrouvé l’accès.")); return
+        if member is None or action not in {"add", "del"}:
+            await ctx.send(view=V2Panel("Utilisation", "Utilise +blbot add @membre, +blbot del @membre ou +blbot clear.")); return
+        if action == "add":
+            if await self.bot.db.is_trusted(ctx.guild.id, member.id) or await self.bot.is_owner(member):
+                await ctx.send(view=V2Panel("Action refusée", "Un Owner ou le Buyer ne peut pas être bloqué.")); return
+            await self.bot.db.blacklist_user(ctx.guild.id, member.id, ctx.author.id, "Bloqué par blbot")
+            message = f"{member.mention} ne peut plus utiliser les commandes du bot."
+        else:
+            found = await self.bot.db.unblacklist_user(ctx.guild.id, member.id)
+            message = f"Accès restauré pour {member.mention}." if found else "Ce membre n’était pas bloqué."
+        await ctx.send(view=V2Panel("Blacklist mise à jour", message))
     @commands.command(name="setperm")
     @permission_level(9)
     @commands.guild_only()
