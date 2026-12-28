@@ -388,7 +388,7 @@ class Giveaways(commands.Cog):
                     logging.exception("Could not recover giveaway message %s", recovery_message_id)
 
         async with self.bot.db.connection.execute(
-            "SELECT message_id,emoji FROM giveaways WHERE status='active' AND button_mode=1'
+            "SELECT message_id,emoji FROM giveaways WHERE status='active' AND button_mode=1"
         ) as cur:
             rows = await cur.fetchall()
         for row in rows:
