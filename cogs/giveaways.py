@@ -481,7 +481,7 @@ class Giveaways(commands.Cog):
 
     async def refresh_participant_count(self, message_id: int):
         row = await self.get_giveaway(message_id)
-        if row is None or row["status"] != "active" or not row["button_mode"]:
+        if row is None or row["status"] != "active":
             return
         channel = self.bot.get_channel(int(row["channel_id"]))
         if not isinstance(channel, discord.TextChannel):
@@ -508,6 +508,7 @@ class Giveaways(commands.Cog):
             entries.discard(payload.user_id)
             await self.bot.db.connection.execute("UPDATE giveaways SET entries=? WHERE message_id=?", (json.dumps(sorted(entries)), payload.message_id))
             await self.bot.db.connection.commit()
+            await self.refresh_participant_count(payload.message_id)
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
@@ -544,6 +545,7 @@ class Giveaways(commands.Cog):
                     entries.add(payload.user_id)
                     await self.bot.db.connection.execute("UPDATE giveaways SET entries=? WHERE message_id=?", (json.dumps(sorted(entries)), payload.message_id))
                     await self.bot.db.connection.commit()
+                    await self.refresh_participant_count(payload.message_id)
 
     @tasks.loop(seconds=15)
     async def finish_due(self):
