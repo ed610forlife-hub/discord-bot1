@@ -20,6 +20,12 @@ class Database:
                 role_id INTEGER NOT NULL,
                 PRIMARY KEY (guild_id, level)
             );
+            CREATE TABLE IF NOT EXISTS permission_role_bindings (
+                guild_id INTEGER NOT NULL,
+                level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 9),
+                role_id INTEGER NOT NULL,
+                PRIMARY KEY (guild_id, level, role_id)
+            );
             CREATE TABLE IF NOT EXISTS guild_settings (
                 guild_id INTEGER PRIMARY KEY,
                 prefix TEXT NOT NULL DEFAULT '&',
@@ -128,6 +134,11 @@ class Database:
         for column, statement in migrations.items():
             if column not in welcome_columns:
                 await self.connection.execute(statement)
+        # Migration : conserve les rôles déjà configurés et autorise plusieurs rôles par niveau.
+        await self.connection.execute(
+            "INSERT OR IGNORE INTO permission_role_bindings(guild_id, level, role_id) "
+            "SELECT guild_id, level, role_id FROM permission_roles"
+        )
         await self.connection.commit()
 
     async def close(self) -> None:
@@ -138,6 +149,11 @@ class Database:
     async def set_role_level(self, guild_id: int, level: int, role_id: int) -> None:
         assert self.connection is not None
         await self.connection.execute(
+            "INSERT OR IGNORE INTO permission_role_bindings(guild_id, level, role_id) VALUES (?, ?, ?)",
+            (guild_id, level, role_id),
+        )
+        # Maintient la table historique pour compatibilité avec les anciennes versions.
+        await self.connection.execute(
             "INSERT INTO permission_roles(guild_id, level, role_id) VALUES (?, ?, ?) "
             "ON CONFLICT(guild_id, level) DO UPDATE SET role_id=excluded.role_id",
             (guild_id, level, role_id),
@@ -147,10 +163,12 @@ class Database:
     async def get_role_levels(self, guild_id: int) -> dict[int, int]:
         assert self.connection is not None
         async with self.connection.execute(
-            "SELECT level, role_id FROM permission_roles WHERE guild_id = ?", (guild_id,)
+            "SELECT level, role_id FROM permission_role_bindings WHERE guild_id = ? ORDER BY level, role_id",
+            (guild_id,)
         ) as cursor:
             rows = await cursor.fetchall()
-        return {int(row["level"]): int(row["role_id"]) for row in rows}
+        return {level: [int(row["role_id"]) for row in rows if int(row["level"]) == level]
+                for level in range(1, 10)}
 
     async def set_modlog(self, guild_id: int, channel_id: int | None) -> None:
         assert self.connection is not None
