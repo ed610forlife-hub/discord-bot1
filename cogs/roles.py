@@ -247,6 +247,10 @@ class ServerEmojiSelectView(ui.LayoutView):
         previous = ui.Button(label="Précédent", style=discord.ButtonStyle.secondary, disabled=self.page == 0)
         next_page = ui.Button(label="Suivant", style=discord.ButtonStyle.secondary, disabled=self.page >= total_pages - 1)
         clear = ui.Button(label="Retirer l'icône", style=discord.ButtonStyle.danger)
+        custom = ui.Button(label="Autre icône / URL", style=discord.ButtonStyle.secondary)
+        async def custom_cb(interaction):
+            await interaction.response.send_modal(RoleIconModal(self.panel))
+        custom.callback = custom_cb
         async def previous_cb(interaction):
             self.page -= 1
             self.render()
@@ -272,6 +276,7 @@ class ServerEmojiSelectView(ui.LayoutView):
         nav.add_item(previous)
         nav.add_item(next_page)
         nav.add_item(clear)
+        nav.add_item(custom)
         container.add_item(nav)
         self.add_item(container)
 
@@ -437,11 +442,10 @@ class RolePanel(ui.LayoutView):
             return
         view = ServerEmojiSelectView(self)
         await interaction.response.send_message(
-            content="Choisis un emoji du serveur ou utilise le formulaire pour une autre icône.",
+            content="Choisis directement un emoji personnalisé du serveur dans la liste. Pour une image ou un emoji Unicode, utilise le bouton « Autre icône / URL ».",
             view=view,
             ephemeral=True,
         )
-        await interaction.followup.send_modal(RoleIconModal(self))
 
     async def list_roles(self, interaction: discord.Interaction):
         if not await has_level(self.ctx, 2):
