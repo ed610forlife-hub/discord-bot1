@@ -10,7 +10,7 @@ PERMISSION_COMMANDS: dict[int, list[str]] = {
     5: ["addrole", "delrole", "removerole", "say", "giveaway", "gaw"],
     6: ["adminlist", "allbots"],
     7: ["ban", "unban", "slowmode", "rolecolor", "deleterole", "deafen", "undeafen", "voicekick", "unwarn", "unbanall", "banlist"],
-    8: ["blbot", "bl", "unbl", "blist", "protect", "protect on", "protect off", "protect info", "setwelcome", "removewelcome", "lock", "unlock", "ticketsetup", "voicemove", "create", "settopic", "rolehoist", "setnsfw", "ticketadd", "ticketremove", "ticketrename", "ticketclaim", "tickettranscript", "rolemute", "unmuteall"],
+    8: ["autoreact", "autoreact add", "autoreact del", "autothread", "autothread add", "autothread del", "autopublish", "piconly", "piconly add", "piconly del", "sticky", "blbot", "bl", "unbl", "blist", "protect", "protect on", "protect off", "protect info", "setwelcome", "removewelcome", "lock", "unlock", "ticketsetup", "voicemove", "create", "settopic", "rolehoist", "setnsfw", "ticketadd", "ticketremove", "ticketrename", "ticketclaim", "tickettranscript", "rolemute", "unmuteall"],
     9: ["setperm", "del perm", "delperm", "clearperms", "change", "changeall", "setprefix", "backup", "backuprestore", "softban", "hackban", "profile", "profile profil", "profile name", "profile pic", "setserver", "setserver profil", "setserver name", "playto", "watch", "listen", "compet", "activity", "removeactivity", "online", "idle", "dnd", "invisible", "settings", "prefix", "mainprefix", "alias", "alias add", "alias del", "theme", "reset", "resetall", "set profil", "set name", "set pic", "set banner", "set server", "set server profil", "set server name", "set server banner"],
 }
 
