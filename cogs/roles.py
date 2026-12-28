@@ -84,10 +84,10 @@ class RoleColorModal(ui.Modal, title="Couleur du rôle"):
 
 class RoleIconModal(ui.Modal, title="Icône du rôle"):
     emoji = ui.TextInput(
-        label="Emoji Unicode ou emoji du serveur",
-        placeholder="⭐ ou <:nom:123456789012345678>",
+        label="Emoji Unicode (facultatif)",
+        placeholder="⭐",
         required=False,
-        max_length=100,
+        max_length=32,
     )
     image_url = ui.TextInput(
         label="URL d'une image (facultatif)",
@@ -166,16 +166,114 @@ class RoleIconModal(ui.Modal, title="Icône du rôle"):
             return
         except Exception:
             await interaction.response.send_message(
-                "Impossible de récupérer cet emoji ou cette image. Vérifie qu'il est toujours disponible et réessaie.",
+                "Impossible de récupérer cette image ou cet emoji. Vérifie qu'il est toujours disponible et réessaie.",
                 ephemeral=True,
             )
             return
 
-        if emoji_value or url:
-            message = f"Icône de {role.mention} mise à jour."
-        else:
-            message = f"Icône de {role.mention} supprimée."
+        message = f"Icône de {role.mention} mise à jour." if (emoji_value or url) else f"Icône de {role.mention} supprimée."
         await interaction.response.send_message(view=V2Panel("Icône modifiée", message), ephemeral=True)
+
+
+class ServerEmojiSelectView(ui.LayoutView):
+    def __init__(self, panel):
+        super().__init__(timeout=180)
+        self.panel = panel
+        self.page = 0
+        self.page_size = 25
+        self.render()
+
+    @property
+    def emojis(self):
+        return sorted(self.panel.guild.emojis, key=lambda emoji: emoji.name.casefold())
+
+    def render(self):
+        self.clear_items()
+        container = ui.Container()
+        emojis = self.emojis
+        total_pages = max(1, (len(emojis) + self.page_size - 1) // self.page_size)
+        self.page = min(self.page, total_pages - 1)
+        container.add_item(ui.TextDisplay(
+            f"**Choisir une icône pour {self.panel.selected_role.mention}**\\n"
+            f"Emojis du serveur · Page {self.page + 1}/{total_pages}"
+        ))
+        container.add_item(ui.Separator())
+
+        if not emojis:
+            container.add_item(ui.TextDisplay("Ce serveur ne possède aucun emoji personnalisé."))
+        else:
+            row = ui.ActionRow()
+            options = []
+            for emoji in emojis[self.page * self.page_size:(self.page + 1) * self.page_size]:
+                options.append(discord.SelectOption(
+                    label=emoji.name[:100],
+                    value=str(emoji.id),
+                    emoji=emoji,
+                    description=f"Emoji animé" if emoji.animated else "Emoji du serveur",
+                ))
+            select = ui.Select(placeholder="Sélectionner un emoji du serveur", options=options)
+            async def select_cb(interaction):
+                emoji_id = int(select.values[0])
+                emoji = self.panel.guild.get_emoji(emoji_id)
+                role = self.panel.selected_role
+                if emoji is None or role is None:
+                    await interaction.response.send_message("Emoji ou rôle introuvable.", ephemeral=True)
+                    return
+                if not self.panel.can_manage(role):
+                    await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
+                    return
+                try:
+                    image_bytes = await emoji.url.read()
+                    await role.edit(
+                        icon=image_bytes,
+                        unicode_emoji=None,
+                        reason=f"Icône définie depuis un emoji du serveur par {interaction.user}",
+                    )
+                except discord.HTTPException:
+                    await interaction.response.send_message(
+                        "Discord a refusé cette icône. Vérifie la fonctionnalité **ROLE_ICONS** et les permissions du bot.",
+                        ephemeral=True,
+                    )
+                    return
+                except Exception:
+                    await interaction.response.send_message("Impossible de récupérer cet emoji. Réessaie.", ephemeral=True)
+                    return
+                await interaction.response.edit_message(view=V2Panel("Icône modifiée", f"L'emoji {emoji} est maintenant l'icône de {role.mention}."))
+            select.callback = select_cb
+            row.add_item(select)
+            container.add_item(row)
+
+        nav = ui.ActionRow()
+        previous = ui.Button(label="Précédent", style=discord.ButtonStyle.secondary, disabled=self.page == 0)
+        next_page = ui.Button(label="Suivant", style=discord.ButtonStyle.secondary, disabled=self.page >= total_pages - 1)
+        clear = ui.Button(label="Retirer l'icône", style=discord.ButtonStyle.danger)
+        async def previous_cb(interaction):
+            self.page -= 1
+            self.render()
+            await interaction.response.edit_message(view=self)
+        async def next_cb(interaction):
+            self.page += 1
+            self.render()
+            await interaction.response.edit_message(view=self)
+        async def clear_cb(interaction):
+            role = self.panel.selected_role
+            if role is None or not self.panel.can_manage(role):
+                await interaction.response.send_message("Sélectionne un rôle que le bot peut gérer.", ephemeral=True)
+                return
+            try:
+                await role.edit(icon=None, unicode_emoji=None, reason=f"Icône retirée par {interaction.user}")
+            except discord.HTTPException:
+                await interaction.response.send_message("Discord a refusé la suppression de l'icône.", ephemeral=True)
+                return
+            await interaction.response.edit_message(view=V2Panel("Icône retirée", f"L'icône de {role.mention} a été supprimée."))
+        previous.callback = previous_cb
+        next_page.callback = next_cb
+        clear.callback = clear_cb
+        nav.add_item(previous)
+        nav.add_item(next_page)
+        nav.add_item(clear)
+        container.add_item(nav)
+        self.add_item(container)
 
 
 class RolePanel(ui.LayoutView):
@@ -337,7 +435,13 @@ class RolePanel(ui.LayoutView):
         if self.selected_role is None:
             await interaction.response.send_message("Sélectionne d'abord un rôle.", ephemeral=True)
             return
-        await interaction.response.send_modal(RoleIconModal(self))
+        view = ServerEmojiSelectView(self)
+        await interaction.response.send_message(
+            content="Choisis un emoji du serveur ou utilise le formulaire pour une autre icône.",
+            view=view,
+            ephemeral=True,
+        )
+        await interaction.followup.send_modal(RoleIconModal(self))
 
     async def list_roles(self, interaction: discord.Interaction):
         if not await has_level(self.ctx, 2):
