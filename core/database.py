@@ -69,6 +69,12 @@ class Database:
                 role_id INTEGER NOT NULL,
                 PRIMARY KEY (guild_id, role_id)
             );
+            CREATE TABLE IF NOT EXISTS locked_nicknames (
+                guild_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                nickname TEXT NOT NULL,
+                PRIMARY KEY (guild_id, user_id)
+            );
             CREATE TABLE IF NOT EXISTS trusted_users (
                 guild_id INTEGER NOT NULL,
                 user_id INTEGER NOT NULL,
@@ -157,6 +163,42 @@ class Database:
             "SELECT guild_id, level, role_id FROM permission_roles"
         )
         await self.connection.commit()
+
+    async def set_locked_nickname(self, guild_id: int, user_id: int, nickname: str) -> None:
+        assert self.connection is not None
+        await self.connection.execute(
+            "INSERT INTO locked_nicknames(guild_id, user_id, nickname) VALUES (?, ?, ?) "
+            "ON CONFLICT(guild_id, user_id) DO UPDATE SET nickname=excluded.nickname",
+            (guild_id, user_id, nickname),
+        )
+        await self.connection.commit()
+
+    async def get_locked_nickname(self, guild_id: int, user_id: int) -> str | None:
+        assert self.connection is not None
+        async with self.connection.execute(
+            "SELECT nickname FROM locked_nicknames WHERE guild_id=? AND user_id=?",
+            (guild_id, user_id),
+        ) as cur:
+            row = await cur.fetchone()
+        return str(row["nickname"]) if row else None
+
+    async def remove_locked_nickname(self, guild_id: int, user_id: int) -> bool:
+        assert self.connection is not None
+        cur = await self.connection.execute(
+            "DELETE FROM locked_nicknames WHERE guild_id=? AND user_id=?",
+            (guild_id, user_id),
+        )
+        await self.connection.commit()
+        return cur.rowcount > 0
+
+    async def list_locked_nicknames(self, guild_id: int) -> list[tuple[int, str]]:
+        assert self.connection is not None
+        async with self.connection.execute(
+            "SELECT user_id, nickname FROM locked_nicknames WHERE guild_id=? ORDER BY nickname COLLATE NOCASE",
+            (guild_id,),
+        ) as cur:
+            rows = await cur.fetchall()
+        return [(int(row["user_id"]), str(row["nickname"])) for row in rows]
 
     async def close(self) -> None:
         if self.connection is not None:
