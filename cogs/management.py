@@ -314,7 +314,7 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         description = " ".join(description.strip().split())
         if len(description) > 105:
             description = description[:102].rstrip() + "..."
-        groups[required].append(f"**{prefix}{name}**\\n{description}\\n\`{invocation}\`")
+        groups[required].append(f"**{prefix}{name}**\n{description}\n`{invocation}`")
 
     # Sept commandes maximum par page, avec une pagination indépendante pour chaque niveau.
     pages = []
