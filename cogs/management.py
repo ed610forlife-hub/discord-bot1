@@ -331,6 +331,24 @@ class Management(commands.Cog):
         level = await get_member_level(ctx)
         await ctx.send(view=HelpPanel(ctx, make_permission_help_categories(self.bot, level, ctx.prefix), permission_mode=True))
 
+    @commands.group(name="del", invoke_without_command=True)
+    @commands.guild_only()
+    async def del_group(self, ctx):
+        await ctx.send(view=V2Panel("Utilisation", "Utilise +del perm <niveau/commande> <rôle/membre> [#salon]."))
+
+    @del_group.command(name="perm")
+    @permission_level(9)
+    async def del_permission(self, ctx, permission: str, target: discord.Role | discord.Member, channel: discord.TextChannel | None = None):
+        permission = permission.lower().strip()
+        kind = "role" if isinstance(target, discord.Role) else "member"
+        channel_id = channel.id if channel else 0
+        db = self.bot.db.connection
+        cur = await db.execute("DELETE FROM permission_grants WHERE guild_id=? AND subject_type=? AND subject_id=? AND permission=? AND channel_id=?", (ctx.guild.id, kind, target.id, permission, channel_id))
+        if kind == "role" and permission.isdigit() and not channel:
+            await db.execute("DELETE FROM permission_role_bindings WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
+            await db.execute("DELETE FROM permission_roles WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
+        await db.commit()
+        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"{permission} a été retirée à {target.mention}." if cur.rowcount else "Aucune association correspondante."))
     @commands.command(name="delperm", aliases=["delpermission"])
     @permission_level(9)
     @commands.guild_only()
@@ -379,7 +397,16 @@ class Management(commands.Cog):
 
     @commands.command(name="change")
     @commands.guild_only()
-    async def change(self, ctx, command_name: str, permission: str):
+    async def change(self, ctx, command_name: str, permission: str | None = None):
+        if command_name.lower() == "reset" and permission is None:
+            db = self.bot.db.connection
+            await db.execute("DELETE FROM permission_command_overrides")
+            await db.commit()
+            await ctx.send(view=V2Panel("Permissions réinitialisées", "Tous les niveaux de commandes sont revenus à leur configuration par défaut."))
+            return
+        if permission is None:
+            await ctx.send(view=V2Panel("Utilisation", "Utilise +change <commande> <niveau/public/everyone/owner/buyer/off> ou +change reset."))
+            return
         if not await self.bot.is_owner(ctx.author):
             await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer.")); return
         command = self.bot.get_command(command_name.lower())
