@@ -303,7 +303,7 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         name = command.qualified_name
         seen.add(name)
         required = required_level(name)
-        root_name = name.split(' ')[0]
+        root_name = name.split(" ")[0]
         if required == 1 and name != root_name:
             required = max(required_level(root_name), required_level(command.name))
         if required > level:
@@ -314,11 +314,19 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         description = " ".join(description.strip().split())
         if len(description) > 105:
             description = description[:102].rstrip() + "..."
-        groups[required].append(f"**{prefix}{name}**\n{description}\n`{invocation}`")
+        groups[required].append(f"**{prefix}{name}**\\n{description}\\n\`{invocation}\`")
+
+    # Sept commandes maximum par page, avec une pagination indépendante pour chaque niveau.
     pages = []
     for permission, entries in groups.items():
-        if entries:
-            pages.append(("Public" if permission == 1 else f"Permission {permission}", sorted(entries, key=str.casefold)))
+        if not entries:
+            continue
+        entries = sorted(entries, key=str.casefold)
+        total_pages = (len(entries) + 6) // 7
+        for page_index in range(total_pages):
+            page_entries = entries[page_index * 7:(page_index + 1) * 7]
+            label = "Public" if permission == 1 else f"Permission {permission}"
+            pages.append((f"{label} {page_index + 1}/{total_pages}", page_entries))
     return pages
 
 
