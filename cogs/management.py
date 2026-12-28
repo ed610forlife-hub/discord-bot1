@@ -307,7 +307,7 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         description = " ".join(description.strip().split())
         if len(description) > 105:
             description = description[:102].rstrip() + "..."
-        groups[required].append(f"**{prefix}{name}**\\n{description}\\n`{invocation}`")
+        groups[required].append(f"**{prefix}{name}**\n{description}\n`{invocation}`")
     pages = []
     for permission, entries in groups.items():
         if entries:
