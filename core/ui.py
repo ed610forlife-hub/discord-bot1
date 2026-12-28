@@ -16,15 +16,21 @@ class V2Panel(ui.LayoutView):
 
 
 class PermissionsPanel(ui.LayoutView):
-    def __init__(self, permission_commands: dict[int, list[str]]):
+    def __init__(self, guild: discord.Guild, role_levels: dict[int, list[int]]):
         super().__init__(timeout=180)
         container = ui.Container()
-        container.add_item(ui.TextDisplay("Voici les différentes permissions ainsi que les commandes accessibles"))
-        for level, commands_list in permission_commands.items():
+        container.add_item(ui.TextDisplay("**Permissions**"))
+        container.add_item(ui.TextDisplay("Voici les différentes permissions ainsi que les rôles associés"))
+        for level in range(1, 10):
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay(f"**Permission {level}**"))
-            command_text = ", ".join(commands_list) if commands_list else "Niveau réservé à l'administration totale"
-            container.add_item(ui.TextDisplay(f"> {command_text}"))
+            role_ids = role_levels.get(level, [])
+            roles = [guild.get_role(role_id) for role_id in role_ids]
+            role_mentions = [role.mention for role in roles if role is not None]
+            content = " , ".join(role_mentions) if role_mentions else "Aucun rôle associé"
+            container.add_item(ui.TextDisplay(f"> {content}"))
+        container.add_item(ui.Separator())
+        container.add_item(ui.TextDisplay("Sanction"))
         self.add_item(container)
 
 
