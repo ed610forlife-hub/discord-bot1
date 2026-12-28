@@ -4,7 +4,7 @@ import discord
 from discord.ext import commands
 
 from core.permissions import PERMISSION_COMMANDS, get_member_level, permission_level, required_level
-from core.ui import HelpPanel, PANEL_ONLY_COMMANDS, PermissionsPanel, V2Panel
+from core.ui import HelpPanel, PermissionsPanel, V2Panel
 
 
 HELP_DESCRIPTIONS = {
@@ -264,7 +264,7 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
         "ai": "Assistant IA",
     }
     for command in bot.walk_commands():
-        if command.hidden or command.qualified_name in PANEL_ONLY_COMMANDS:
+        if command.hidden:
             continue
         root_name = command.qualified_name.split(" ")[0]
         required = required_level(command.qualified_name)
