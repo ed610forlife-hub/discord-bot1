@@ -3,7 +3,7 @@ from __future__ import annotations
 import discord
 from discord.ext import commands
 
-from core.ui import HelpPanel, V2Panel
+from core.ui import HelpPanel, PANEL_ONLY_COMMANDS, V2Panel
 from cogs.management import HELP_DESCRIPTIONS
 
 
@@ -23,7 +23,7 @@ async def make_accessible_help_categories(bot: commands.Bot, ctx: commands.Conte
         "logging_events": "Journalisation", "ai": "Assistant IA",
     }
     for command in bot.walk_commands():
-        if command.hidden:
+        if command.hidden or command.qualified_name in PANEL_ONLY_COMMANDS:
             continue
         try:
             if not await command.can_run(ctx):
