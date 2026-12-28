@@ -213,8 +213,9 @@ class AntiRaidPanel(discord.ui.View):
         self.add_item(PunishmentSelect(self))
 
     async def interaction_check(self, interaction):
-        if interaction.user.id != self.owner_id or not await self.cog.bot.is_owner(interaction.user):
-            await interaction.response.send_message("Panneau réservé au propriétaire du bot qui l'a ouvert.", ephemeral=True)
+        authorized = await self.cog.bot.is_owner(interaction.user) or await self.cog.bot.db.is_trusted(self.guild.id, interaction.user.id)
+        if interaction.user.id != self.owner_id or not authorized:
+            await interaction.response.send_message("Ce panneau est réservé au Buyer ou à l'Owner qui l'a ouvert.", ephemeral=True)
             return False
         return True
 
@@ -463,8 +464,8 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.command(name="secur", aliases=["secure"])
     @commands.guild_only()
     async def secur(self, ctx, mode: str = None):
-        if not await self.bot.is_owner(ctx.author):
-            await ctx.send(view=V2Panel("Accès refusé", "Seuls les propriétaires du bot peuvent modifier l'anti-raid."))
+        if not (await self.bot.is_owner(ctx.author) or await self.bot.db.is_trusted(ctx.guild.id, ctx.author.id)):
+            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer et aux Owners du bot."))
             return
         cfg = await self.get_config(ctx.guild.id)
         if mode in {"on", "max", "off"}:
