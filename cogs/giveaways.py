@@ -343,6 +343,7 @@ class GiveawayChooseConditionsModal(ui.Modal, title="Conditions du tirage"):
 class Giveaways(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        self._reaction_sync_done = False
         self.finish_due.start()
 
     async def cog_load(self):
@@ -461,12 +462,47 @@ class Giveaways(commands.Cog):
             message = await channel.fetch_message(message_id)
             if not message.embeds:
                 return
+            if not row["button_mode"]:
+                reaction = discord.utils.get(message.reactions, emoji=row["emoji"])
+                entrants = set()
+                if reaction is not None:
+                    async for user in reaction.users(limit=None):
+                        if user.bot:
+                            continue
+                        valid, _ = await self.check_conditions(
+                            message.guild, user.id, row["conditions"], False
+                        )
+                        if valid:
+                            entrants.add(user.id)
+                await self.bot.db.connection.execute(
+                    "UPDATE giveaways SET entries=? WHERE message_id=? AND status='active'",
+                    (json.dumps(sorted(entrants)), message_id)
+                )
+                await self.bot.db.connection.commit()
+                count = len(entrants)
+            else:
+                count = len(json.loads(row["entries"]))
             embed = message.embeds[0]
-            count = len(json.loads(row["entries"]))
-            embed.description = re.sub(r"\*\*Participants :\*\* \d+", f"**Participants :** {count}", embed.description or "")
+            embed.description = re.sub(
+                r"\*\*Participants :\*\* \d+",
+                f"**Participants :** {count}",
+                embed.description or ""
+            )
             await message.edit(embed=embed)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             logging.warning("Impossible de rafraîchir le compteur du giveaway %s", message_id)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        if self._reaction_sync_done:
+            return
+        self._reaction_sync_done = True
+        async with self.bot.db.connection.execute(
+            "SELECT message_id FROM giveaways WHERE status='active' AND button_mode=0"
+        ) as cur:
+            rows = await cur.fetchall()
+        for row in rows:
+            await self.refresh_participant_count(int(row["message_id"]))
 
     @commands.Cog.listener()
     async def on_raw_reaction_remove(self, payload: discord.RawReactionActionEvent):
