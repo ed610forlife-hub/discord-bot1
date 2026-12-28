@@ -95,7 +95,7 @@ async def has_command_access(ctx: commands.Context, default_level: int | None = 
         public_enabled = bool(public_row and public_row["enabled"])
 
     # Le mode public ouvre uniquement les commandes de niveau 1 par défaut.
-    if public_enabled and permission == "1":
+    if public_enabled and permission == "1" and command_name in PERMISSION_COMMANDS[1]:
         return True
 
     if permission.isdigit():
