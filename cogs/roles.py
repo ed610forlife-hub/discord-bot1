@@ -194,8 +194,9 @@ class ServerEmojiSelectView(ui.LayoutView):
         total_pages = max(1, (len(emojis) + self.page_size - 1) // self.page_size)
         self.page = min(self.page, total_pages - 1)
         container.add_item(ui.TextDisplay(
-            f"**Choisir une icône pour {self.panel.selected_role.mention}**\\n"
-            f"Emojis du serveur · Page {self.page + 1}/{total_pages}"
+            f"**Choisir une icône pour {self.panel.selected_role.mention}**\n"
+            f"Emojis du serveur · Page {self.page + 1}/{total_pages}\n"
+            "Sélectionne un emoji dans la liste ci-dessous."
         ))
         container.add_item(ui.Separator())
 
@@ -222,6 +223,7 @@ class ServerEmojiSelectView(ui.LayoutView):
                 if not self.panel.can_manage(role):
                     await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
                     return
+                await interaction.response.defer(ephemeral=True)
                 try:
                     image_bytes = await emoji.url.read()
                     await role.edit(
@@ -230,15 +232,18 @@ class ServerEmojiSelectView(ui.LayoutView):
                         reason=f"Icône définie depuis un emoji du serveur par {interaction.user}",
                     )
                 except discord.HTTPException:
-                    await interaction.response.send_message(
-                        "Discord a refusé cette icône. Vérifie la fonctionnalité **ROLE_ICONS** et les permissions du bot.",
-                        ephemeral=True,
+                    await interaction.edit_original_response(
+                        view=V2Panel("Impossible de modifier l'icône", "Discord a refusé cette icône. Vérifie la fonctionnalité **ROLE_ICONS** et les permissions du bot.")
                     )
                     return
                 except Exception:
-                    await interaction.response.send_message("Impossible de récupérer cet emoji. Réessaie.", ephemeral=True)
+                    await interaction.edit_original_response(
+                        view=V2Panel("Erreur", "Impossible de récupérer cet emoji. Réessaie.")
+                    )
                     return
-                await interaction.response.edit_message(view=V2Panel("Icône modifiée", f"L'emoji {emoji} est maintenant l'icône de {role.mention}."))
+                await interaction.edit_original_response(
+                    view=V2Panel("Icône modifiée", f"L'emoji {emoji} est maintenant l'icône de {role.mention}.")
+                )
             select.callback = select_cb
             row.add_item(select)
             container.add_item(row)
@@ -441,11 +446,7 @@ class RolePanel(ui.LayoutView):
             await interaction.response.send_message("Sélectionne d'abord un rôle.", ephemeral=True)
             return
         view = ServerEmojiSelectView(self)
-        await interaction.response.send_message(
-            content="Choisis directement un emoji personnalisé du serveur dans la liste. Pour une image ou un emoji Unicode, utilise le bouton « Autre icône / URL ».",
-            view=view,
-            ephemeral=True,
-        )
+        await interaction.response.send_message(view=view, ephemeral=True)
 
     async def list_roles(self, interaction: discord.Interaction):
         if not await has_level(self.ctx, 2):
