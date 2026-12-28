@@ -5,6 +5,13 @@ from discord import ui
 from discord.ext import commands
 
 
+# Commandes dont la configuration se fait directement depuis un panneau interactif.
+PANEL_ONLY_COMMANDS = {
+    "secur", "antinsfw", "soutien", "rolepanel", "setwelcome",
+    "set modlogs", "punish", "punish setup",
+}
+
+
 class V2Panel(ui.LayoutView):
     def __init__(self, title: str, body: str):
         super().__init__(timeout=180)
