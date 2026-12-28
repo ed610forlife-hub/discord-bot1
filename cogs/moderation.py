@@ -211,6 +211,83 @@ class Moderation(commands.Cog):
         except (discord.Forbidden, discord.HTTPException) as error:
             logging.warning("Échec du MP de sanction à %s : %s", user.id, error)
 
+    @commands.command(name="sync")
+    @commands.guild_only()
+    @permission_level(7)
+    @commands.bot_has_permissions(manage_channels=True)
+    async def sync_permissions(self, ctx: commands.Context, *, target: str = ""):
+        """Synchronise les permissions d'un salon avec sa catégorie."""
+        guild = ctx.guild
+        target = target.strip()
+
+        supported = (discord.TextChannel, discord.VoiceChannel,
+                     discord.StageChannel, discord.ForumChannel)
+        if not target:
+            channel = ctx.channel
+            if not isinstance(channel, supported):
+                await ctx.send(view=V2Panel("Synchronisation impossible", "Ce type de salon ne peut pas être synchronisé."))
+                return
+            channels = [channel]
+            scope = channel.mention
+        elif target.lower() == "all":
+            channels = [
+                channel for channel in guild.channels
+                if isinstance(channel, supported)
+                and channel.category is not None
+                and not channel.permissions_synced
+            ]
+            scope = "tous les salons ayant une catégorie"
+        else:
+            cleaned = target.strip("<#>")
+            category = None
+            if cleaned.isdigit():
+                candidate = guild.get_channel(int(cleaned))
+                if isinstance(candidate, discord.CategoryChannel):
+                    category = candidate
+            if category is None:
+                category = discord.utils.find(
+                    lambda item: item.name.casefold() == target.lstrip("#").casefold(),
+                    guild.categories
+                )
+            if category is not None:
+                channels = [
+                    channel for channel in category.channels
+                    if isinstance(channel, supported) and not channel.permissions_synced
+                ]
+                scope = f"la catégorie {category.name}"
+            else:
+                channel = guild.get_channel(int(cleaned)) if cleaned.isdigit() else None
+                if channel is None:
+                    channel = discord.utils.find(
+                        lambda item: item.name.casefold() == target.lstrip("#").casefold(),
+                        guild.channels
+                    )
+                if not isinstance(channel, supported):
+                    await ctx.send(view=V2Panel("Salon ou catégorie introuvable", "Utilise +sync, +sync all, +sync #salon ou +sync nom-de-catégorie."))
+                    return
+                channels = [channel]
+                scope = channel.mention
+
+        if not channels:
+            await ctx.send(view=V2Panel("Aucune modification nécessaire", f"Aucun salon à synchroniser dans {scope}. Les permissions sont déjà synchronisées ou aucun salon compatible n'a été trouvé."))
+            return
+
+        synced = failed = 0
+        for channel in channels:
+            try:
+                await channel.edit(
+                    sync_permissions=True,
+                    reason=f"Synchronisation des permissions demandée par {ctx.author} ({ctx.author.id})"
+                )
+                synced += 1
+            except (discord.Forbidden, discord.HTTPException, TypeError):
+                failed += 1
+
+        await ctx.send(view=V2Panel(
+            "Synchronisation terminée",
+            f"Cible : {scope}\nSalons synchronisés : **{synced}**\nÉchecs : **{failed}**"
+        ))
+
     @commands.command(name="warn", aliases=["avert"])
     @permission_level(4)
     @commands.guild_only()
