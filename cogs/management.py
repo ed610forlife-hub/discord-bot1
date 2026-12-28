@@ -287,6 +287,31 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
     return [(category, sorted(entries)) for category, entries in groups.items()]
 
 
+def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
+    groups = {number: [] for number in range(1, 10)}
+    seen = set()
+    for command in bot.walk_commands():
+        if command.hidden or command.qualified_name in seen:
+            continue
+        name = command.qualified_name
+        seen.add(name)
+        required = required_level(name)
+        if required > level:
+            continue
+        signature = command.signature.strip()
+        invocation = f"{prefix}{name}" + (f" {signature}" if signature else "")
+        description = command.help or command.brief or command.short_doc or HELP_DESCRIPTIONS.get(name) or HELP_DESCRIPTIONS.get(command.name) or "Consulte la syntaxe de la commande pour connaître ses paramètres."
+        description = " ".join(description.strip().split())
+        if len(description) > 105:
+            description = description[:102].rstrip() + "..."
+        groups[required].append(f"**{prefix}{name}**\\n{description}\\n`{invocation}`")
+    pages = []
+    for permission, entries in groups.items():
+        if entries:
+            pages.append(("Public" if permission == 1 else f"Permission {permission}", sorted(entries, key=str.casefold)))
+    return pages
+
+
 class Management(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -301,7 +326,7 @@ class Management(commands.Cog):
     @permission_level(1)
     async def helpall(self, ctx: commands.Context):
         level = await get_member_level(ctx)
-        await ctx.send(view=HelpPanel(ctx, make_help_categories(self.bot, level, ctx.prefix)))
+        await ctx.send(view=HelpPanel(ctx, make_permission_help_categories(self.bot, level, ctx.prefix), permission_mode=True))
 
     @commands.command(name="setperm")
     @permission_level(9)
