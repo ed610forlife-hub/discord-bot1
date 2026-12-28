@@ -82,6 +82,87 @@ class RoleColorModal(ui.Modal, title="Couleur du rôle"):
         await interaction.response.send_message(view=V2Panel("Couleur modifiée", f"{kind.capitalize()} de {role.mention} mise à jour."), ephemeral=True)
 
 
+class RoleIconModal(ui.Modal, title="Icône du rôle"):
+    emoji = ui.TextInput(
+        label="Emoji Unicode (facultatif)",
+        placeholder="⭐",
+        required=False,
+        max_length=32,
+    )
+    image_url = ui.TextInput(
+        label="URL d'une image (facultatif)",
+        placeholder="https://exemple.com/icone.png",
+        required=False,
+        max_length=500,
+    )
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await has_level(self.panel.ctx, 7):
+            await interaction.response.send_message("Permission 7 requise.", ephemeral=True)
+            return
+        role = self.panel.selected_role
+        if role is None:
+            await interaction.response.send_message("Sélectionne d'abord un rôle dans le panneau.", ephemeral=True)
+            return
+        if not self.panel.can_manage(role):
+            await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
+            return
+
+        emoji_value = str(self.emoji.value).strip()
+        url = str(self.image_url.value).strip()
+        if emoji_value and url:
+            await interaction.response.send_message("Choisis un emoji ou une image, pas les deux.", ephemeral=True)
+            return
+
+        try:
+            icon_bytes = None
+            if url:
+                import aiohttp
+                timeout = aiohttp.ClientTimeout(total=12)
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.get(url, allow_redirects=True) as response:
+                        if response.status != 200:
+                            raise ValueError("Le téléchargement de l'image a échoué.")
+                        content_type = response.headers.get("Content-Type", "").split(";")[0].lower()
+                        if content_type not in ("image/png", "image/jpeg", "image/gif", "image/webp"):
+                            raise ValueError("L'URL doit pointer vers une image PNG, JPEG, GIF ou WebP.")
+                        icon_bytes = await response.content.read(256 * 1024 + 1)
+                        if len(icon_bytes) > 256 * 1024:
+                            raise ValueError("L'image ne doit pas dépasser 256 Ko.")
+                        if not icon_bytes:
+                            raise ValueError("L'image est vide.")
+            await role.edit(
+                icon=icon_bytes,
+                unicode_emoji=emoji_value or None,
+                reason=f"Icône modifiée par {interaction.user}",
+            )
+        except ValueError as error:
+            await interaction.response.send_message(str(error), ephemeral=True)
+            return
+        except discord.HTTPException:
+            await interaction.response.send_message(
+                "Discord a refusé cette icône. Vérifie que le serveur dispose de la fonctionnalité **ROLE_ICONS** et que le bot peut gérer ce rôle.",
+                ephemeral=True,
+            )
+            return
+        except Exception:
+            await interaction.response.send_message(
+                "Impossible de récupérer cette image. Vérifie l'URL et réessaie.",
+                ephemeral=True,
+            )
+            return
+
+        if emoji_value or url:
+            message = f"Icône de {role.mention} mise à jour."
+        else:
+            message = f"Icône de {role.mention} supprimée."
+        await interaction.response.send_message(view=V2Panel("Icône modifiée", message), ephemeral=True)
+
+
 class RolePanel(ui.LayoutView):
     def __init__(self, ctx: commands.Context):
         super().__init__(timeout=600)
@@ -156,6 +237,12 @@ class RolePanel(ui.LayoutView):
         row.add_item(color)
         row.add_item(listing)
         container.add_item(row)
+
+        icon_row = ui.ActionRow()
+        icon_button = ui.Button(label="Modifier l'icône", style=discord.ButtonStyle.secondary)
+        icon_button.callback = self.role_icon
+        icon_row.add_item(icon_button)
+        container.add_item(icon_row)
         self.add_item(container)
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
@@ -227,6 +314,15 @@ class RolePanel(ui.LayoutView):
             await interaction.response.send_message("Sélectionne d'abord un rôle.", ephemeral=True)
             return
         await interaction.response.send_modal(RoleColorModal(self))
+
+    async def role_icon(self, interaction: discord.Interaction):
+        if not await has_level(self.ctx, 7):
+            await interaction.response.send_message("Permission 7 requise.", ephemeral=True)
+            return
+        if self.selected_role is None:
+            await interaction.response.send_message("Sélectionne d'abord un rôle.", ephemeral=True)
+            return
+        await interaction.response.send_modal(RoleIconModal(self))
 
     async def list_roles(self, interaction: discord.Interaction):
         if not await has_level(self.ctx, 2):
