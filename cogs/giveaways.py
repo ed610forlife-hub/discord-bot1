@@ -193,7 +193,7 @@ class GiveawaySetupView(ui.View):
             message = await channel.send(embed=embed, view=view)
         if self.button_mode:
             view.message_id = message.id
-            await self.cog.bot.add_view(GiveawayJoinView(self.cog, message.id, self.emoji))
+            # add_view est synchrone; l'enregistrement est fait après la sauvegarde SQL.
         else:
             try:
                 await message.add_reaction(self.emoji)
@@ -214,6 +214,8 @@ class GiveawaySetupView(ui.View):
                  self.winners, self.emoji, end_at.isoformat(), self.conditions, int(self.button_mode), "[]")
             )
         await self.cog.bot.db.connection.commit()
+        if self.button_mode:
+            self.cog.bot.add_view(GiveawayJoinView(self.cog, message.id, self.emoji))
         self.stop()
         await interaction.edit_original_response(content=f"Giveaway publié dans {channel.mention}.", embed=None, view=None)
 
