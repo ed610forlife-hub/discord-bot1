@@ -186,11 +186,12 @@ class LoggingConfig(commands.Cog):
         kind = "role" if isinstance(target, discord.Role) else "member"
         channel_id = channel.id if channel else 0
         db = self.bot.db.connection
-        await db.execute("INSERT OR REPLACE INTO permission_grants(guild_id,subject_type,subject_id,permission,channel_id) VALUES(?,?,?,?,?)",
-                         (ctx.guild.id, kind, target.id, permission, channel_id))
         if kind == "role" and permission.isdigit() and not channel:
             await self.bot.db.set_role_level(ctx.guild.id, int(permission), target.id)
-        await db.commit()
+        else:
+            await db.execute("INSERT OR REPLACE INTO permission_grants(guild_id,subject_type,subject_id,permission,channel_id) VALUES(?,?,?,?,?)",
+                             (ctx.guild.id, kind, target.id, permission, channel_id))
+            await db.commit()
         scope = f" uniquement dans {channel.mention}" if channel else " sur tout le serveur"
         await ctx.send(view=V2Panel("Permission attribuée", f"{target.mention} reçoit **{permission}**{scope}."))
 
