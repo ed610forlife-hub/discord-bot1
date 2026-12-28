@@ -171,6 +171,29 @@ class LoggingConfig(commands.Cog):
         # Le groupe sert uniquement de parent aux sous-commandes +set.
         return
 
+    @set_group.command(name="perm")
+    @commands.guild_only()
+    async def set_permission(self, ctx, permission: str, target: discord.Role | discord.Member, channel: discord.TextChannel | None = None):
+        if not await self.bot.is_owner(ctx.author) and not await self.bot.db.is_trusted(ctx.guild.id, ctx.author.id):
+            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer et aux Owners."))
+            return
+        permission = permission.lower().strip()
+        if permission.isdigit():
+            if not 1 <= int(permission) <= 9:
+                await ctx.send(view=V2Panel("Niveau invalide", "Le niveau doit être compris entre 1 et 9.")); return
+        elif not self.bot.get_command(permission):
+            await ctx.send(view=V2Panel("Commande inconnue", f"Aucune commande ne correspond à `{permission}`.")); return
+        kind = "role" if isinstance(target, discord.Role) else "member"
+        channel_id = channel.id if channel else 0
+        db = self.bot.db.connection
+        await db.execute("INSERT OR REPLACE INTO permission_grants(guild_id,subject_type,subject_id,permission,channel_id) VALUES(?,?,?,?,?)",
+                         (ctx.guild.id, kind, target.id, permission, channel_id))
+        if kind == "role" and permission.isdigit() and not channel:
+            await self.bot.db.set_role_level(ctx.guild.id, int(permission), target.id)
+        await db.commit()
+        scope = f" uniquement dans {channel.mention}" if channel else " sur tout le serveur"
+        await ctx.send(view=V2Panel("Permission attribuée", f"{target.mention} reçoit **{permission}**{scope}."))
+
     @set_group.command(name="profil")
     @permission_level(9)
     async def set_profile(self, ctx):
