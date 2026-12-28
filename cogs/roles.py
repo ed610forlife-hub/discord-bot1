@@ -151,8 +151,7 @@ class RoleIconModal(ui.Modal, title="Icône du rôle"):
                             raise ValueError("L'image est vide.")
 
             await role.edit(
-                icon=icon_bytes,
-                unicode_emoji=unicode_emoji,
+                display_icon=icon_bytes if icon_bytes is not None else unicode_emoji,
                 reason=f"Icône modifiée par {interaction.user}",
             )
         except ValueError as error:
@@ -264,13 +263,15 @@ class ServerEmojiSelectView(ui.LayoutView):
                 return
             try:
                 await role.edit(
-                    icon=image_bytes,
-                    unicode_emoji=None,
+                    display_icon=image_bytes,
                     reason=f"Icône définie depuis un emoji du serveur par {interaction.user}",
                 )
-            except discord.HTTPException as error:
+            except (discord.HTTPException, TypeError, ValueError) as error:
+                import logging
+                logging.getLogger(__name__).exception("Échec modification icône rôle %s", role.id)
+                detail = f"Discord a refusé l'icône (HTTP {error.status})." if isinstance(error, discord.HTTPException) else f"Erreur de paramètre : {error}"
                 await interaction.edit_original_response(
-                    view=V2Panel("Impossible de modifier l'icône", f"Discord a refusé cette icône (HTTP {error.status}). Vérifie ROLE_ICONS et la hiérarchie du bot.")
+                    view=V2Panel("Impossible de modifier l'icône", f"{detail} Vérifie que le serveur possède ROLE_ICONS et que le bot peut gérer ce rôle.")
                 )
                 return
             await interaction.edit_original_response(
@@ -294,7 +295,7 @@ class ServerEmojiSelectView(ui.LayoutView):
                 return
             await interaction.response.defer()
             try:
-                await role.edit(icon=None, unicode_emoji=None, reason=f"Icône retirée par {interaction.user}")
+                await role.edit(display_icon=None, reason=f"Icône retirée par {interaction.user}")
             except discord.HTTPException as error:
                 await interaction.edit_original_response(
                     view=V2Panel("Erreur", f"Discord a refusé la suppression de l'icône (HTTP {error.status}).")
