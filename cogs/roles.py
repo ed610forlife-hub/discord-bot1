@@ -340,7 +340,8 @@ class RolePanel(ui.LayoutView):
             user = member_select.values[0]
             self.selected_member = self.guild.get_member(user.id)
             self.render()
-            await interaction.response.edit_message(view=self)
+            await interaction.response.defer()
+            await interaction.edit_original_response(view=self)
         member_select.callback = member_cb
         row.add_item(member_select)
         container.add_item(row)
@@ -348,9 +349,15 @@ class RolePanel(ui.LayoutView):
         row = ui.ActionRow()
         role_select = ui.RoleSelect(placeholder="Choisir un rôle")
         async def role_cb(interaction):
-            self.selected_role = role_select.values[0]
+            selected = role_select.values[0]
+            role_id = getattr(selected, "id", None)
+            self.selected_role = self.guild.get_role(role_id) if role_id else None
+            if self.selected_role is None:
+                await interaction.response.send_message("Impossible de retrouver ce rôle. Ouvre à nouveau le panneau et réessaie.", ephemeral=True)
+                return
             self.render()
-            await interaction.response.edit_message(view=self)
+            await interaction.response.defer()
+            await interaction.edit_original_response(view=self)
         role_select.callback = role_cb
         row.add_item(role_select)
         container.add_item(row)
