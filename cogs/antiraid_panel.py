@@ -45,7 +45,7 @@ class ConfigModal(discord.ui.Modal, title="Sensibilité et limite de création")
     everyone = discord.ui.TextInput(label="Antieveryone (ex. 3/1h)", default="3/1h", max_length=20)
     antideco = discord.ui.TextInput(label="Antideco (ex. 3/1m)", default="3/1m", max_length=20)
     antitoken = discord.ui.TextInput(label="Antitoken (ex. 10/10s)", default="10/10s", max_length=20)
-    creation = discord.ui.TextInput(label="Âge minimum du compte en jours (0 = désactivé)", default="7", max_length=5)
+    creation = discord.ui.TextInput(label="Âge minimum (jours, 0 = désactivé)", default="7", max_length=5)
 
     def __init__(self, panel):
         super().__init__()
