@@ -412,6 +412,8 @@ class Management(commands.Cog):
     @commands.command(name="change")
     @commands.guild_only()
     async def change(self, ctx, command_name: str, permission: str | None = None):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer.")); return
         if command_name.lower() == "reset" and permission is None:
             db = self.bot.db.connection
             await db.execute("DELETE FROM permission_command_overrides")
@@ -421,8 +423,6 @@ class Management(commands.Cog):
         if permission is None:
             await ctx.send(view=V2Panel("Utilisation", "Utilise +change <commande> <niveau/public/everyone/owner/buyer/off> ou +change reset."))
             return
-        if not await self.bot.is_owner(ctx.author):
-            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer.")); return
         command = self.bot.get_command(command_name.lower())
         if command is None:
             await ctx.send(view=V2Panel("Commande inconnue", f"Aucune commande nommée {command_name}.")); return
