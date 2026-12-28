@@ -178,6 +178,31 @@ class AlertView(discord.ui.View):
         self.add_item(role)
 
 
+class BlrankView(discord.ui.View):
+    def __init__(self, panel):
+        super().__init__(timeout=120)
+        self.panel = panel
+        select = discord.ui.UserSelect(placeholder="Membres à protéger contre les rôles dangereux", min_values=0, max_values=25)
+        async def selected(interaction):
+            self.panel.cfg = await self.panel.cog.get_config(self.panel.guild.id)
+            self.panel.cfg["blrank_users"] = [user.id for user in select.values]
+            await self.panel.cog.save_config(self.panel.guild.id, self.panel.cfg)
+            await interaction.response.send_message("Liste des membres protégés mise à jour.", ephemeral=True)
+            await self.panel.refresh()
+        select.callback = selected
+        self.add_item(select)
+        for enabled, label in ((True, "Tous les rôles"), (False, "Rôles dangereux uniquement")):
+            button = discord.ui.Button(label=label, style=discord.ButtonStyle.secondary)
+            async def toggle(interaction, value=enabled):
+                self.panel.cfg = await self.panel.cog.get_config(self.panel.guild.id)
+                self.panel.cfg["blrank_all"] = value
+                await self.panel.cog.save_config(self.panel.guild.id, self.panel.cfg)
+                await interaction.response.edit_message(content="Réglage de la blacklist de rang enregistré.", view=None)
+                await self.panel.refresh()
+            button.callback = toggle
+            self.add_item(button)
+
+
 class AntiRaidPanel(discord.ui.View):
     def __init__(self, cog, guild, owner_id, cfg):
         super().__init__(timeout=300)
@@ -194,7 +219,42 @@ class AntiRaidPanel(discord.ui.View):
         return True
 
     def panel_embed(self):
-        return discord.Embed(title="Centre de sécurité • Anti-raid", description=self.cog.summary(self.cfg))
+        modes = self.cfg["modes"]
+        active = sum(value != "off" for value in modes.values())
+        embed = discord.Embed(
+            title="SECURE • Centre de protection",
+            description="Gestion anti-raid et anti-nuke du serveur. Les réglages sont enregistrés automatiquement.\n\n"
+                        f"Protections actives : {active}/{len(PROTECTIONS)}  ·  Mode global : {self.cfg.get('master_mode', 'off').upper()}",
+        )
+        lines = []
+        for key, label in PROTECTIONS.items():
+            mode = modes.get(key, "off")
+            icon = "🟢" if mode == "on" else "🟠" if mode == "max" else "⚫"
+            lines.append(f"{icon} **{label}** · {mode.upper()}")
+        embed.add_field(name="Protections", value="\n".join(lines), inline=False)
+        thresholds = self.cfg["thresholds"]
+        embed.add_field(
+            name="Seuils",
+            value=(f"Antiban : {thresholds['antiban'][0]}/{thresholds['antiban'][1]}s\n"
+                   f"Antieveryone : {thresholds['antieveryone'][0]}/{thresholds['antieveryone'][1]}s\n"
+                   f"Antideco : {thresholds['antideco'][0]}/{thresholds['antideco'][1]}s\n"
+                   f"Antitoken : {thresholds['antitoken'][0]}/{thresholds['antitoken'][1]}s\n"
+                   f"Création minimum : {self.cfg.get('creation_limit_days', 0)} jour(s)"),
+            inline=True,
+        )
+        log_channel = f"<#{self.cfg['raid_log_channel']}>" if self.cfg.get("raid_log_channel") else "Non configuré"
+        ping_role = f"<@&{self.cfg['raid_ping_role']}>" if self.cfg.get("raid_ping_role") else "Aucun"
+        embed.add_field(
+            name="Actions et alertes",
+            value=(f"Punition : {self.cfg['punishments'].get('all', 'kick')}\n"
+                   f"Salon : {log_channel}\nRôle : {ping_role}\n"
+                   f"Antitoken lock : {'ACTIF' if self.cfg.get('token_lock') else 'inactif'}"),
+            inline=True,
+        )
+        embed.add_field(name="Whitelist", value=f"{len(self.cfg['whitelist_users'])} membre(s) · {len(self.cfg['whitelist_roles'])} rôle(s)", inline=True)
+        embed.add_field(name="Blacklist de rang", value=f"{len(self.cfg['blrank_users'])} membre(s) · {'Tous les rôles' if self.cfg.get('blrank_all') else 'Rôles dangereux'}", inline=True)
+        embed.set_footer(text="ON : whitelist respectée · MAX : whitelist ignorée · OFF : protection inactive")
+        return embed
 
     async def update(self, interaction):
         await self.cog.save_config(self.guild.id, self.cfg)
@@ -249,7 +309,21 @@ class AntiRaidPanel(discord.ui.View):
 
     @discord.ui.button(label="Blacklist de rang", style=discord.ButtonStyle.secondary, row=4)
     async def blrank(self, interaction, button):
-        await interaction.response.send_message("Utilise les commandes +blrank add/del avec une mention ou un ID. Le mode et l'option tous les rôles se règlent dans la liste des protections.", ephemeral=True)
+        await interaction.response.send_message(
+            "Sélectionne les membres qui ne doivent pas recevoir de rôles dangereux. Le mode de protection se règle dans la liste des protections.",
+            view=BlrankView(self), ephemeral=True
+        )
+
+    @discord.ui.button(label="Verrouillage antitoken", style=discord.ButtonStyle.danger, row=4)
+    async def token_lock(self, interaction, button):
+        self.cfg = await self.cog.get_config(self.guild.id)
+        self.cfg["token_lock"] = not self.cfg.get("token_lock", False)
+        await self.cog.save_config(self.guild.id, self.cfg)
+        await interaction.response.edit_message(
+            content=f"Verrouillage antitoken {'activé' if self.cfg['token_lock'] else 'désactivé'}.",
+            view=None
+        )
+        await self.refresh()
 
 
 class AntiRaidPanelCog(commands.Cog):
