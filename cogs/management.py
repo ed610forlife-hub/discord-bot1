@@ -473,6 +473,10 @@ class Management(commands.Cog):
         if action == "add":
             if await self.bot.db.is_trusted(ctx.guild.id, member.id) or await self.bot.is_owner(member):
                 await ctx.send(view=V2Panel("Action refusée", "Un Owner ou le Buyer ne peut pas être bloqué.")); return
+            from types import SimpleNamespace
+            target_ctx = SimpleNamespace(bot=self.bot, guild=ctx.guild, author=member, channel=ctx.channel)
+            if await get_member_level(ctx) <= await get_member_level(target_ctx):
+                await ctx.send(view=V2Panel("Action refusée", "Tu dois avoir un niveau strictement supérieur à ce membre.")); return
             await self.bot.db.blacklist_user(ctx.guild.id, member.id, ctx.author.id, "Bloqué par blbot")
             message = f"{member.mention} ne peut plus utiliser les commandes du bot."
         else:
