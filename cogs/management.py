@@ -323,7 +323,21 @@ class Management(commands.Cog):
     @permission_level(1)
     async def perms(self, ctx: commands.Context):
         role_levels = await self.bot.db.get_role_levels(ctx.guild.id)
+        db = self.bot.db.connection
+        async with db.execute("SELECT subject_type, subject_id, permission, channel_id FROM permission_grants WHERE guild_id=? ORDER BY permission, subject_type, subject_id", (ctx.guild.id,)) as cur:
+            grants = await cur.fetchall()
+        lines = []
+        for grant in grants:
+            target = ctx.guild.get_role(grant["subject_id"]) if grant["subject_type"] == "role" else ctx.guild.get_member(grant["subject_id"])
+            target_text = target.mention if target else f"ID {grant['subject_id']}"
+            channel_text = f" · <#{grant['channel_id']}>" if grant["channel_id"] else ""
+            lines.append(f"{target_text} → **{grant['permission']}**{channel_text}")
+        async with db.execute("SELECT enabled FROM public_command_settings WHERE guild_id=?", (ctx.guild.id,)) as cur:
+            public_row = await cur.fetchone()
+        public_text = "activées" if public_row and public_row["enabled"] else "désactivées"
+        body = "\n".join(lines[:35]) or "Aucune permission individuelle ou limitée à un salon."
         await ctx.send(view=PermissionsPanel(ctx.guild, role_levels))
+        await ctx.send(view=V2Panel("Permissions avancées", f"Commandes publiques : **{public_text}**\n\n{body}"))
 
     @commands.command(name="helpall")
     @permission_level(1)
