@@ -358,35 +358,6 @@ class Giveaways(commands.Cog):
         """)
         await self.bot.db.connection.commit()
 
-        # One-time recovery for the giveaway message sent before the previous
-        # button-registration crash. Its Snowflake timestamp is 20:04:47 CET;
-        # the screenshot showed 27 minutes remaining at 20:07, confirming 30m.
-        recovery_message_id = 1587184557998874737
-        async with self.bot.db.connection.execute(
-            "SELECT 1 FROM giveaways WHERE message_id=?", (recovery_message_id,)
-        ) as cur:
-            recovery_row = await cur.fetchone()
-        if recovery_row is None:
-            recovery_guild = self.bot.get_guild(1582373518484439102)
-            recovery_channel = self.bot.get_channel(1585709591675805756)
-            if recovery_guild is not None and isinstance(recovery_channel, discord.TextChannel):
-                try:
-                    recovery_message = await recovery_channel.fetch_message(recovery_message_id)
-                    recovery_embed = recovery_message.embeds[0] if recovery_message.embeds else None
-                    if recovery_embed and recovery_embed.title:
-                        recovery_prize = recovery_embed.title.removeprefix("Giveaway: ").strip()
-                        recovery_end = recovery_message.created_at + timedelta(minutes=30)
-                        await self.bot.db.connection.execute(
-                            "INSERT OR IGNORE INTO giveaways(message_id,guild_id,channel_id,host_id,prize,winners,emoji,ends_at,conditions,button_mode,entries,status) VALUES(?,?,?,?,?,?,?,?,?,?,?, 'active')",
-                            (recovery_message_id, recovery_guild.id, recovery_channel.id,
-                             self.bot.owner_id or 0, recovery_prize, 1, "🎁",
-                             recovery_end.isoformat(), "", 1, "[]")
-                        )
-                        await self.bot.db.connection.commit()
-                        logging.warning("Recovered giveaway %s from its Discord message.", recovery_message_id)
-                except (discord.NotFound, discord.Forbidden, discord.HTTPException, IndexError):
-                    logging.exception("Could not recover giveaway message %s", recovery_message_id)
-
         async with self.bot.db.connection.execute(
             "SELECT message_id,emoji FROM giveaways WHERE status='active' AND button_mode=1"
         ) as cur:
@@ -758,36 +729,7 @@ class Giveaways(commands.Cog):
     async def before_finish_due(self):
         await self.bot.wait_until_ready()
 
-        # Retry the one-time recovery only after Discord's guild/channel cache is ready.
-        recovery_message_id = 1587184557998874737
-        async with self.bot.db.connection.execute(
-            "SELECT 1 FROM giveaways WHERE message_id=?", (recovery_message_id,)
-        ) as cur:
-            recovery_row = await cur.fetchone()
-        if recovery_row is None:
-            recovery_guild = self.bot.get_guild(1582373518484439102)
-            recovery_channel = self.bot.get_channel(1585709591675805756)
-            if recovery_guild is None or not isinstance(recovery_channel, discord.TextChannel):
-                logging.error("Giveaway recovery: guild/channel unavailable for %s", recovery_message_id)
-            else:
-                try:
-                    recovery_message = await recovery_channel.fetch_message(recovery_message_id)
-                    recovery_embed = recovery_message.embeds[0] if recovery_message.embeds else None
-                    if recovery_embed and recovery_embed.title:
-                        recovery_prize = recovery_embed.title.removeprefix("Giveaway: ").strip()
-                        recovery_end = recovery_message.created_at + timedelta(minutes=30)
-                        await self.bot.db.connection.execute(
-                            "INSERT OR IGNORE INTO giveaways(message_id,guild_id,channel_id,host_id,prize,winners,emoji,ends_at,conditions,button_mode,entries,status) VALUES(?,?,?,?,?,?,?,?,?,?,?, 'active')",
-                            (recovery_message_id, recovery_guild.id, recovery_channel.id,
-                             self.bot.owner_id or 0, recovery_prize, 1, "🎁",
-                             recovery_end.isoformat(), "", 1, "[]")
-                        )
-                        await self.bot.db.connection.commit()
-                        logging.warning("Recovered giveaway %s from its Discord message.", recovery_message_id)
-                    else:
-                        logging.error("Giveaway recovery: message %s has no usable embed", recovery_message_id)
-                except (discord.NotFound, discord.Forbidden, discord.HTTPException, IndexError):
-                    logging.exception("Could not recover giveaway message %s", recovery_message_id)
+
 
 
 async def setup(bot: commands.Bot):
