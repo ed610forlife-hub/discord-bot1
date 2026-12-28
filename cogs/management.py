@@ -237,7 +237,7 @@ HELP_DESCRIPTIONS = {
     "protect info": "Affiche l'état et les seuils de la protection anti-raid.",
     "perms": "Affiche la grille des niveaux de permissions et les commandes accessibles.",
     "helpall": "Affiche la liste complète des commandes accessibles, classées par catégorie.",
-    "setpermrole": "Associe un rôle du serveur à un niveau de permission du bot.",
+    "setperm": "Associe un rôle du serveur à un niveau de permission du bot.",
 }
 
 
@@ -303,17 +303,17 @@ class Management(commands.Cog):
         level = await get_member_level(ctx)
         await ctx.send(view=HelpPanel(ctx, make_help_categories(self.bot, level, ctx.prefix)))
 
-    @commands.command(name="setpermrole")
+    @commands.command(name="setperm")
     @permission_level(9)
     @commands.guild_only()
-    async def setpermrole(self, ctx: commands.Context, first: str, second: str):
-        # Accepte les deux syntaxes : setpermrole @role 8 et setpermrole 8 @role.
+    async def setperm(self, ctx: commands.Context, first: str, second: str):
+        # Accepte les deux syntaxes : setperm @role 8 et setperm 8 @role.
         if first.isdigit():
             level_text, role_text = first, second
         elif second.isdigit():
             role_text, level_text = first, second
         else:
-            await ctx.send(view=V2Panel("Utilisation incorrecte", "Syntaxe : `+setpermrole @role 8` ou `+setpermrole 8 @role`."))
+            await ctx.send(view=V2Panel("Utilisation incorrecte", "Syntaxe : `+setperm @role 8` ou `+setperm 8 @role`."))
             return
 
         try:
