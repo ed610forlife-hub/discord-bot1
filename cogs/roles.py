@@ -26,12 +26,26 @@ class CreateRoleModal(ui.Modal, title="Créer un rôle"):
             await interaction.response.send_message("Je n'ai pas la permission de créer ce rôle.", ephemeral=True)
 
 
-class RoleColorModal(ui.Modal, title="Modifier la couleur"):
-    color = ui.TextInput(label="Couleur hexadécimale", placeholder="#5865F2", max_length=7)
+class RoleColorModal(ui.Modal, title="Couleur du rôle"):
+    primary = ui.TextInput(label="Couleur principale (HEX)", placeholder="#5865F2", max_length=7)
+    secondary = ui.TextInput(label="Deuxième couleur (facultative)", placeholder="#EB459E", required=False, max_length=7)
 
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
+        role = panel.selected_role
+        if role:
+            self.primary.default = f"#{role.colour.value:06X}" if role.colour.value else "#5865F2"
+            self.secondary.default = f"#{role.secondary_colour.value:06X}" if role.secondary_colour else ""
+
+    @staticmethod
+    def parse_color(value: str) -> int | None:
+        value = value.strip().removeprefix("#")
+        if not value:
+            return None
+        if len(value) != 6 or any(char not in "0123456789abcdefABCDEF" for char in value):
+            raise ValueError
+        return int(value, 16)
 
     async def on_submit(self, interaction: discord.Interaction):
         if not await has_level(self.panel.ctx, 7):
@@ -41,15 +55,31 @@ class RoleColorModal(ui.Modal, title="Modifier la couleur"):
         if role is None:
             await interaction.response.send_message("Sélectionne d'abord un rôle dans le panneau.", ephemeral=True)
             return
-        value = str(self.color.value).removeprefix("#")
-        if len(value) != 6 or any(c not in "0123456789abcdefABCDEF" for c in value):
-            await interaction.response.send_message("Code invalide. Exemple : #5865F2.", ephemeral=True)
-            return
         if not self.panel.can_manage(role):
             await interaction.response.send_message("Hiérarchie de rôles insuffisante.", ephemeral=True)
             return
-        await role.edit(colour=discord.Colour(int(value, 16)), reason=f"Couleur modifiée par {interaction.user}")
-        await interaction.response.send_message(view=V2Panel("Couleur modifiée", f"Couleur de {role.mention} mise à jour."), ephemeral=True)
+        try:
+            primary = self.parse_color(str(self.primary.value))
+            secondary = self.parse_color(str(self.secondary.value))
+            if primary is None:
+                raise ValueError
+        except ValueError:
+            await interaction.response.send_message("Code invalide. Utilise le format HEX, par exemple #5865F2.", ephemeral=True)
+            return
+        try:
+            await role.edit(
+                colour=discord.Colour(primary),
+                secondary_colour=discord.Colour(secondary) if secondary is not None else None,
+                reason=f"Couleur modifiée par {interaction.user}",
+            )
+        except discord.HTTPException:
+            await interaction.response.send_message(
+                "Discord a refusé le dégradé. Les dégradés nécessitent la fonctionnalité **Enhanced Role Colors** sur le serveur. Vérifie aussi les permissions du bot.",
+                ephemeral=True,
+            )
+            return
+        kind = "dégradé" if secondary is not None else "couleur unie"
+        await interaction.response.send_message(view=V2Panel("Couleur modifiée", f"{kind.capitalize()} de {role.mention} mise à jour."), ephemeral=True)
 
 
 class RolePanel(ui.LayoutView):
