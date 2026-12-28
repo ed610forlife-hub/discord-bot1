@@ -398,23 +398,22 @@ class AntiRaidPanelCog(commands.Cog):
     async def alert(self, guild, title, description):
         cfg = await self.get_config(guild.id)
         channel_id = cfg.get("raid_log_channel")
-        if channel_id:
-            channel = guild.get_channel(channel_id)
-            if channel:
-                # Plusieurs événements liés à une même action peuvent produire
-                # plusieurs journaux. Le rôle d'alerte n'est mentionné qu'une
-                # fois sur 15 secondes, mais chaque journal reste envoyé.
-                now = monotonic()
-                last_ping = self.alert_cooldowns.get(guild.id, 0)
-                should_ping = bool(cfg.get("raid_ping_role")) and now - last_ping >= 15
-                if should_ping:
-                    self.alert_cooldowns[guild.id] = now
-                ping = f"<@&{cfg['raid_ping_role']}> " if should_ping else ""
-                try:
-                    await channel.send(ping + f"**{title}**\\n{description}",
-                        allowed_mentions=discord.AllowedMentions(roles=True, users=False, everyone=False))
-                except discord.HTTPException:
-                    pass
+        if not channel_id:
+            return
+        channel = guild.get_channel(channel_id)
+        if channel is None:
+            return
+        embed = discord.Embed(
+            title=title,
+            description=description,
+        )
+        try:
+            await channel.send(
+                embed=embed,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except discord.HTTPException:
+            pass
 
     async def punish(self, guild, actor, reason, mode="on"):
         if actor is None or await self.is_exempt(actor, mode):
