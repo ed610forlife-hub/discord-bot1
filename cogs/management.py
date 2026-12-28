@@ -316,15 +316,16 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
             description = description[:102].rstrip() + "..."
         groups[required].append(f"**{prefix}{name}**\n{description}\n`{invocation}`")
 
-    # Sept commandes maximum par page, avec une pagination indépendante pour chaque niveau.
+    # Quinze commandes maximum par page pour réduire le nombre total de pages.
+    page_size = 15
     pages = []
     for permission, entries in groups.items():
         if not entries:
             continue
         entries = sorted(entries, key=str.casefold)
-        total_pages = (len(entries) + 6) // 7
+        total_pages = (len(entries) + page_size - 1) // page_size
         for page_index in range(total_pages):
-            page_entries = entries[page_index * 7:(page_index + 1) * 7]
+            page_entries = entries[page_index * page_size:(page_index + 1) * page_size]
             label = "Public" if permission == 1 else f"Permission {permission}"
             pages.append((f"{label} {page_index + 1}/{total_pages}", page_entries))
     return pages
