@@ -7,7 +7,7 @@ from core.ui import V2Panel
 
 
 RESET_TABLES = (
-    "permission_roles", "guild_settings", "trusted_users", "bot_blacklist",
+    "permission_roles", "permission_role_bindings", "guild_settings", "trusted_users", "bot_blacklist",
     "welcome_settings", "ticket_settings", "protection_settings",
     "log_channels", "log_exclusions", "modlog_events",
     "automod_settings", "automod_words", "automod_channel_overrides",
