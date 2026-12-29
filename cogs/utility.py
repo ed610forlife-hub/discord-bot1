@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import discord
 import re
+import aiohttp
 from discord.ext import commands
 
 from core.ui import HelpPanel, V2Panel
@@ -121,8 +122,14 @@ class Utility(commands.Cog):
         if emoji_sources:
             for emoji_id, name, animated in emoji_sources:
                 try:
-                    source = discord.PartialEmoji(name="source", id=emoji_id, animated=animated, state=ctx.bot._connection)
-                    image_bytes = await source.read()
+                    extension = "gif" if animated else "png"
+                    image_url = f"https://cdn.discordapp.com/emojis/{emoji_id}.{extension}?quality=lossless"
+                    async with aiohttp.ClientSession() as session:
+                        async with session.get(image_url) as response:
+                            if response.status != 200:
+                                errors.append(f"{name}: impossible de télécharger l'emoji source (HTTP {response.status}).")
+                                continue
+                            image_bytes = await response.read()
                     clean_name = re.sub(r"[^A-Za-z0-9_]", "_", name)[:32]
                     if len(clean_name) < 2:
                         clean_name = f"emoji_{emoji_id % 100000}"
