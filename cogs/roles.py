@@ -651,8 +651,10 @@ class RoleMenuPanel(ui.LayoutView):
             await interaction.followup.send("Boutons et menus déroulants nécessitent un message envoyé par le bot.",ephemeral=True); return
         description="\n".join(f"{(x.get('emoji')+' ') if x.get('emoji') else ''}**{discord.utils.escape_markdown(x['label'])}**"+(f" — {discord.utils.escape_markdown(x['description'])}" if x.get("description") else "") for x in self.config["options"])
         embed=discord.Embed(title="Choisis tes rôles",description=description,colour=discord.Colour.blurple())
-        if message is None: message=await channel.send(embed=embed)
-        else: await message.edit(embed=embed,view=None)
+        if message is None:
+            message=await channel.send(embed=embed)
+        elif self.config["style"] in ("buttons","select"):
+            await message.edit(embed=embed,view=None)
         if self.config["style"]=="reactions":
             emojis=[x.get("emoji") for x in self.config["options"]]
             if any(not x for x in emojis) or len(set(emojis))!=len(emojis):
@@ -795,6 +797,28 @@ class RoleTools(commands.Cog):
     @commands.Cog.listener()
     async def on_raw_reaction_remove(self,payload):
         await self._handle_role_reaction(payload,False)
+
+    @commands.Cog.listener()
+    async def on_member_update(self,before:discord.Member,after:discord.Member):
+        async with self.bot.db.connection.execute(
+            "SELECT config_json FROM role_menus WHERE guild_id=? AND active=1",
+            (after.guild.id,)
+        ) as cur:
+            rows=await cur.fetchall()
+        current={role.id for role in after.roles}
+        for row in rows:
+            try: config=json.loads(row["config_json"])
+            except (TypeError,json.JSONDecodeError): continue
+            required=set(map(int,config.get("required_roles",[])))
+            forbidden=set(map(int,config.get("forbidden_roles",[])))
+            if (not required or required.intersection(current)) and not forbidden.intersection(current):
+                continue
+            menu_ids={int(item["role_id"]) for item in config.get("options",[])}
+            remove=[after.guild.get_role(rid) for rid in menu_ids if rid in current]
+            remove=[role for role in remove if role and not role.managed and role<after.guild.me.top_role]
+            if remove:
+                try: await after.remove_roles(*remove,reason="Conditions du menu de rôles non remplies")
+                except (discord.Forbidden,discord.HTTPException): pass
 
     def _can_manage(self, ctx: commands.Context, role: discord.Role) -> bool:
         # Même le propriétaire du serveur ne peut pas dépasser la hiérarchie du bot.
