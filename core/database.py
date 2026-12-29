@@ -163,6 +163,7 @@ class Database:
             "dm_message": "ALTER TABLE welcome_settings ADD COLUMN dm_message TEXT NOT NULL DEFAULT 'Bienvenue sur {ServerName}, {MemberName} !'",
             "delete_after": "ALTER TABLE welcome_settings ADD COLUMN delete_after INTEGER NOT NULL DEFAULT 0",
             "ghostping_count": "ALTER TABLE welcome_settings ADD COLUMN ghostping_count INTEGER NOT NULL DEFAULT 0",
+            "ghostping_channel_ids": "ALTER TABLE welcome_settings ADD COLUMN ghostping_channel_ids TEXT NOT NULL DEFAULT '[]'",
         }
         for column, statement in migrations.items():
             if column not in welcome_columns:
@@ -414,22 +415,22 @@ class Database:
         await self.set_welcome_config(
             guild_id, channel_id, message or cfg.get("message"),
             cfg.get("member_role_id"), bool(cfg.get("dm_enabled", 0)),
-            cfg.get("dm_message"), int(cfg.get("delete_after") or 0), int(cfg.get("ghostping_count") or 0)
+            cfg.get("dm_message"), int(cfg.get("delete_after") or 0), int(cfg.get("ghostping_count") or 0), str(cfg.get("ghostping_channel_ids") or "[]")
         )
 
     async def set_welcome_config(self, guild_id: int, channel_id: int | None, message: str | None,
                                  member_role_id: int | None, dm_enabled: bool,
-                                 dm_message: str | None, delete_after: int, ghostping_count: int = 0) -> None:
+                                 dm_message: str | None, delete_after: int, ghostping_count: int = 0, ghostping_channel_ids: str = "[]") -> None:
         assert self.connection is not None
         await self.connection.execute(
-            "INSERT INTO welcome_settings(guild_id, channel_id, message, member_role_id, dm_enabled, dm_message, delete_after, ghostping_count) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(guild_id) DO UPDATE SET "
+            "INSERT INTO welcome_settings(guild_id, channel_id, message, member_role_id, dm_enabled, dm_message, delete_after, ghostping_count, ghostping_channel_ids) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(guild_id) DO UPDATE SET "
             "channel_id=excluded.channel_id, message=excluded.message, member_role_id=excluded.member_role_id, "
             "dm_enabled=excluded.dm_enabled, dm_message=excluded.dm_message, delete_after=excluded.delete_after, "
-            "ghostping_count=excluded.ghostping_count",
+            "ghostping_count=excluded.ghostping_count, ghostping_channel_ids=excluded.ghostping_channel_ids",
             (guild_id, channel_id, message or "Bienvenue {MemberMention} sur {ServerName} !",
              member_role_id, int(dm_enabled), dm_message or "Bienvenue sur {ServerName}, {MemberName} !",
-             max(0, min(int(delete_after), 86400)), max(0, min(int(ghostping_count), 5))),
+             max(0, min(int(delete_after), 86400)), max(0, min(int(ghostping_count), 5)), ghostping_channel_ids or "[]"),
         )
         await self.connection.commit()
 
