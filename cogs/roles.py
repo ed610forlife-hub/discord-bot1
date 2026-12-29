@@ -890,7 +890,8 @@ class RoleMenuPersistentView(ui.View):
             select.callback=self.select_callback
             self.add_item(select)
         else:
-            for item in options[:25]:
+            # Discord limits a View to 25 components; reserve one for the clear button.
+            for item in options[:24]:
                 kwargs={"label":(item.get("label") or "")[:80] or None,"style":discord.ButtonStyle.primary,"custom_id":f"rolemenu:{message_id}:{item['role_id']}"}
                 if item.get("emoji"):
                     try: kwargs["emoji"]=discord.PartialEmoji.from_str(item["emoji"])
@@ -901,8 +902,45 @@ class RoleMenuPersistentView(ui.View):
                 button.callback=cb
                 self.add_item(button)
 
+        clear=ui.Button(
+            label="Retirer tous les rôles",
+            style=discord.ButtonStyle.danger,
+            custom_id=f"rolemenu:{message_id}:clear"
+        )
+        clear.callback=self.clear_all_callback
+        self.add_item(clear)
+
     async def select_callback(self,interaction):
         await self.apply(interaction,[int(x) for x in interaction.data.get("values",[])])
+
+    async def clear_all_callback(self,interaction):
+        guild=interaction.guild
+        member=interaction.user
+        if guild is None or not isinstance(member,discord.Member):
+            await interaction.response.send_message("Utilise ce menu sur le serveur.",ephemeral=True)
+            return
+        menu_ids={int(item["role_id"]) for item in self.config.get("options",[])}
+        me=guild.me
+        if me is None:
+            await interaction.response.send_message("Je ne peux pas vérifier ma hiérarchie de rôles.",ephemeral=True)
+            return
+        removable=[
+            role for role in member.roles
+            if role.id in menu_ids and not role.managed and role < me.top_role
+        ]
+        if not removable:
+            await interaction.response.send_message("Tu n'as aucun rôle de ce menu à retirer.",ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True,thinking=True)
+        try:
+            await member.remove_roles(*removable,reason="Retrait de tous les rôles du menu")
+        except discord.Forbidden:
+            await interaction.followup.send("Je ne peux pas gérer ces rôles. Vérifie ma permission Gérer les rôles et ma hiérarchie.",ephemeral=True)
+            return
+        except discord.HTTPException:
+            await interaction.followup.send("Discord n'a pas pu retirer les rôles. Réessaie.",ephemeral=True)
+            return
+        await interaction.followup.send(f"{len(removable)} rôle(s) retiré(s).",ephemeral=True)
 
     async def apply(self,interaction,selected):
         guild=interaction.guild; member=interaction.user
@@ -1262,13 +1300,30 @@ class RoleTools(commands.Cog):
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(RoleTools(bot))
-    async with bot.db.connection.execute("SELECT message_id,config_json FROM role_menus WHERE active=1") as cur:
+    async with bot.db.connection.execute("SELECT message_id,channel_id,config_json FROM role_menus WHERE active=1") as cur:
         rows=await cur.fetchall()
+    import logging
+    logger=logging.getLogger(__name__)
     for row in rows:
         try:
+            message_id=int(row["message_id"])
             config=json.loads(row["config_json"])
-            if config.get("style") in ("buttons","select"):
-                bot.add_view(RoleMenuPersistentView(int(row["message_id"]),config),message_id=int(row["message_id"]))
-        except (TypeError,ValueError,json.JSONDecodeError):
-            import logging
-            logging.getLogger(__name__).exception("Impossible de restaurer le menu %s",row["message_id"])
+            if config.get("style") not in ("buttons","select"):
+                continue
+            view=RoleMenuPersistentView(message_id,config)
+            bot.add_view(view,message_id=message_id)
+            # Update the existing message in place so already-published menus gain
+            # the clear-all control without requiring users to recreate them.
+            channel=bot.get_channel(int(row["channel_id"]))
+            if channel is None:
+                try:
+                    channel=await bot.fetch_channel(int(row["channel_id"]))
+                except (discord.NotFound,discord.Forbidden,discord.HTTPException):
+                    continue
+            try:
+                message=await channel.fetch_message(message_id)
+                await message.edit(view=view)
+            except (discord.NotFound,discord.Forbidden,discord.HTTPException):
+                logger.warning("Impossible de mettre à jour le menu existant %s",message_id,exc_info=True)
+        except (TypeError,ValueError,KeyError,json.JSONDecodeError):
+            logger.exception("Impossible de restaurer le menu %s",row["message_id"])
