@@ -532,9 +532,12 @@ class RoleMenuOptionModal(ui.Modal, title="Ajouter une option"):
             options.append(item)
         else:
             options[index] = item
+        # Reconstruire les composants pour réactiver le bouton Emoji du serveur
+        # et le bouton de publication après l'ajout ou la modification d'un rôle.
+        self.panel.render()
         if self.panel.message:
             await self.panel.message.edit(view=self.panel)
-        await interaction.response.send_message('Option enregistrée.', ephemeral=True)
+        await interaction.response.send_message('Option enregistrée. Le panneau a été actualisé.', ephemeral=True)
 
 
 
