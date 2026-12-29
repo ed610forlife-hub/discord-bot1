@@ -84,7 +84,12 @@ class Community(commands.Cog):
     @commands.command(name="avatar", aliases=["pic"])
     async def avatar(self, ctx: commands.Context, member: discord.Member | None = None):
         user = member or ctx.author
-        await ctx.send(view=V2Panel("Avatar", f"[Ouvrir l'avatar de {user}]({user.display_avatar.url})"))
+        embed = discord.Embed(
+            colour=discord.Colour.from_rgb(76, 0, 0)
+        )
+        embed.set_author(name=user.display_name)
+        embed.set_image(url=user.display_avatar.with_size(1024).url)
+        await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
     @commands.command(name="banner")
     async def banner(self, ctx: commands.Context, member: discord.Member | None = None):
