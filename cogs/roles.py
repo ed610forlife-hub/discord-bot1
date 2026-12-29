@@ -608,7 +608,7 @@ class MassRolePanel(ui.LayoutView):
             self.running = True
             self.render()
             await i.response.defer()
-            await i.edit_message(view=self)
+            await i.edit_original_response(view=self)
             self.task = asyncio.create_task(self.run_mass_role(lock))
         async def stop_cb(i):
             self.stopped = True
