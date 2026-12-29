@@ -85,18 +85,16 @@ class Utility(commands.Cog):
         author = deleted["author"]
         content = discord.utils.escape_mentions(deleted["content"]) or "*Aucun contenu textuel.*"
         embed = discord.Embed(
-            title="Dernier message supprimé",
             description=content[:4096],
-            colour=discord.Colour.dark_grey(),
+            colour=discord.Colour.from_rgb(76, 0, 0),
             timestamp=deleted["created_at"],
         )
-        embed.set_author(name=str(author), icon_url=author.display_avatar.url)
-        embed.add_field(name="Auteur", value=f"{author.mention} (ID: {author.id})", inline=True)
-        embed.add_field(name="Salon", value=ctx.channel.mention, inline=True)
+        embed.set_author(name=author.display_name, icon_url=author.display_avatar.url)
         attachments = deleted["attachments"]
         if attachments:
             links = "\n".join(f"[{discord.utils.escape_markdown(item['filename'])}]({item['url']})" for item in attachments[:10])
-            embed.add_field(name="Pièces jointes", value=links[:1024], inline=False)
+            if links:
+                embed.description = (embed.description + "\n\n" + links)[:4096]
             image = next((item["url"] for item in attachments if item["filename"].lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp"))), None)
             if image:
                 embed.set_image(url=image)
