@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import discord
+import json
 from discord.ext import commands
 
 from core.ui import V2Panel
@@ -42,15 +43,29 @@ class Community(commands.Cog):
             return
 
         ghostping_count = max(0, min(int(cfg.get("ghostping_count") or 0), 5))
-        for _ in range(ghostping_count):
-            try:
-                ghostping = await channel.send(
-                    content=member.mention,
-                    allowed_mentions=discord.AllowedMentions(users=[member], roles=False, everyone=False)
-                )
-                await ghostping.delete(delay=2)
-            except (discord.Forbidden, discord.HTTPException):
-                break
+        try:
+            ghostping_channel_ids = [int(value) for value in json.loads(cfg.get("ghostping_channel_ids") or "[]")][:5]
+        except (TypeError, ValueError, json.JSONDecodeError):
+            ghostping_channel_ids = []
+        ghostping_channels = []
+        for ghost_channel_id in ghostping_channel_ids:
+            ghost_channel = member.guild.get_channel(ghost_channel_id)
+            if isinstance(ghost_channel, discord.TextChannel):
+                ghostping_channels.append(ghost_channel)
+        # Backward compatibility: if no dedicated ghostping channels were selected,
+        # use the configured welcome channel as before.
+        if not ghostping_channels:
+            ghostping_channels = [channel]
+        for ghost_channel in ghostping_channels:
+            for _ in range(ghostping_count):
+                try:
+                    ghostping = await ghost_channel.send(
+                        content=member.mention,
+                        allowed_mentions=discord.AllowedMentions(users=[member], roles=False, everyone=False)
+                    )
+                    await ghostping.delete(delay=2)
+                except (discord.Forbidden, discord.HTTPException):
+                    break
 
         template = str(cfg.get("message") or "Bienvenue {MemberMention} sur {ServerName} !")
         content = render_welcome_message(template, member)[:2000]
