@@ -282,7 +282,12 @@ class Automoderation(commands.Cog):
             q.append(msg)
             if len(q)>=limit:
                 violation="spam"
+                filtered_ids = getattr(self.bot, "_snipe_filtered_ids", None)
+                if filtered_ids is None:
+                    filtered_ids = set()
+                    self.bot._snipe_filtered_ids = filtered_ids
                 for m in list(q):
+                    filtered_ids.add(m.id)
                     try: await m.delete()
                     except discord.HTTPException: pass
                 q.clear()
@@ -323,6 +328,11 @@ class Automoderation(commands.Cog):
                     break
         if violation is None and await self.get(gid,"antimassmention","off")=="on" and len(msg.mentions)>=int(await self.get(gid,"massmention_limit",6)): violation="massmention"
         if violation:
+            filtered_ids = getattr(self.bot, "_snipe_filtered_ids", None)
+            if filtered_ids is None:
+                filtered_ids = set()
+                self.bot._snipe_filtered_ids = filtered_ids
+            filtered_ids.add(msg.id)
             try: await msg.delete()
             except discord.HTTPException: pass
             if violation in ("nsfw", "nsfw_media"):
