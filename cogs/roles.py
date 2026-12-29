@@ -605,6 +605,36 @@ class RoleMenuPanel(ui.LayoutView):
         add.callback, cond.callback = add_cb, cond_cb
         row.add_item(add); row.add_item(cond); box.add_item(row)
 
+        if self.config["options"]:
+            remove_select = ui.Select(placeholder="Choisir une option à supprimer", options=[
+                discord.SelectOption(
+                    label=(item.get("label") or str(item["role_id"]))[:100],
+                    value=str(item["role_id"]),
+                    description="Retirer ce rôle du menu"
+                ) for item in self.config["options"][:25]
+            ])
+            remove_button = ui.Button(label="Supprimer l'option", style=discord.ButtonStyle.danger)
+            self.selected_remove_role_id = getattr(self, "selected_remove_role_id", None)
+            async def remove_select_cb(i):
+                self.selected_remove_role_id = int(remove_select.values[0])
+                await i.response.send_message("Option sélectionnée. Appuie sur Supprimer l'option.", ephemeral=True)
+            async def remove_button_cb(i):
+                if self.selected_remove_role_id is None:
+                    await i.response.send_message("Sélectionne d'abord une option.", ephemeral=True)
+                    return
+                self.config["options"] = [x for x in self.config["options"] if int(x["role_id"]) != self.selected_remove_role_id]
+                self.selected_remove_role_id = None
+                self.render()
+                await i.response.edit_message(view=self)
+            remove_select.callback = remove_select_cb
+            remove_button.callback = remove_button_cb
+            row = ui.ActionRow()
+            row.add_item(remove_select)
+            box.add_item(row)
+            row = ui.ActionRow()
+            row.add_item(remove_button)
+            box.add_item(row)
+
         style = ui.Select(placeholder="Style", options=[
             discord.SelectOption(label="Boutons",value="buttons",default=self.config["style"]=="buttons"),
             discord.SelectOption(label="Menu déroulant",value="select",default=self.config["style"]=="select"),
