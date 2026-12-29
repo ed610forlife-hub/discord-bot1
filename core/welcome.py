@@ -79,11 +79,12 @@ class WelcomePanel(ui.LayoutView):
         self.dm_enabled = bool(cfg.get("dm_enabled", 0))
         self.dm_message = str(cfg.get("dm_message") or "Bienvenue sur {ServerName}, {MemberName} !")
         self.delete_after = int(cfg.get("delete_after") or 0)
+        self.ghostping_count = max(0, min(int(cfg.get("ghostping_count") or 0), 5))
         self._render()
 
     async def save(self):
         await self.bot.db.set_welcome_config(self.guild_id, self.channel_id, self.message,
-            self.member_role_id, self.dm_enabled, self.dm_message, self.delete_after)
+            self.member_role_id, self.dm_enabled, self.dm_message, self.delete_after, self.ghostping_count)
 
     async def refresh_message(self):
         self._render()
@@ -168,6 +169,28 @@ class WelcomePanel(ui.LayoutView):
             await i.response.edit_message(view=self._render_and_return())
         delete_select.callback = delete_cb
         row.add_item(delete_select)
+        container.add_item(row)
+
+        container.add_item(ui.Separator())
+        container.add_item(ui.TextDisplay(
+            f"**Ghostping des nouveaux membres**\\n"
+            f"{self.ghostping_count} mention(s) envoyée(s) puis supprimée(s) à chaque arrivée."
+        ))
+        row = ui.ActionRow()
+        ghostping_select = ui.Select(placeholder="Nombre de ghostpings par nouvel arrivant", options=[
+            discord.SelectOption(label="Désactivé", value="0", default=self.ghostping_count == 0),
+            discord.SelectOption(label="1 ghostping", value="1", default=self.ghostping_count == 1),
+            discord.SelectOption(label="2 ghostpings", value="2", default=self.ghostping_count == 2),
+            discord.SelectOption(label="3 ghostpings", value="3", default=self.ghostping_count == 3),
+            discord.SelectOption(label="4 ghostpings", value="4", default=self.ghostping_count == 4),
+            discord.SelectOption(label="5 ghostpings", value="5", default=self.ghostping_count == 5),
+        ])
+        async def ghostping_cb(i):
+            self.ghostping_count = int(ghostping_select.values[0])
+            await self.save()
+            await i.response.edit_message(view=self._render_and_return())
+        ghostping_select.callback = ghostping_cb
+        row.add_item(ghostping_select)
         container.add_item(row)
 
         row = ui.ActionRow()
