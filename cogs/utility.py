@@ -121,7 +121,7 @@ class Utility(commands.Cog):
         if emoji_sources:
             for emoji_id, name, animated in emoji_sources:
                 try:
-                    source = discord.PartialEmoji(name="source", id=emoji_id, animated=animated)
+                    source = discord.PartialEmoji(name="source", id=emoji_id, animated=animated, state=ctx.bot._connection)
                     image_bytes = await source.read()
                     clean_name = re.sub(r"[^A-Za-z0-9_]", "_", name)[:32]
                     if len(clean_name) < 2:
