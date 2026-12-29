@@ -1262,7 +1262,7 @@ class RoleTools(commands.Cog):
     async def massiverole(self, ctx: commands.Context, *, roles: str = ""):
         await self._mass_role_command(ctx, roles, "add")
 
-    @commands.command(name="unmassiverole", aliases=["unmassrole", "unmassrole"])
+    @commands.command(name="unmassiverole", aliases=["unmassrole", "unmassivrole"])
     @commands.guild_only()
     @permission_level(3)
     @commands.bot_has_guild_permissions(manage_roles=True)
