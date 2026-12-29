@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import discord
+import asyncio
 import json
 from discord import ui
 from discord.ext import commands
@@ -497,6 +498,155 @@ class RolePanel(ui.LayoutView):
         lines = [f"• {r.mention} · {len(r.members)} membre(s)" for r in reversed(self.guild.roles) if r != self.guild.default_role]
         await interaction.response.send_message(view=V2Panel("Liste des rôles", "\n".join(lines[:60]) or "Aucun rôle."), ephemeral=True)
 
+
+
+
+class MassRolePanel(ui.LayoutView):
+    _guild_locks: dict[int, asyncio.Lock] = {}
+
+    def __init__(self, ctx, target_role, action="add", required_roles=None):
+        super().__init__(timeout=900)
+        self.ctx = ctx
+        self.guild = ctx.guild
+        self.target_role = target_role
+        self.action = action
+        self.required_roles = list(required_roles or [])
+        self.forbidden_roles = []
+        self.member_type = "humans"
+        self.running = False
+        self.stopped = False
+        self.finished = False
+        self.processed = self.changed = self.skipped = self.failed = 0
+        self.message = None
+        self.task = None
+        self.render()
+
+    def can_manage(self):
+        me = self.guild.me
+        return bool(me and self.target_role != self.guild.default_role
+            and not self.target_role.managed and self.target_role < me.top_role
+            and (self.ctx.author.id == self.guild.owner_id or self.target_role < self.ctx.author.top_role))
+
+    def render(self):
+        self.clear_items()
+        box = ui.Container()
+        action_text = "Ajouter" if self.action == "add" else "Retirer"
+        box.add_item(ui.TextDisplay(
+            f"**MassiveRole · {action_text}**\n"
+            f"Rôle cible : {self.target_role.mention}\n"
+            f"Membres : { {'humans':'Humains','bots':'Bots','all':'Tous'}[self.member_type] }\n"
+            f"Rôles requis : {', '.join(r.name for r in self.required_roles) or 'Aucun'}\n"
+            f"Rôles interdits : {', '.join(r.name for r in self.forbidden_roles) or 'Aucun'}\n"
+            f"État : {'En cours' if self.running else 'Terminé' if self.finished else 'En attente'}\n"
+            f"Progression : {self.processed} traités · {self.changed} modifiés · {self.skipped} ignorés · {self.failed} erreurs"
+        ))
+        box.add_item(ui.Separator())
+        row = ui.ActionRow()
+        member_select = ui.Select(placeholder="Type de membres", options=[
+            discord.SelectOption(label="Humains (par défaut)", value="humans", default=self.member_type=="humans"),
+            discord.SelectOption(label="Bots", value="bots", default=self.member_type=="bots"),
+            discord.SelectOption(label="Tous", value="all", default=self.member_type=="all"),
+        ], disabled=self.running or self.finished)
+        async def member_cb(i):
+            self.member_type = member_select.values[0]
+            self.render()
+            await i.response.edit_message(view=self)
+        member_select.callback = member_cb
+        row.add_item(member_select)
+        box.add_item(row)
+        row = ui.ActionRow()
+        required_select = ui.RoleSelect(placeholder="Rôles requis (le membre doit tous les avoir)", min_values=0, max_values=25, disabled=self.running or self.finished)
+        async def required_cb(i):
+            self.required_roles = list(required_select.values)
+            self.render()
+            await i.response.edit_message(view=self)
+        required_select.callback = required_cb
+        row.add_item(required_select)
+        box.add_item(row)
+        row = ui.ActionRow()
+        forbidden_select = ui.RoleSelect(placeholder="Rôles interdits (un seul suffit à exclure)", min_values=0, max_values=25, disabled=self.running or self.finished)
+        async def forbidden_cb(i):
+            self.forbidden_roles = list(forbidden_select.values)
+            self.render()
+            await i.response.edit_message(view=self)
+        forbidden_select.callback = forbidden_cb
+        row.add_item(forbidden_select)
+        box.add_item(row)
+        row = ui.ActionRow()
+        launch = ui.Button(label="Lancer", style=discord.ButtonStyle.success, disabled=self.running or self.finished)
+        stop = ui.Button(label="Arrêter", style=discord.ButtonStyle.danger, disabled=not self.running)
+        async def launch_cb(i):
+            if self.running or self.finished:
+                await i.response.send_message("Cette opération a déjà été lancée.", ephemeral=True)
+                return
+            if not self.can_manage():
+                await i.response.send_message("Hiérarchie insuffisante : le bot et toi devez pouvoir gérer ce rôle.", ephemeral=True)
+                return
+            lock = self._guild_locks.setdefault(self.guild.id, asyncio.Lock())
+            if lock.locked():
+                await i.response.send_message("Un MassiveRole est déjà en cours sur ce serveur.", ephemeral=True)
+                return
+            self.running = True
+            self.render()
+            await i.response.defer()
+            await i.edit_message(view=self)
+            self.task = asyncio.create_task(self.run_mass_role(lock))
+        async def stop_cb(i):
+            self.stopped = True
+            await i.response.send_message("Arrêt demandé. Le bot termine l'action en cours puis s'arrête.", ephemeral=True)
+            self.render()
+            if self.message:
+                try: await self.message.edit(view=self)
+                except discord.HTTPException: pass
+        launch.callback = launch_cb
+        stop.callback = stop_cb
+        row.add_item(launch)
+        row.add_item(stop)
+        box.add_item(row)
+        self.add_item(box)
+
+    async def run_mass_role(self, lock):
+        async with lock:
+            try:
+                members = list(self.guild.members)
+                for member in members:
+                    if self.stopped:
+                        break
+                    if (self.member_type == "humans" and member.bot) or (self.member_type == "bots" and not member.bot):
+                        self.skipped += 1
+                        self.processed += 1
+                        continue
+                    role_ids = {role.id for role in member.roles}
+                    if any(role.id not in role_ids for role in self.required_roles) or any(role.id in role_ids for role in self.forbidden_roles):
+                        self.skipped += 1
+                        self.processed += 1
+                        continue
+                    has_target = self.target_role in member.roles
+                    if (self.action == "add" and has_target) or (self.action == "remove" and not has_target):
+                        self.skipped += 1
+                        self.processed += 1
+                        continue
+                    try:
+                        if self.action == "add":
+                            await member.add_roles(self.target_role, reason=f"MassiveRole lancé par {self.ctx.author}")
+                        else:
+                            await member.remove_roles(self.target_role, reason=f"UnMassiveRole lancé par {self.ctx.author}")
+                        self.changed += 1
+                    except (discord.Forbidden, discord.HTTPException):
+                        self.failed += 1
+                    self.processed += 1
+                    if self.processed % 10 == 0 and self.message:
+                        self.render()
+                        try: await self.message.edit(view=self)
+                        except discord.HTTPException: pass
+                    await asyncio.sleep(0.15)
+            finally:
+                self.running = False
+                self.finished = True
+                self.render()
+                if self.message:
+                    try: await self.message.edit(view=self)
+                    except discord.HTTPException: pass
 
 
 class RoleMenuOptionModal(ui.Modal, title="Ajouter une option"):
@@ -1076,6 +1226,48 @@ class RoleTools(commands.Cog):
         matches = [role for role in guild.roles if role.name.casefold() == value.casefold()]
         return matches[0] if len(matches) == 1 else None
 
+
+    async def _mass_role_command(self, ctx, arguments, action):
+        values = arguments.split()
+        if not values:
+            await ctx.send("Indique le rôle cible. Exemple : +massiverole @Membre @Vérifié.")
+            return
+        roles = []
+        for value in values:
+            value = value.strip("<>")
+            if value.startswith("@&"):
+                value = value[2:]
+            if value.isdigit():
+                role = ctx.guild.get_role(int(value))
+            else:
+                role = self._resolve_role(ctx.guild, value)
+            if role is None:
+                await ctx.send(f"Rôle introuvable : {value}. Utilise une mention ou un ID pour les noms avec espaces.")
+                return
+            if role == ctx.guild.default_role or role.managed:
+                await ctx.send(f"Le rôle {role.mention} ne peut pas être utilisé.")
+                return
+            roles.append(role)
+        target, required = roles[0], roles[1:]
+        if not self._can_manage(ctx, target):
+            await ctx.send("Hiérarchie insuffisante : le bot et toi devez pouvoir gérer le rôle cible.")
+            return
+        panel = MassRolePanel(ctx, target, action=action, required_roles=required)
+        panel.message = await ctx.send(view=panel)
+
+    @commands.command(name="massiverole", aliases=["massrole", "massivrole"])
+    @commands.guild_only()
+    @permission_level(3)
+    @commands.bot_has_guild_permissions(manage_roles=True)
+    async def massiverole(self, ctx: commands.Context, *, roles: str = ""):
+        await self._mass_role_command(ctx, roles, "add")
+
+    @commands.command(name="unmassiverole", aliases=["unmassrole", "unmassrole"])
+    @commands.guild_only()
+    @permission_level(3)
+    @commands.bot_has_guild_permissions(manage_roles=True)
+    async def unmassiverole(self, ctx: commands.Context, *, roles: str = ""):
+        await self._mass_role_command(ctx, roles, "remove")
 
     @commands.command(name="rolemenu")
     @commands.guild_only()
