@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import discord
+import re
 from discord.ext import commands
 
 from core.ui import HelpPanel, V2Panel
@@ -76,6 +77,103 @@ class Utility(commands.Cog):
         categories = await make_accessible_help_categories(self.bot, ctx)
         await ctx.send(view=HelpPanel(ctx, categories))
 
+
+    @commands.command(name="create", help="Crée un ou plusieurs emojis personnalisés depuis un emoji Discord, une image jointe ou un message.")
+    @commands.guild_only()
+    @permission_level(8)
+    @commands.bot_has_guild_permissions(manage_emojis_and_stickers=True)
+    async def create_emoji(self, ctx: commands.Context, *, arguments: str = ""):
+        """Copie des emojis personnalisés, une image jointe ou les emojis d'un message."""
+        emoji_pattern = re.compile(r"<(a?):([A-Za-z0-9_]{2,32}):(\d{15,25})>")
+        supplied = emoji_pattern.findall(arguments)
+        source_message = None
+
+        if ctx.message.reference and ctx.message.reference.message_id:
+            try:
+                source_message = ctx.message.reference.resolved
+                if source_message is None:
+                    source_message = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                await ctx.send(view=V2Panel("Message introuvable", "Je n'arrive pas à lire le message auquel tu réponds."))
+                return
+
+        attachments = list(ctx.message.attachments)
+        if not attachments and source_message is not None:
+            attachments = list(source_message.attachments)
+
+        created = []
+        errors = []
+        emoji_sources = []
+
+        if supplied:
+            names_after = emoji_pattern.sub(" ", arguments).strip().split()
+            for index, (_, name, emoji_id) in enumerate(supplied):
+                chosen_name = name
+                if len(names_after) == len(supplied):
+                    chosen_name = names_after[index]
+                elif len(supplied) == 1 and names_after:
+                    chosen_name = "_".join(names_after)
+                emoji_sources.append((int(emoji_id), chosen_name))
+        elif source_message is not None:
+            emoji_sources = [(int(match[2]), match[1]) for match in emoji_pattern.findall(source_message.content)]
+
+        if emoji_sources:
+            for emoji_id, name in emoji_sources:
+                try:
+                    source = discord.PartialEmoji(name="source", id=emoji_id)
+                    image_bytes = await source.read()
+                    clean_name = re.sub(r"[^A-Za-z0-9_]", "_", name)[:32]
+                    if len(clean_name) < 2:
+                        clean_name = f"emoji_{emoji_id % 100000}"
+                    emoji = await ctx.guild.create_custom_emoji(
+                        name=clean_name,
+                        image=image_bytes,
+                        reason=f"Emoji copié par {ctx.author} ({ctx.author.id})",
+                    )
+                    created.append(str(emoji))
+                except discord.HTTPException as error:
+                    errors.append(f"{name}: Discord a refusé la création (HTTP {error.status}).")
+                except (discord.Forbidden, discord.NotFound) as error:
+                    errors.append(f"{name}: emoji source inaccessible ({type(error).__name__}).")
+        elif attachments:
+            attachment = attachments[0]
+            if attachment.size > 256 * 1024:
+                await ctx.send(view=V2Panel("Image trop volumineuse", "L'image doit faire 256 Ko maximum."))
+                return
+            name = arguments.strip() or re.sub(r"[^A-Za-z0-9_]", "_", attachment.filename.rsplit(".", 1)[0])
+            name = re.sub(r"[^A-Za-z0-9_]", "_", name)[:32]
+            if len(name) < 2:
+                await ctx.send(view=V2Panel("Nom invalide", "Le nom de l'emoji doit contenir 2 à 32 lettres, chiffres ou underscores."))
+                return
+            try:
+                image_bytes = await attachment.read()
+                if len(image_bytes) > 256 * 1024:
+                    await ctx.send(view=V2Panel("Image trop volumineuse", "L'image doit faire 256 Ko maximum."))
+                    return
+                emoji = await ctx.guild.create_custom_emoji(
+                    name=name,
+                    image=image_bytes,
+                    reason=f"Emoji créé par {ctx.author} ({ctx.author.id})",
+                )
+                created.append(str(emoji))
+            except discord.HTTPException as error:
+                errors.append(f"{name}: création refusée par Discord (HTTP {error.status}).")
+        else:
+            await ctx.send(view=V2Panel(
+                "Comment utiliser +create",
+                "• +create <:emoji:id> nom : copie un emoji d'un autre serveur.\n"
+                "• +create nom avec une image jointe : crée un emoji depuis l'image (256 Ko max).\n"
+                "• Réponds à un message contenant des emojis personnalisés avec +create : ils seront tous copiés.\n"
+                "Les emojis Unicode classiques ne peuvent pas être importés comme emojis personnalisés."
+            ))
+            return
+
+        summary = []
+        if created:
+            summary.append(f"**{len(created)} emoji(s) créé(s) :** " + " ".join(created))
+        if errors:
+            summary.append("**Échecs :**\n" + "\n".join(errors[:10]))
+        await ctx.send(view=V2Panel("Création d'emojis", "\n".join(summary) or "Aucun emoji n'a pu être créé."))
 
     @commands.command(name="emojilist")
     @commands.guild_only()
