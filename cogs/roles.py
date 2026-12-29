@@ -532,8 +532,9 @@ class RoleMenuOptionModal(ui.Modal, title="Ajouter une option"):
             options.append(item)
         else:
             options[index] = item
-        self.panel.render()
-        await interaction.response.edit_message(view=self.panel)
+        if self.panel.message:
+            await self.panel.message.edit(view=self.panel)
+        await interaction.response.send_message('Option enregistrée.', ephemeral=True)
 
 
 class RoleMenuConditionsModal(ui.Modal, title="Conditions du menu"):
@@ -563,14 +564,16 @@ class RoleMenuConditionsModal(ui.Modal, title="Conditions du menu"):
         except ValueError as error:
             await interaction.response.send_message(f"Rôle invalide : {error}", ephemeral=True)
             return
-        self.panel.render()
-        await interaction.response.edit_message(view=self.panel)
+        if self.panel.message:
+            await self.panel.message.edit(view=self.panel)
+        await interaction.response.send_message('Conditions enregistrées.', ephemeral=True)
 
 
 class RoleMenuPanel(ui.LayoutView):
     def __init__(self, ctx, target_id=None, config=None):
         super().__init__(timeout=600)
         self.ctx, self.guild, self.target_id = ctx, ctx.guild, target_id
+        self.message = None
         self.config = config or {"style":"buttons","multiple":True,"mode":"both","options":[],"required_roles":[],"forbidden_roles":[]}
         self.render()
 
@@ -740,6 +743,59 @@ class RoleTools(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
+    async def _handle_role_reaction(self,payload,added):
+        if payload.guild_id is None or self.bot.user and payload.user_id==self.bot.user.id:
+            return
+        async with self.bot.db.connection.execute(
+            "SELECT config_json,active FROM role_menus WHERE message_id=? AND guild_id=?",
+            (payload.message_id,payload.guild_id)
+        ) as cur:
+            row=await cur.fetchone()
+        if row is None or not row["active"]:
+            return
+        try: config=json.loads(row["config_json"])
+        except (TypeError,json.JSONDecodeError): return
+        if config.get("style")!="reactions": return
+        guild=self.bot.get_guild(payload.guild_id)
+        if guild is None: return
+        member=guild.get_member(payload.user_id)
+        if member is None:
+            try: member=await guild.fetch_member(payload.user_id)
+            except (discord.NotFound,discord.Forbidden,discord.HTTPException): return
+        if member.bot: return
+        emoji=str(payload.emoji)
+        option=next((x for x in config.get("options",[]) if x.get("emoji")==emoji),None)
+        if option is None: return
+        required=set(map(int,config.get("required_roles",[])))
+        forbidden=set(map(int,config.get("forbidden_roles",[])))
+        member_ids={r.id for r in member.roles}
+        if (required and not required.intersection(member_ids)) or forbidden.intersection(member_ids):
+            return
+        role=guild.get_role(int(option["role_id"]))
+        if role is None or role.managed or role>=guild.me.top_role: return
+        mode=config.get("mode","both")
+        should_add=(added and mode in ("add","both")) or (not added and mode=="remove")
+        should_remove=(not added and mode=="both") or (added and mode=="remove")
+        try:
+            if should_add:
+                if not config.get("multiple",True):
+                    others=[guild.get_role(int(x["role_id"])) for x in config["options"] if int(x["role_id"])!=role.id]
+                    others=[r for r in others if r and r in member.roles and r<guild.me.top_role]
+                    if others: await member.remove_roles(*others,reason="Menu de rôles")
+                if role not in member.roles: await member.add_roles(role,reason="Menu de rôles")
+            elif should_remove and role in member.roles:
+                await member.remove_roles(role,reason="Menu de rôles")
+        except (discord.Forbidden,discord.HTTPException):
+            return
+
+    @commands.Cog.listener()
+    async def on_raw_reaction_add(self,payload):
+        await self._handle_role_reaction(payload,True)
+
+    @commands.Cog.listener()
+    async def on_raw_reaction_remove(self,payload):
+        await self._handle_role_reaction(payload,False)
+
     def _can_manage(self, ctx: commands.Context, role: discord.Role) -> bool:
         # Même le propriétaire du serveur ne peut pas dépasser la hiérarchie du bot.
         if role == ctx.guild.default_role or role.managed or role >= ctx.guild.me.top_role:
@@ -780,7 +836,8 @@ class RoleTools(commands.Cog):
             try: config=json.loads(row["config_json"])
             except (TypeError,json.JSONDecodeError):
                 await ctx.send(view=V2Panel("Configuration invalide","La configuration enregistrée est illisible.")); return
-        await ctx.send(view=RoleMenuPanel(ctx,target,config))
+        panel=RoleMenuPanel(ctx,target,config)
+        panel.message=await ctx.send(view=panel)
 
     @commands.command(name="deleterolemenu")
     @commands.guild_only()
