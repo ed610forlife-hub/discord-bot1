@@ -54,6 +54,53 @@ async def make_accessible_help_categories(bot: commands.Bot, ctx: commands.Conte
 class Utility(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        self.snipes: dict[int, dict] = {}
+
+    @commands.Cog.listener()
+    async def on_message_delete(self, message: discord.Message):
+        if message.guild is None or message.author.bot:
+            return
+        filtered = getattr(self.bot, "_snipe_filtered_ids", set())
+        if message.id in filtered:
+            filtered.discard(message.id)
+            return
+        attachments = [
+            {"filename": attachment.filename, "url": attachment.url}
+            for attachment in message.attachments
+        ]
+        self.snipes[message.channel.id] = {
+            "author": message.author,
+            "content": message.content or "",
+            "created_at": message.created_at,
+            "attachments": attachments,
+        }
+
+    @commands.command(name="snipe", help="Affiche le dernier message supprimé dans le salon, avec ses pièces jointes.")
+    @commands.guild_only()
+    async def snipe(self, ctx: commands.Context):
+        deleted = self.snipes.get(ctx.channel.id)
+        if deleted is None:
+            await ctx.send(view=V2Panel("Snipe", "Aucun message supprimé récemment dans ce salon."))
+            return
+        author = deleted["author"]
+        content = discord.utils.escape_mentions(deleted["content"]) or "*Aucun contenu textuel.*"
+        embed = discord.Embed(
+            title="Dernier message supprimé",
+            description=content[:4096],
+            colour=discord.Colour.dark_grey(),
+            timestamp=deleted["created_at"],
+        )
+        embed.set_author(name=str(author), icon_url=author.display_avatar.url)
+        embed.add_field(name="Auteur", value=f"{author.mention} (ID: {author.id})", inline=True)
+        embed.add_field(name="Salon", value=ctx.channel.mention, inline=True)
+        attachments = deleted["attachments"]
+        if attachments:
+            links = "\n".join(f"[{discord.utils.escape_markdown(item['filename'])}]({item['url']})" for item in attachments[:10])
+            embed.add_field(name="Pièces jointes", value=links[:1024], inline=False)
+            image = next((item["url"] for item in attachments if item["filename"].lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp"))), None)
+            if image:
+                embed.set_image(url=image)
+        await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
     @commands.command(name="ping")
     async def ping(self, ctx: commands.Context):
