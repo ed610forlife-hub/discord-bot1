@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import discord
+import json
 from discord import ui
 from discord.ext import commands
 
@@ -497,6 +498,244 @@ class RolePanel(ui.LayoutView):
         await interaction.response.send_message(view=V2Panel("Liste des rôles", "\n".join(lines[:60]) or "Aucun rôle."), ephemeral=True)
 
 
+
+class RoleMenuOptionModal(ui.Modal, title="Ajouter une option"):
+    role_id = ui.TextInput(label="ID du rôle", max_length=25)
+    emoji = ui.TextInput(label="Emoji (facultatif)", required=False, max_length=100)
+    label = ui.TextInput(label="Texte du choix (80 caractères max)", max_length=80)
+    description = ui.TextInput(label="Description (facultative)", required=False, max_length=100)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+
+    async def on_submit(self, interaction):
+        try:
+            role = self.panel.guild.get_role(int(str(self.role_id.value).strip()))
+        except ValueError:
+            role = None
+        if role is None:
+            await interaction.response.send_message("ID de rôle invalide ou rôle introuvable.", ephemeral=True)
+            return
+        if not self.panel.can_manage(role):
+            await interaction.response.send_message("Le bot doit avoir Gérer les rôles et être placé au-dessus de ce rôle.", ephemeral=True)
+            return
+        options = self.panel.config["options"]
+        if len(options) >= 25 and not any(int(x["role_id"]) == role.id for x in options):
+            await interaction.response.send_message("Maximum : 25 rôles par menu.", ephemeral=True)
+            return
+        item = {"role_id": role.id, "emoji": str(self.emoji.value).strip() or None,
+                "label": str(self.label.value).strip() or role.name[:80],
+                "description": str(self.description.value).strip() or None}
+        index = next((i for i,x in enumerate(options) if int(x["role_id"]) == role.id), None)
+        if index is None:
+            options.append(item)
+        else:
+            options[index] = item
+        self.panel.render()
+        await interaction.response.edit_message(view=self.panel)
+
+
+class RoleMenuConditionsModal(ui.Modal, title="Conditions du menu"):
+    required = ui.TextInput(label="Rôles requis (IDs séparés par virgules)", required=False, max_length=500)
+    forbidden = ui.TextInput(label="Rôles interdits (IDs séparés par virgules)", required=False, max_length=500)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        self.required.default = ", ".join(map(str, panel.config.get("required_roles", [])))
+        self.forbidden.default = ", ".join(map(str, panel.config.get("forbidden_roles", [])))
+
+    async def on_submit(self, interaction):
+        def parse(value):
+            result = []
+            for part in str(value).split(","):
+                part = part.strip()
+                if not part:
+                    continue
+                if not part.isdigit() or self.panel.guild.get_role(int(part)) is None:
+                    raise ValueError(part)
+                result.append(int(part))
+            return list(dict.fromkeys(result))[:25]
+        try:
+            self.panel.config["required_roles"] = parse(self.required.value)
+            self.panel.config["forbidden_roles"] = parse(self.forbidden.value)
+        except ValueError as error:
+            await interaction.response.send_message(f"Rôle invalide : {error}", ephemeral=True)
+            return
+        self.panel.render()
+        await interaction.response.edit_message(view=self.panel)
+
+
+class RoleMenuPanel(ui.LayoutView):
+    def __init__(self, ctx, target_id=None, config=None):
+        super().__init__(timeout=600)
+        self.ctx, self.guild, self.target_id = ctx, ctx.guild, target_id
+        self.config = config or {"style":"buttons","multiple":True,"mode":"both","options":[],"required_roles":[],"forbidden_roles":[]}
+        self.render()
+
+    def can_manage(self, role):
+        me = self.guild.me
+        return role != self.guild.default_role and not role.managed and role < me.top_role and (
+            self.ctx.author.id == self.guild.owner_id or role < self.ctx.author.top_role
+        )
+
+    def render(self):
+        self.clear_items()
+        box = ui.Container()
+        lines = ["**Configuration du menu de rôles**",
+                 f"Style : {self.config['style']} | Plusieurs : {'oui' if self.config['multiple'] else 'non'} | Action : {self.config['mode']}",
+                 f"Rôles requis : {len(self.config.get('required_roles', []))} | Interdits : {len(self.config.get('forbidden_roles', []))}",
+                 "", "**Options :**"]
+        for item in self.config["options"]:
+            role = self.guild.get_role(int(item["role_id"]))
+            lines.append(f"• {item.get('emoji') or '▫️'} {role.mention if role else 'rôle supprimé'} — {discord.utils.escape_markdown(item.get('label',''))}")
+        if not self.config["options"]:
+            lines.append("Aucun rôle ajouté.")
+        box.add_item(ui.TextDisplay("\n".join(lines)))
+        box.add_item(ui.Separator())
+        row = ui.ActionRow()
+        add = ui.Button(label="Ajouter / modifier un rôle", style=discord.ButtonStyle.success)
+        cond = ui.Button(label="Conditions", style=discord.ButtonStyle.secondary)
+        async def add_cb(i): await i.response.send_modal(RoleMenuOptionModal(self))
+        async def cond_cb(i): await i.response.send_modal(RoleMenuConditionsModal(self))
+        add.callback, cond.callback = add_cb, cond_cb
+        row.add_item(add); row.add_item(cond); box.add_item(row)
+
+        style = ui.Select(placeholder="Style", options=[
+            discord.SelectOption(label="Boutons",value="buttons",default=self.config["style"]=="buttons"),
+            discord.SelectOption(label="Menu déroulant",value="select",default=self.config["style"]=="select"),
+            discord.SelectOption(label="Réactions",value="reactions",default=self.config["style"]=="reactions")])
+        async def style_cb(i):
+            self.config["style"]=style.values[0]; self.render(); await i.response.edit_message(view=self)
+        style.callback=style_cb
+        row=ui.ActionRow(); row.add_item(style); box.add_item(row)
+
+        mode=ui.Select(placeholder="Action",options=[
+            discord.SelectOption(label="Ajouter / retirer",value="both",default=self.config["mode"]=="both"),
+            discord.SelectOption(label="Ajouter uniquement",value="add",default=self.config["mode"]=="add"),
+            discord.SelectOption(label="Retirer uniquement",value="remove",default=self.config["mode"]=="remove")])
+        async def mode_cb(i):
+            self.config["mode"]=mode.values[0]; self.render(); await i.response.edit_message(view=self)
+        mode.callback=mode_cb
+        row=ui.ActionRow(); row.add_item(mode); box.add_item(row)
+
+        multi=ui.Button(label=f"Plusieurs rôles : {'oui' if self.config['multiple'] else 'non'}",style=discord.ButtonStyle.primary)
+        async def multi_cb(i):
+            self.config["multiple"]=not self.config["multiple"]; self.render(); await i.response.edit_message(view=self)
+        multi.callback=multi_cb
+        row=ui.ActionRow(); row.add_item(multi); box.add_item(row)
+
+        publish=ui.Button(label="Valider et publier",style=discord.ButtonStyle.success,disabled=not self.config["options"])
+        async def publish_cb(i):
+            await i.response.defer(ephemeral=True)
+            await self.publish(i)
+        publish.callback=publish_cb
+        row=ui.ActionRow(); row.add_item(publish); box.add_item(row)
+        self.add_item(box)
+
+    async def publish(self, interaction):
+        for item in self.config["options"]:
+            role=self.guild.get_role(int(item["role_id"]))
+            if role is None or not self.can_manage(role):
+                await interaction.followup.send("Un rôle est introuvable ou au-dessus du bot. Corrige-le avant publication.",ephemeral=True); return
+        channel=self.ctx.channel
+        message=None
+        if self.target_id:
+            try: message=await channel.fetch_message(self.target_id)
+            except (discord.NotFound,discord.Forbidden,discord.HTTPException): message=None
+        if message and self.config["style"] in ("buttons","select") and message.author.id!=self.ctx.bot.user.id:
+            await interaction.followup.send("Boutons et menus déroulants nécessitent un message envoyé par le bot.",ephemeral=True); return
+        description="\n".join(f"{(x.get('emoji')+' ') if x.get('emoji') else ''}**{discord.utils.escape_markdown(x['label'])}**"+(f" — {discord.utils.escape_markdown(x['description'])}" if x.get("description") else "") for x in self.config["options"])
+        embed=discord.Embed(title="Choisis tes rôles",description=description,colour=discord.Colour.blurple())
+        if message is None: message=await channel.send(embed=embed)
+        else: await message.edit(embed=embed,view=None)
+        if self.config["style"]=="reactions":
+            emojis=[x.get("emoji") for x in self.config["options"]]
+            if any(not x for x in emojis) or len(set(emojis))!=len(emojis):
+                await interaction.followup.send("Chaque rôle doit avoir un emoji unique pour le style réactions.",ephemeral=True); return
+            for emoji in emojis:
+                await message.add_reaction(emoji)
+        else:
+            view=RoleMenuPersistentView(message.id,self.config)
+            await message.edit(view=view)
+            self.ctx.bot.add_view(RoleMenuPersistentView(message.id,self.config),message_id=message.id)
+        await self.ctx.bot.db.connection.execute(
+            "INSERT INTO role_menus(message_id,guild_id,channel_id,config_json,active,created_by) VALUES(?,?,?,?,1,?) "
+            "ON CONFLICT(message_id) DO UPDATE SET config_json=excluded.config_json,active=1,channel_id=excluded.channel_id",
+            (message.id,self.guild.id,channel.id,json.dumps(self.config,ensure_ascii=False),self.ctx.author.id))
+        await self.ctx.bot.db.connection.commit()
+        await interaction.followup.send(f"Menu publié : {message.jump_url}",ephemeral=True)
+        try: await interaction.message.delete()
+        except discord.HTTPException: pass
+
+
+class RoleMenuPersistentView(ui.View):
+    def __init__(self,message_id,config):
+        super().__init__(timeout=None)
+        self.config=config
+        options=config.get("options",[])
+        if config.get("style")=="select":
+            choices=[]
+            for item in options[:25]:
+                kwargs={}
+                if item.get("emoji"):
+                    try: kwargs["emoji"]=discord.PartialEmoji.from_str(item["emoji"])
+                    except (ValueError,TypeError): kwargs["emoji"]=item["emoji"]
+                choices.append(discord.SelectOption(label=(item.get("label") or "Rôle")[:100],value=str(item["role_id"]),description=(item.get("description") or "")[:100] or None,**kwargs))
+            select=ui.Select(placeholder="Choisis tes rôles",min_values=1,max_values=max(1,len(choices)) if config.get("multiple",True) else 1,options=choices,custom_id=f"rolemenu:{message_id}:select")
+            select.callback=self.select_callback
+            self.add_item(select)
+        else:
+            for item in options[:25]:
+                kwargs={"label":(item.get("label") or "")[:80] or None,"style":discord.ButtonStyle.primary,"custom_id":f"rolemenu:{message_id}:{item['role_id']}"}
+                if item.get("emoji"):
+                    try: kwargs["emoji"]=discord.PartialEmoji.from_str(item["emoji"])
+                    except (ValueError,TypeError): kwargs["emoji"]=item["emoji"]
+                button=ui.Button(**kwargs)
+                async def cb(interaction, role_id=int(item["role_id"])):
+                    await self.apply(interaction,[role_id])
+                button.callback=cb
+                self.add_item(button)
+
+    async def select_callback(self,interaction):
+        await self.apply(interaction,[int(x) for x in interaction.data.get("values",[])])
+
+    async def apply(self,interaction,selected):
+        guild=interaction.guild; member=interaction.user
+        if guild is None or not isinstance(member,discord.Member):
+            await interaction.response.send_message("Utilise ce menu sur le serveur.",ephemeral=True); return
+        roles={r.id for r in member.roles}
+        required=set(map(int,self.config.get("required_roles",[])))
+        forbidden=set(map(int,self.config.get("forbidden_roles",[])))
+        if required and not required.intersection(roles):
+            await interaction.response.send_message("Tu ne possèdes aucun rôle requis.",ephemeral=True); return
+        if forbidden.intersection(roles):
+            await interaction.response.send_message("Tu possèdes un rôle interdit pour ce menu.",ephemeral=True); return
+        all_ids={int(x["role_id"]) for x in self.config["options"]}
+        selected=[x for x in selected if x in all_ids]
+        mode=self.config.get("mode","both")
+        add=[]; remove=[]
+        for rid in selected:
+            role=guild.get_role(rid)
+            if role is None: continue
+            if mode=="add" or (mode=="both" and role not in member.roles): add.append(role)
+            elif mode=="remove" or (mode=="both" and role in member.roles): remove.append(role)
+        if not self.config.get("multiple",True) and add:
+            remove.extend(r for r in guild.roles if r.id in all_ids and r not in remove and r not in add and r in member.roles)
+        me=guild.me
+        add=[r for r in add if not r.managed and r<me.top_role]
+        remove=[r for r in remove if not r.managed and r<me.top_role]
+        try:
+            if remove: await member.remove_roles(*remove,reason="Menu de rôles")
+            if add: await member.add_roles(*add,reason="Menu de rôles")
+        except discord.Forbidden:
+            await interaction.response.send_message("Je ne peux pas gérer ces rôles. Vérifie Gérer les rôles et ma hiérarchie.",ephemeral=True); return
+        except discord.HTTPException:
+            await interaction.response.send_message("Discord n'a pas pu modifier les rôles. Réessaie.",ephemeral=True); return
+        await interaction.response.send_message("Tes rôles ont été mis à jour.",ephemeral=True)
+
+
 class RoleTools(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -520,6 +759,49 @@ class RoleTools(commands.Cog):
                 return role
         matches = [role for role in guild.roles if role.name.casefold() == value.casefold()]
         return matches[0] if len(matches) == 1 else None
+
+
+    @commands.command(name="rolemenu")
+    @commands.guild_only()
+    @permission_level(3)
+    @commands.bot_has_guild_permissions(manage_roles=True, add_reactions=True)
+    async def rolemenu(self,ctx:commands.Context,message_id:str=""):
+        target=None; config=None
+        if message_id:
+            value=message_id.strip("<>")
+            if value.startswith("https://discord.com/channels/"): value=value.rstrip("/").split("/")[-1]
+            if not value.isdigit():
+                await ctx.send(view=V2Panel("ID invalide","Utilise +rolemenu ou +rolemenu ID_DU_MESSAGE.")); return
+            target=int(value)
+            async with self.bot.db.connection.execute("SELECT config_json,guild_id FROM role_menus WHERE message_id=? AND active=1",(target,)) as cur:
+                row=await cur.fetchone()
+            if row is None or int(row["guild_id"])!=ctx.guild.id:
+                await ctx.send(view=V2Panel("Menu introuvable","Aucun menu actif enregistré avec cet ID.")); return
+            try: config=json.loads(row["config_json"])
+            except (TypeError,json.JSONDecodeError):
+                await ctx.send(view=V2Panel("Configuration invalide","La configuration enregistrée est illisible.")); return
+        await ctx.send(view=RoleMenuPanel(ctx,target,config))
+
+    @commands.command(name="deleterolemenu")
+    @commands.guild_only()
+    @permission_level(7)
+    async def delete_rolemenu(self,ctx:commands.Context,message_id:str):
+        value=message_id.strip("<>")
+        if value.startswith("https://discord.com/channels/"): value=value.rstrip("/").split("/")[-1]
+        if not value.isdigit():
+            await ctx.send(view=V2Panel("ID invalide","Indique l'ID du message.")); return
+        mid=int(value)
+        async with self.bot.db.connection.execute("SELECT channel_id FROM role_menus WHERE message_id=? AND guild_id=?",(mid,ctx.guild.id)) as cur:
+            row=await cur.fetchone()
+        if row is None:
+            await ctx.send(view=V2Panel("Menu introuvable","Aucun menu enregistré avec cet ID.")); return
+        await self.bot.db.connection.execute("UPDATE role_menus SET active=0 WHERE message_id=?",(mid,))
+        await self.bot.db.connection.commit()
+        channel=self.bot.get_channel(int(row["channel_id"]))
+        if channel:
+            try: await (await channel.fetch_message(mid)).edit(view=None)
+            except discord.HTTPException: pass
+        await ctx.send(view=V2Panel("Menu désactivé","Le menu de rôles a été désactivé."))
 
     @commands.command(name="rolepanel")
     @commands.guild_only()
@@ -701,3 +983,13 @@ class RoleTools(commands.Cog):
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(RoleTools(bot))
+    async with bot.db.connection.execute("SELECT message_id,config_json FROM role_menus WHERE active=1") as cur:
+        rows=await cur.fetchall()
+    for row in rows:
+        try:
+            config=json.loads(row["config_json"])
+            if config.get("style") in ("buttons","select"):
+                bot.add_view(RoleMenuPersistentView(int(row["message_id"]),config),message_id=int(row["message_id"]))
+        except (TypeError,ValueError,json.JSONDecodeError):
+            import logging
+            logging.getLogger(__name__).exception("Impossible de restaurer le menu %s",row["message_id"])
