@@ -5,6 +5,7 @@ import json
 from discord.ext import commands
 
 from core.ui import V2Panel
+from core.permissions import permission_level
 from core.welcome import render_welcome_message
 
 
@@ -90,6 +91,24 @@ class Community(commands.Cog):
         embed.set_author(name=user.display_name)
         embed.set_image(url=user.display_avatar.with_size(1024).url)
         await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+
+    @commands.command(name="mp", help="Envoie un message privé à un membre au nom du bot.")
+    @commands.guild_only()
+    @permission_level(3)
+    async def mp(self, ctx: commands.Context, member: discord.Member, *, message: str):
+        message = message.strip()
+        if not message:
+            await ctx.send(view=V2Panel("Message vide", "Indique le texte à envoyer au membre."))
+            return
+        try:
+            await member.send(message, allowed_mentions=discord.AllowedMentions.none())
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Message non envoyé", f"Impossible d'envoyer un MP à **{discord.utils.escape_markdown(member.display_name)}** : ses messages privés sont fermés ou le bot est bloqué."))
+            return
+        except discord.HTTPException:
+            await ctx.send(view=V2Panel("Erreur d'envoi", "Discord n'a pas accepté l'envoi du message privé. Réessaie plus tard."))
+            return
+        await ctx.send(view=V2Panel("Message privé envoyé", f"Le message a été envoyé à **{discord.utils.escape_markdown(member.display_name)}**."))
 
     @commands.command(name="banner")
     async def banner(self, ctx: commands.Context, member: discord.Member | None = None):
