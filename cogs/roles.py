@@ -608,12 +608,19 @@ class RoleMenuEmojiSelectView(ui.LayoutView):
     def emojis(self):
         return sorted(self.panel.guild.emojis, key=lambda emoji: emoji.name.casefold())
 
+    async def _refresh(self, interaction):
+        # Acknowledge immediately; editing a LayoutView can otherwise exceed
+        # Discord's 3-second interaction deadline on slower clients.
+        if not interaction.response.is_done():
+            await interaction.response.defer()
+        await interaction.edit_original_response(view=self)
+
     def render(self):
         self.clear_items()
         box = ui.Container()
         emojis = self.emojis
         pages = max(1, (len(emojis) + 24) // 25)
-        self.page = min(self.page, pages - 1)
+        self.page = max(0, min(self.page, pages - 1))
         selected = self.panel.guild.get_emoji(self.selected_emoji_id) if self.selected_emoji_id else None
         role = self.panel.guild.get_role(self.selected_role_id) if self.selected_role_id else None
         box.add_item(ui.TextDisplay(
@@ -636,7 +643,7 @@ class RoleMenuEmojiSelectView(ui.LayoutView):
         async def role_cb(interaction):
             self.selected_role_id = int(role_select.values[0])
             self.render()
-            await interaction.response.edit_message(view=self)
+            await self._refresh(interaction)
         role_select.callback = role_cb
         row = ui.ActionRow()
         row.add_item(role_select)
@@ -657,7 +664,7 @@ class RoleMenuEmojiSelectView(ui.LayoutView):
             async def emoji_cb(interaction):
                 self.selected_emoji_id = int(emoji_select.values[0])
                 self.render()
-                await interaction.response.edit_message(view=self)
+                await self._refresh(interaction)
             emoji_select.callback = emoji_cb
             row = ui.ActionRow()
             row.add_item(emoji_select)
@@ -674,26 +681,28 @@ class RoleMenuEmojiSelectView(ui.LayoutView):
             disabled=self.selected_role_id is None or self.selected_emoji_id is None
         )
         async def previous_cb(interaction):
-            self.page -= 1
+            self.page = max(0, self.page - 1)
             self.selected_emoji_id = None
             self.render()
-            await interaction.response.edit_message(view=self)
+            await self._refresh(interaction)
         async def following_cb(interaction):
-            self.page += 1
+            self.page = min(pages - 1, self.page + 1)
             self.selected_emoji_id = None
             self.render()
-            await interaction.response.edit_message(view=self)
+            await self._refresh(interaction)
         async def apply_cb(interaction):
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True)
             item = next((x for x in self.panel.config["options"] if int(x["role_id"]) == self.selected_role_id), None)
-            emoji = self.panel.guild.get_emoji(self.selected_emoji_id)
+            emoji = self.panel.guild.get_emoji(self.selected_emoji_id) if self.selected_emoji_id else None
             if item is None or emoji is None:
-                await interaction.response.send_message("Sélection invalide. Recommence.", ephemeral=True)
+                await interaction.edit_original_response(content="Sélection invalide. Recommence.", view=None)
                 return
             item["emoji"] = str(emoji)
             self.panel.render()
             if self.panel.message:
                 await self.panel.message.edit(view=self.panel)
-            await interaction.response.edit_message(content="Emoji du serveur appliqué à l'option.", view=None)
+            await interaction.edit_original_response(content="Emoji du serveur appliqué à l'option.", view=None)
         previous.callback = previous_cb
         following.callback = following_cb
         apply_button.callback = apply_cb
