@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import discord
+import json
 from discord import ui
 
 WELCOME_DEFAULT = "Bienvenue {MemberMention} sur {ServerName} !"
@@ -80,11 +81,15 @@ class WelcomePanel(ui.LayoutView):
         self.dm_message = str(cfg.get("dm_message") or "Bienvenue sur {ServerName}, {MemberName} !")
         self.delete_after = int(cfg.get("delete_after") or 0)
         self.ghostping_count = max(0, min(int(cfg.get("ghostping_count") or 0), 5))
+        try:
+            self.ghostping_channel_ids = [int(x) for x in json.loads(cfg.get("ghostping_channel_ids") or "[]")][:5]
+        except (TypeError, ValueError, json.JSONDecodeError):
+            self.ghostping_channel_ids = []
         self._render()
 
     async def save(self):
         await self.bot.db.set_welcome_config(self.guild_id, self.channel_id, self.message,
-            self.member_role_id, self.dm_enabled, self.dm_message, self.delete_after, self.ghostping_count)
+            self.member_role_id, self.dm_enabled, self.dm_message, self.delete_after, self.ghostping_count, json.dumps(self.ghostping_channel_ids))
 
     async def refresh_message(self):
         self._render()
@@ -176,6 +181,30 @@ class WelcomePanel(ui.LayoutView):
             f"**Ghostping des nouveaux membres**\\n"
             f"{self.ghostping_count} mention(s) envoyée(s) puis supprimée(s) à chaque arrivée."
         ))
+        current_ghost_channels = [
+            guild.get_channel(channel_id) for channel_id in self.ghostping_channel_ids
+        ] if guild else []
+        current_ghost_channels = [channel for channel in current_ghost_channels if channel]
+        container.add_item(ui.TextDisplay(
+            "**Salons des ghostpings**\\n"
+            + (", ".join(channel.mention for channel in current_ghost_channels) if current_ghost_channels else "Aucun salon choisi (le salon de bienvenue sera utilisé).")
+            + "\\nTu peux sélectionner jusqu'à 5 salons."
+        ))
+        row = ui.ActionRow()
+        ghostping_channels = ui.ChannelSelect(
+            placeholder="Choisir les salons des ghostpings",
+            channel_types=[discord.ChannelType.text],
+            min_values=0,
+            max_values=5
+        )
+        async def ghostping_channels_cb(i):
+            self.ghostping_channel_ids = [channel.id for channel in ghostping_channels.values][:5]
+            await self.save()
+            await i.response.edit_message(view=self._render_and_return())
+        ghostping_channels.callback = ghostping_channels_cb
+        row.add_item(ghostping_channels)
+        container.add_item(row)
+
         row = ui.ActionRow()
         ghostping_select = ui.Select(placeholder="Nombre de ghostpings par nouvel arrivant", options=[
             discord.SelectOption(label="Désactivé", value="0", default=self.ghostping_count == 0),
