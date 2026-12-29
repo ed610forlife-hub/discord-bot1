@@ -5,6 +5,7 @@ import re
 from discord.ext import commands
 
 from core.ui import HelpPanel, V2Panel
+from core.permissions import permission_level
 from cogs.management import HELP_DESCRIPTIONS
 
 
