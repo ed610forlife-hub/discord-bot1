@@ -605,12 +605,6 @@ class RoleTools(commands.Cog):
             return
         await ctx.send(view=V2Panel("Rôle retiré", f"{role.mention} retiré à {member.mention}."))
 
-    @commands.command(name="create")
-    @permission_level(8)
-    @commands.guild_only()
-    async def create_role(self, ctx: commands.Context, *, name: str):
-        role = await ctx.guild.create_role(name=name[:100], reason=f"Créé par {ctx.author}")
-        await ctx.send(view=V2Panel("Rôle créé", f"{role.mention} a été créé."))
 
     @commands.command(name="deleterole")
     @permission_level(8)
