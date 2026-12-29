@@ -537,6 +537,28 @@ class RoleMenuOptionModal(ui.Modal, title="Ajouter une option"):
         await interaction.response.send_message('Option enregistrée.', ephemeral=True)
 
 
+
+class RoleMenuEmbedModal(ui.Modal, title="Texte de l'embed"):
+    title_input = ui.TextInput(label="Titre de l'embed", max_length=256, required=False)
+    text_input = ui.TextInput(label="Texte / description", style=discord.TextStyle.paragraph, max_length=3500, required=False)
+    footer_input = ui.TextInput(label="Pied de page (facultatif)", max_length=2048, required=False)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        self.title_input.default = panel.config.get("embed_title", "Choisis tes rôles")
+        self.text_input.default = panel.config.get("embed_text", "")
+        self.footer_input.default = panel.config.get("embed_footer", "")
+
+    async def on_submit(self, interaction):
+        self.panel.config["embed_title"] = str(self.title_input.value).strip() or "Choisis tes rôles"
+        self.panel.config["embed_text"] = str(self.text_input.value).strip()
+        self.panel.config["embed_footer"] = str(self.footer_input.value).strip()
+        if self.panel.message:
+            await self.panel.message.edit(view=self.panel)
+        await interaction.response.send_message("Texte de l'embed enregistré.", ephemeral=True)
+
+
 class RoleMenuConditionsModal(ui.Modal, title="Conditions du menu"):
     required = ui.TextInput(label="Rôles requis (IDs séparés par virgules)", required=False, max_length=500)
     forbidden = ui.TextInput(label="Rôles interdits (IDs séparés par virgules)", required=False, max_length=500)
@@ -574,7 +596,7 @@ class RoleMenuPanel(ui.LayoutView):
         super().__init__(timeout=600)
         self.ctx, self.guild, self.target_id = ctx, ctx.guild, target_id
         self.message = None
-        self.config = config or {"style":"buttons","multiple":True,"mode":"both","options":[],"required_roles":[],"forbidden_roles":[]}
+        self.config = config or {"style":"buttons","multiple":True,"mode":"both","options":[],"required_roles":[],"forbidden_roles":[],"embed_title":"Choisis tes rôles","embed_text":"","embed_footer":""}
         self.render()
 
     def can_manage(self, role):
@@ -604,6 +626,14 @@ class RoleMenuPanel(ui.LayoutView):
         async def cond_cb(i): await i.response.send_modal(RoleMenuConditionsModal(self))
         add.callback, cond.callback = add_cb, cond_cb
         row.add_item(add); row.add_item(cond); box.add_item(row)
+
+        embed_text = ui.Button(label="Texte de l'embed", style=discord.ButtonStyle.secondary)
+        async def embed_text_cb(i):
+            await i.response.send_modal(RoleMenuEmbedModal(self))
+        embed_text.callback = embed_text_cb
+        row = ui.ActionRow()
+        row.add_item(embed_text)
+        box.add_item(row)
 
         if self.config["options"]:
             remove_select = ui.Select(placeholder="Choisir une option à supprimer", options=[
@@ -679,8 +709,16 @@ class RoleMenuPanel(ui.LayoutView):
             except (discord.NotFound,discord.Forbidden,discord.HTTPException): message=None
         if message and self.config["style"] in ("buttons","select") and message.author.id!=self.ctx.bot.user.id:
             await interaction.followup.send("Boutons et menus déroulants nécessitent un message envoyé par le bot.",ephemeral=True); return
-        description="\n".join(f"{(x.get('emoji')+' ') if x.get('emoji') else ''}**{discord.utils.escape_markdown(x['label'])}**"+(f" — {discord.utils.escape_markdown(x['description'])}" if x.get("description") else "") for x in self.config["options"])
-        embed=discord.Embed(title="Choisis tes rôles",description=description,colour=discord.Colour.blurple())
+        role_lines="\n".join(f"{(x.get('emoji')+' ') if x.get('emoji') else ''}**{discord.utils.escape_markdown(x['label'])}**"+(f" — {discord.utils.escape_markdown(x['description'])}" if x.get("description") else "") for x in self.config["options"])
+        parts = [part for part in (self.config.get("embed_text", "").strip(), role_lines) if part]
+        description = "\n\n".join(parts)
+        embed=discord.Embed(
+            title=(self.config.get("embed_title") or "Choisis tes rôles")[:256],
+            description=description[:4096],
+            colour=discord.Colour.blurple()
+        )
+        if self.config.get("embed_footer"):
+            embed.set_footer(text=self.config["embed_footer"][:2048])
         if message is None:
             message=await channel.send(embed=embed)
         elif self.config["style"] in ("buttons","select"):
