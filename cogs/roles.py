@@ -517,6 +517,7 @@ class MassRolePanel(ui.LayoutView):
         self.stopped = False
         self.finished = False
         self.processed = self.changed = self.skipped = self.failed = 0
+        self.total = 0
         self.message = None
         self.task = None
         self.render()
@@ -526,6 +527,22 @@ class MassRolePanel(ui.LayoutView):
         return bool(me and self.target_role != self.guild.default_role
             and not self.target_role.managed and self.target_role < me.top_role
             and (self.ctx.author.id == self.guild.owner_id or self.target_role < self.ctx.author.top_role))
+
+    def progress_percent(self):
+        return int(self.processed * 100 / self.total) if self.total else 0
+
+    def progress_bar(self):
+        filled = min(10, self.progress_percent() // 10)
+        return "[" + "█" * filled + "░" * (10 - filled) + "]"
+
+    async def refresh_progress(self):
+        if not self.message:
+            return
+        self.render()
+        try:
+            await self.message.edit(view=self)
+        except discord.HTTPException:
+            pass
 
     def render(self):
         self.clear_items()
@@ -538,7 +555,9 @@ class MassRolePanel(ui.LayoutView):
             f"Rôles requis : {', '.join(r.name for r in self.required_roles) or 'Aucun'}\n"
             f"Rôles interdits : {', '.join(r.name for r in self.forbidden_roles) or 'Aucun'}\n"
             f"État : {'En cours' if self.running else 'Terminé' if self.finished else 'En attente'}\n"
-            f"Progression : {self.processed} traités · {self.changed} modifiés · {self.skipped} ignorés · {self.failed} erreurs"
+            f"Progression : {self.processed}/{self.total} membres\\n"
+            f"{self.progress_bar()} {self.progress_percent()}%\\n"
+            f"Modifiés : {self.changed} · Ignorés : {self.skipped} · Erreurs : {self.failed}"
         ))
         box.add_item(ui.Separator())
         row = ui.ActionRow()
@@ -608,45 +627,43 @@ class MassRolePanel(ui.LayoutView):
     async def run_mass_role(self, lock):
         async with lock:
             try:
+                try:
+                    await self.guild.chunk(cache=True)
+                except (discord.Forbidden, discord.HTTPException, AttributeError):
+                    pass
                 members = list(self.guild.members)
+                self.total = len(members)
+                await self.refresh_progress()
                 for member in members:
                     if self.stopped:
                         break
                     if (self.member_type == "humans" and member.bot) or (self.member_type == "bots" and not member.bot):
                         self.skipped += 1
-                        self.processed += 1
-                        continue
-                    role_ids = {role.id for role in member.roles}
-                    if any(role.id not in role_ids for role in self.required_roles) or any(role.id in role_ids for role in self.forbidden_roles):
-                        self.skipped += 1
-                        self.processed += 1
-                        continue
-                    has_target = self.target_role in member.roles
-                    if (self.action == "add" and has_target) or (self.action == "remove" and not has_target):
-                        self.skipped += 1
-                        self.processed += 1
-                        continue
-                    try:
-                        if self.action == "add":
-                            await member.add_roles(self.target_role, reason=f"MassiveRole lancé par {self.ctx.author}")
+                    else:
+                        role_ids = {role.id for role in member.roles}
+                        if any(role.id not in role_ids for role in self.required_roles) or any(role.id in role_ids for role in self.forbidden_roles):
+                            self.skipped += 1
                         else:
-                            await member.remove_roles(self.target_role, reason=f"UnMassiveRole lancé par {self.ctx.author}")
-                        self.changed += 1
-                    except (discord.Forbidden, discord.HTTPException):
-                        self.failed += 1
+                            has_target = self.target_role in member.roles
+                            if (self.action == "add" and has_target) or (self.action == "remove" and not has_target):
+                                self.skipped += 1
+                            else:
+                                try:
+                                    if self.action == "add":
+                                        await member.add_roles(self.target_role, reason=f"MassiveRole lancé par {self.ctx.author}")
+                                    else:
+                                        await member.remove_roles(self.target_role, reason=f"UnMassiveRole lancé par {self.ctx.author}")
+                                    self.changed += 1
+                                except (discord.Forbidden, discord.HTTPException):
+                                    self.failed += 1
                     self.processed += 1
-                    if self.processed % 10 == 0 and self.message:
-                        self.render()
-                        try: await self.message.edit(view=self)
-                        except discord.HTTPException: pass
+                    if self.processed % 10 == 0:
+                        await self.refresh_progress()
                     await asyncio.sleep(0.15)
             finally:
                 self.running = False
                 self.finished = True
-                self.render()
-                if self.message:
-                    try: await self.message.edit(view=self)
-                    except discord.HTTPException: pass
+                await self.refresh_progress()
 
 
 class RoleMenuOptionModal(ui.Modal, title="Ajouter une option"):
