@@ -144,6 +144,15 @@ class Database:
                 enabled INTEGER NOT NULL DEFAULT 1,
                 PRIMARY KEY (guild_id, event_key)
             );
+            CREATE TABLE IF NOT EXISTS role_menus (
+                message_id INTEGER PRIMARY KEY,
+                guild_id INTEGER NOT NULL,
+                channel_id INTEGER NOT NULL,
+                config_json TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1,
+                created_by INTEGER NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
         """)
         # Migration sans perte des anciennes configurations de bienvenue.
         async with self.connection.execute("PRAGMA table_info(welcome_settings)") as cur:
