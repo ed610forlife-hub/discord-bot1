@@ -591,6 +591,116 @@ class RoleMenuConditionsModal(ui.Modal, title="Conditions du menu"):
         await interaction.response.send_message('Conditions enregistrées.', ephemeral=True)
 
 
+
+class RoleMenuEmojiSelectView(ui.LayoutView):
+    def __init__(self, panel):
+        super().__init__(timeout=180)
+        self.panel = panel
+        self.page = 0
+        self.selected_role_id = None
+        self.selected_emoji_id = None
+        self.render()
+
+    @property
+    def emojis(self):
+        return sorted(self.panel.guild.emojis, key=lambda emoji: emoji.name.casefold())
+
+    def render(self):
+        self.clear_items()
+        box = ui.Container()
+        emojis = self.emojis
+        pages = max(1, (len(emojis) + 24) // 25)
+        self.page = min(self.page, pages - 1)
+        selected = self.panel.guild.get_emoji(self.selected_emoji_id) if self.selected_emoji_id else None
+        role = self.panel.guild.get_role(self.selected_role_id) if self.selected_role_id else None
+        box.add_item(ui.TextDisplay(
+            "**Choisir un emoji du serveur**\n"
+            f"Rôle : {role.mention if role else 'Non sélectionné'}\n"
+            f"Emoji : {selected if selected else 'Non sélectionné'}\n"
+            f"Page {self.page + 1}/{pages}"
+        ))
+        box.add_item(ui.Separator())
+
+        role_options = [
+            discord.SelectOption(
+                label=(item.get("label") or str(item["role_id"]))[:100],
+                value=str(item["role_id"]),
+                default=int(item["role_id"]) == self.selected_role_id
+            )
+            for item in self.panel.config["options"][:25]
+        ]
+        role_select = ui.Select(placeholder="1. Choisir le rôle concerné", options=role_options)
+        async def role_cb(interaction):
+            self.selected_role_id = int(role_select.values[0])
+            self.render()
+            await interaction.response.edit_message(view=self)
+        role_select.callback = role_cb
+        row = ui.ActionRow()
+        row.add_item(role_select)
+        box.add_item(row)
+
+        if emojis:
+            emoji_options = [
+                discord.SelectOption(
+                    label=emoji.name[:100],
+                    value=str(emoji.id),
+                    emoji=emoji,
+                    description="Emoji animé" if emoji.animated else "Emoji du serveur",
+                    default=emoji.id == self.selected_emoji_id
+                )
+                for emoji in emojis[self.page * 25:(self.page + 1) * 25]
+            ]
+            emoji_select = ui.Select(placeholder="2. Choisir un emoji", options=emoji_options)
+            async def emoji_cb(interaction):
+                self.selected_emoji_id = int(emoji_select.values[0])
+                self.render()
+                await interaction.response.edit_message(view=self)
+            emoji_select.callback = emoji_cb
+            row = ui.ActionRow()
+            row.add_item(emoji_select)
+            box.add_item(row)
+        else:
+            box.add_item(ui.TextDisplay("Ce serveur ne possède aucun emoji personnalisé."))
+
+        row = ui.ActionRow()
+        previous = ui.Button(label="Précédent", style=discord.ButtonStyle.secondary, disabled=self.page == 0)
+        following = ui.Button(label="Suivant", style=discord.ButtonStyle.secondary, disabled=self.page >= pages - 1)
+        apply_button = ui.Button(
+            label="Appliquer",
+            style=discord.ButtonStyle.success,
+            disabled=self.selected_role_id is None or self.selected_emoji_id is None
+        )
+        async def previous_cb(interaction):
+            self.page -= 1
+            self.selected_emoji_id = None
+            self.render()
+            await interaction.response.edit_message(view=self)
+        async def following_cb(interaction):
+            self.page += 1
+            self.selected_emoji_id = None
+            self.render()
+            await interaction.response.edit_message(view=self)
+        async def apply_cb(interaction):
+            item = next((x for x in self.panel.config["options"] if int(x["role_id"]) == self.selected_role_id), None)
+            emoji = self.panel.guild.get_emoji(self.selected_emoji_id)
+            if item is None or emoji is None:
+                await interaction.response.send_message("Sélection invalide. Recommence.", ephemeral=True)
+                return
+            item["emoji"] = str(emoji)
+            self.panel.render()
+            if self.panel.message:
+                await self.panel.message.edit(view=self.panel)
+            await interaction.response.edit_message(content="Emoji du serveur appliqué à l'option.", view=None)
+        previous.callback = previous_cb
+        following.callback = following_cb
+        apply_button.callback = apply_cb
+        row.add_item(previous)
+        row.add_item(following)
+        row.add_item(apply_button)
+        box.add_item(row)
+        self.add_item(box)
+
+
 class RoleMenuPanel(ui.LayoutView):
     def __init__(self, ctx, target_id=None, config=None):
         super().__init__(timeout=600)
@@ -626,6 +736,14 @@ class RoleMenuPanel(ui.LayoutView):
         async def cond_cb(i): await i.response.send_modal(RoleMenuConditionsModal(self))
         add.callback, cond.callback = add_cb, cond_cb
         row.add_item(add); row.add_item(cond); box.add_item(row)
+
+        server_emoji = ui.Button(label="Emoji du serveur", style=discord.ButtonStyle.secondary, disabled=not self.config["options"])
+        async def server_emoji_cb(i):
+            await i.response.send_message(view=RoleMenuEmojiSelectView(self), ephemeral=True)
+        server_emoji.callback = server_emoji_cb
+        row = ui.ActionRow()
+        row.add_item(server_emoji)
+        box.add_item(row)
 
         embed_text = ui.Button(label="Texte de l'embed", style=discord.ButtonStyle.secondary)
         async def embed_text_cb(i):
