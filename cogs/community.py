@@ -41,6 +41,17 @@ class Community(commands.Cog):
         if not isinstance(channel, discord.TextChannel):
             return
 
+        ghostping_count = max(0, min(int(cfg.get("ghostping_count") or 0), 5))
+        for _ in range(ghostping_count):
+            try:
+                ghostping = await channel.send(
+                    content=member.mention,
+                    allowed_mentions=discord.AllowedMentions(users=[member], roles=False, everyone=False)
+                )
+                await ghostping.delete(delay=2)
+            except (discord.Forbidden, discord.HTTPException):
+                break
+
         template = str(cfg.get("message") or "Bienvenue {MemberMention} sur {ServerName} !")
         content = render_welcome_message(template, member)[:2000]
         allowed_mentions = discord.AllowedMentions(
