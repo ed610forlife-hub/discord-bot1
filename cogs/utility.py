@@ -113,14 +113,14 @@ class Utility(commands.Cog):
                     chosen_name = names_after[index]
                 elif len(supplied) == 1 and names_after:
                     chosen_name = "_".join(names_after)
-                emoji_sources.append((int(emoji_id), chosen_name))
+                emoji_sources.append((int(emoji_id), chosen_name, bool(supplied[index][0])))
         elif source_message is not None:
-            emoji_sources = [(int(match[2]), match[1]) for match in emoji_pattern.findall(source_message.content)]
+            emoji_sources = [(int(match[2]), match[1], bool(match[0])) for match in emoji_pattern.findall(source_message.content)]
 
         if emoji_sources:
-            for emoji_id, name in emoji_sources:
+            for emoji_id, name, animated in emoji_sources:
                 try:
-                    source = discord.PartialEmoji(name="source", id=emoji_id)
+                    source = discord.PartialEmoji(name="source", id=emoji_id, animated=animated)
                     image_bytes = await source.read()
                     clean_name = re.sub(r"[^A-Za-z0-9_]", "_", name)[:32]
                     if len(clean_name) < 2:
