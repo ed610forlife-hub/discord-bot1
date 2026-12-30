@@ -38,77 +38,110 @@ class Backup(commands.Cog):
             ],
         }
 
-    async def _restore_data(self, ctx: commands.Context, data: dict):
+    async def _replace_server(self, ctx: commands.Context, data: dict):
         guild = ctx.guild
-        created_roles = created_channels = 0
-        role_names = {r.name for r in guild.roles}
-        for item in data["roles"]:
-            name = str(item.get("name", ""))[:100]
-            if not name or name in role_names:
+        reason = f"Restauration complète de backup par {ctx.author}"
+
+        # Delete every regular channel/category currently present.
+        deleted_channels = 0
+        for channel in list(guild.channels):
+            try:
+                await channel.delete(reason=reason)
+                deleted_channels += 1
+            except discord.HTTPException:
+                pass
+
+        # Delete all non-managed roles the bot can manage.
+        deleted_roles = 0
+        for role in sorted(guild.roles, key=lambda r: r.position, reverse=True):
+            if role.is_default() or role.managed or role >= guild.me.top_role:
                 continue
             try:
-                safe_permissions = discord.Permissions(int(item.get("permissions", 0)))
-                for flag in ("administrator", "manage_guild", "manage_roles", "manage_channels",
-                             "manage_webhooks", "ban_members", "kick_members"):
-                    setattr(safe_permissions, flag, False)
-                await guild.create_role(name=name, permissions=safe_permissions,
-                    colour=discord.Colour(int(item.get("colour", 0))), hoist=bool(item.get("hoist", False)),
-                    mentionable=bool(item.get("mentionable", False)), reason=f"Restauration par {ctx.author}")
-                role_names.add(name)
-                created_roles += 1
+                await role.delete(reason=reason)
+                deleted_roles += 1
+            except discord.HTTPException:
+                pass
+
+        # Recreate roles with their saved permissions and visual settings.
+        roles_created = 0
+        for item in data.get("roles", []):
+            name = str(item.get("name", ""))[:100]
+            if not name:
+                continue
+            try:
+                role = await guild.create_role(
+                    name=name,
+                    permissions=discord.Permissions(int(item.get("permissions", 0))),
+                    colour=discord.Colour(int(item.get("colour", 0))),
+                    hoist=bool(item.get("hoist", False)),
+                    mentionable=bool(item.get("mentionable", False)),
+                    reason=reason,
+                )
+                roles_created += 1
             except discord.HTTPException:
                 continue
 
-        categories = {c.name: c for c in guild.categories}
+        categories = {}
+        channels_created = 0
         for item in data.get("categories", []):
             name = str(item.get("name", ""))[:100]
-            if name and name not in categories:
-                try:
-                    categories[name] = await guild.create_category(name, reason=f"Restauration par {ctx.author}")
-                    created_channels += 1
-                except discord.HTTPException:
-                    pass
+            if not name:
+                continue
+            try:
+                categories[name] = await guild.create_category(name, reason=reason)
+                channels_created += 1
+            except discord.HTTPException:
+                pass
 
-        existing_text = {c.name for c in guild.text_channels}
         for item in data.get("text_channels", []):
             name = str(item.get("name", ""))[:100]
-            if not name or name in existing_text:
+            if not name:
                 continue
-            category = categories.get(item.get("category"))
             try:
-                await guild.create_text_channel(name, category=category, topic=item.get("topic"),
+                await guild.create_text_channel(
+                    name,
+                    category=categories.get(item.get("category")),
+                    topic=item.get("topic"),
                     nsfw=bool(item.get("nsfw", False)),
                     slowmode_delay=max(0, min(21600, int(item.get("slowmode", 0)))),
-                    reason=f"Restauration par {ctx.author}")
-                existing_text.add(name)
-                created_channels += 1
+                    reason=reason,
+                )
+                channels_created += 1
             except discord.HTTPException:
                 pass
 
-        existing_voice = {c.name for c in guild.voice_channels}
         for item in data.get("voice_channels", []):
             name = str(item.get("name", ""))[:100]
-            if not name or name in existing_voice:
+            if not name:
                 continue
-            category = categories.get(item.get("category"))
             try:
-                await guild.create_voice_channel(name, category=category,
+                await guild.create_voice_channel(
+                    name,
+                    category=categories.get(item.get("category")),
                     bitrate=max(8000, min(guild.bitrate_limit, int(item.get("bitrate", 64000)))),
                     user_limit=max(0, min(99, int(item.get("user_limit", 0)))),
-                    reason=f"Restauration par {ctx.author}")
-                existing_voice.add(name)
-                created_channels += 1
+                    reason=reason,
+                )
+                channels_created += 1
             except discord.HTTPException:
                 pass
 
-        await ctx.send(view=V2Panel("Restauration terminée",
-            f"Rôles créés : **{created_roles}**\nSalons et catégories créés : **{created_channels}**\n"
-            "Restauration non destructive : aucun rôle ou salon existant n'a été supprimé ou remplacé."))
+        destination = next(iter(guild.text_channels), None)
+        message = (
+            f"Restauration complète terminée.\\nRôles supprimés : **{deleted_roles}** | "
+            f"Rôles recréés : **{roles_created}**\\n"
+            f"Salons/catégories supprimés : **{deleted_channels}** | "
+            f"Salons/catégories recréés : **{channels_created}**\\n"
+            "Les rôles gérés par des intégrations et ceux au-dessus du bot n'ont pas pu être supprimés. "
+            "Les permissions par salon et les messages ne figurent pas dans cette sauvegarde."
+        )
+        if destination:
+            await destination.send(view=V2Panel("Restauration complète terminée", message))
 
     @commands.command(name="backup")
     @permission_level(9)
     @commands.guild_only()
-    async def backup(self, ctx: commands.Context, action: str = "create"):
+    async def backup(self, ctx: commands.Context, action: str = "create", confirmation: str = ""):
         guild = ctx.guild
         action = action.lower()
         if action in ("create", "save"):
@@ -141,10 +174,19 @@ class Backup(commands.Cog):
             except (ValueError, TypeError, json.JSONDecodeError):
                 await ctx.send(view=V2Panel("Sauvegarde invalide", "La dernière sauvegarde centrale est illisible ou ne correspond pas au format attendu."))
                 return
-            await self._restore_data(ctx, data)
+            if confirmation.lower() != "confirm":
+                await ctx.send(view=V2Panel(
+                    "Confirmation requise",
+                    "Cette action va supprimer les salons, catégories et rôles actuels que le bot peut gérer, puis recréer la structure de la dernière sauvegarde. "
+                    "Les rôles gérés par des intégrations et ceux au-dessus du bot seront conservés. "
+                    "Les messages et permissions par salon ne sont pas sauvegardés. "
+                    "Pour confirmer, exécute **+backup load confirm**."
+                ))
+                return
+            await self._replace_server(ctx, data)
             return
 
-        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour enregistrer la sauvegarde dans le stockage central du bot, puis +backup load depuis le serveur de destination."))
+        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour enregistrer la sauvegarde centrale, puis +backup load pour afficher l'avertissement et +backup load confirm pour remplacer la structure du serveur."))
 
     @commands.command(name="backuprestore")
     @permission_level(9)
