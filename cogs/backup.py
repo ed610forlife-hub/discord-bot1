@@ -331,32 +331,37 @@ class Backup(commands.Cog):
         ])
         deleted_roles = sum(result is not None for result in deleted_role_results)
 
-        # Les rôles doivent exister avant de recréer les permissions des salons.
+        # Créer les rôles dans l'ordre source, du plus bas au plus haut.
+        # Les créations simultanées laissaient Discord attribuer des positions imprévisibles.
         role_map = {}
         role_positions = {}
-        async def create_role(item):
+        roles_created = 0
+        saved_roles = sorted(
+            data.get("roles", []),
+            key=lambda item: int(item.get("position", 1))
+        )
+        for item in saved_roles:
             name = str(item.get("name", ""))[:100]
             if not name:
-                return
-            role = await guild.create_role(
-                name=name,
-                permissions=discord.Permissions(int(item.get("permissions", 0))),
-                colour=discord.Colour(int(item.get("colour", 0))),
-                hoist=bool(item.get("hoist", False)),
-                mentionable=bool(item.get("mentionable", False)),
-                reason=reason,
-            )
-            role_map[name] = role
-            role_positions[role] = int(item.get("position", 1))
-            return role
+                continue
+            try:
+                role = await guild.create_role(
+                    name=name,
+                    permissions=discord.Permissions(int(item.get("permissions", 0))),
+                    colour=discord.Colour(int(item.get("colour", 0))),
+                    hoist=bool(item.get("hoist", False)),
+                    mentionable=bool(item.get("mentionable", False)),
+                    reason=reason,
+                )
+                roles_created += 1
+                role_map[name] = role
+                # Positions compactées pour conserver l'ordre relatif, même si
+                # le serveur cible possède des rôles d'intégration non supprimables.
+                role_positions[role] = roles_created
+            except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
+                warnings.append(f"Création du rôle {name} : {error}")
 
-        role_results = await __import__("asyncio").gather(*[
-            limited(f"Création du rôle {item.get('name', 'inconnu')}", lambda item=item: create_role(item))
-            for item in data.get("roles", [])
-        ])
-        roles_created = sum(role is not None for role in role_results)
-
-        # Restauration des positions des rôles en une seule opération Discord.
+        # Appliquer toutes les positions après la création, en une seule requête.
         if role_positions:
             try:
                 await guild.edit_role_positions(positions=role_positions, reason=reason)
