@@ -243,6 +243,7 @@ class Backup(commands.Cog):
     async def _replace_server(self, ctx: commands.Context, data: dict):
         guild = ctx.guild
         reason = f"Restauration complète de backup par {ctx.author}"
+        warnings = []
 
         # Delete every regular channel/category currently present.
         deleted_channels = 0
@@ -250,8 +251,8 @@ class Backup(commands.Cog):
             try:
                 await channel.delete(reason=reason)
                 deleted_channels += 1
-            except discord.HTTPException:
-                pass
+            except discord.HTTPException as error:
+                warnings.append(f"Suppression du salon {channel.name} : {error}")
 
         # Delete all non-managed roles the bot can manage.
         deleted_roles = 0
@@ -261,8 +262,8 @@ class Backup(commands.Cog):
             try:
                 await role.delete(reason=reason)
                 deleted_roles += 1
-            except discord.HTTPException:
-                pass
+            except discord.HTTPException as error:
+                warnings.append(f"Suppression du rôle {role.name} : {error}")
 
         # Recreate roles with their saved permissions and visual settings.
         roles_created = 0
@@ -282,7 +283,8 @@ class Backup(commands.Cog):
                 )
                 roles_created += 1
                 role_map[name] = role
-            except discord.HTTPException:
+            except discord.HTTPException as error:
+                warnings.append(f"Création du rôle {name} : {error}")
                 continue
 
         categories = {}
@@ -298,8 +300,8 @@ class Backup(commands.Cog):
                     reason=reason,
                 )
                 channels_created += 1
-            except discord.HTTPException:
-                pass
+            except discord.HTTPException as error:
+                warnings.append(f"Création de la catégorie {name} : {error}")
 
         for item in data.get("text_channels", []):
             name = str(item.get("name", ""))[:100]
@@ -316,8 +318,8 @@ class Backup(commands.Cog):
                     reason=reason,
                 )
                 channels_created += 1
-            except discord.HTTPException:
-                pass
+            except discord.HTTPException as error:
+                warnings.append(f"Création du salon textuel {name} : {error}")
 
         for item in data.get("voice_channels", []):
             name = str(item.get("name", ""))[:100]
@@ -333,8 +335,8 @@ class Backup(commands.Cog):
                     reason=reason,
                 )
                 channels_created += 1
-            except discord.HTTPException:
-                pass
+            except discord.HTTPException as error:
+                warnings.append(f"Création du salon vocal {name} : {error}")
 
 
         settings = data.get("guild_settings", {})
@@ -347,8 +349,8 @@ class Backup(commands.Cog):
                 description=settings.get("description"),
                 reason=reason,
             )
-        except (discord.HTTPException, TypeError, ValueError):
-            pass
+        except (discord.HTTPException, TypeError, ValueError) as error:
+            warnings.append(f"Paramètres du serveur : {error}")
 
         destination = next(iter(guild.text_channels), None)
         message = (
@@ -359,8 +361,18 @@ class Backup(commands.Cog):
             "Les rôles gérés par des intégrations et ceux au-dessus du bot n'ont pas pu être supprimés. "
             "Les messages et l'historique ne sont pas sauvegardés. Les dérogations visant des membres absents du serveur cible sont ignorées."
         )
+        if warnings:
+            preview = "\\n".join(f"• {discord.utils.escape_markdown(item)}" for item in warnings[:12])
+            remaining = len(warnings) - min(len(warnings), 12)
+            message += (
+                f"\\n\\n**Éléments ignorés ou non chargés : {len(warnings)}**\\n"
+                + preview
+                + (f"\\n… et {remaining} autre(s)." if remaining else "")
+            )
+        else:
+            message += "\\n\\n**Aucun échec détecté pendant la restauration.**"
         if destination:
-            await destination.send(view=V2Panel("Restauration complète terminée", message))
+            await destination.send(view=V2Panel("Restauration terminée", message))
 
     @commands.command(name="backup")
     @permission_level(9)
