@@ -8,6 +8,159 @@ from core.permissions import permission_level
 from core.ui import V2Panel
 
 
+
+class BackupRenameModal(discord.ui.Modal, title="Renommer la sauvegarde"):
+    new_name = discord.ui.TextInput(label="Nouveau nom", placeholder="Nom de la sauvegarde", max_length=80)
+
+    def __init__(self, cog, ctx, current_name):
+        super().__init__()
+        self.cog = cog
+        self.ctx = ctx
+        self.new_name.default = current_name
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau ne t'appartient pas.", ephemeral=True)
+            return
+        name = self.new_name.value.strip()
+        if not name:
+            await interaction.response.send_message("Le nom ne peut pas être vide.", ephemeral=True)
+            return
+        async with self.cog.bot.db.connection.execute(
+            "SELECT backup_json FROM guild_backups WHERE guild_id=0"
+        ) as cur:
+            row = await cur.fetchone()
+        if not row:
+            await interaction.response.send_message("La sauvegarde n'existe plus.", ephemeral=True)
+            return
+        data = json.loads(row["backup_json"])
+        data["backup_name"] = name
+        await self.cog.bot.db.connection.execute(
+            "UPDATE guild_backups SET backup_json=? WHERE guild_id=0",
+            (json.dumps(data, ensure_ascii=False, indent=2),)
+        )
+        await self.cog.bot.db.connection.commit()
+        await interaction.response.send_message(view=BackupPanel(self.cog, self.ctx, data, "Nom de sauvegarde modifié."))
+
+
+class BackupPanel(discord.ui.LayoutView):
+    def __init__(self, cog, ctx, data, notice=""):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.ctx = ctx
+        self.data = data
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay("**Gestion de la sauvegarde**"))
+        container.add_item(discord.ui.Separator())
+        name = discord.utils.escape_markdown(str(data.get("backup_name") or data.get("guild_name") or "Sauvegarde sans nom"))
+        details = (
+            (f"{notice}\\n\\n" if notice else "")
+            + f"**Nom :** {name}\\n"
+            + f"**Serveur source :** {discord.utils.escape_markdown(str(data.get('guild_name', 'Inconnu')))}\\n"
+            + f"**Rôles :** {len(data.get('roles', []))}\\n"
+            + f"**Catégories :** {len(data.get('categories', []))}\\n"
+            + f"**Salons textuels :** {len(data.get('text_channels', []))}\\n"
+            + f"**Salons vocaux :** {len(data.get('voice_channels', []))}"
+        )
+        container.add_item(discord.ui.TextDisplay(details))
+        row = discord.ui.ActionRow()
+        load_button = discord.ui.Button(label="Charger la backup", style=discord.ButtonStyle.success)
+        rename_button = discord.ui.Button(label="Renommer", style=discord.ButtonStyle.secondary)
+        delete_button = discord.ui.Button(label="Supprimer", style=discord.ButtonStyle.danger)
+        load_button.callback = self.load_backup
+        rename_button.callback = self.rename_backup
+        delete_button.callback = self.delete_backup
+        row.add_item(load_button)
+        row.add_item(rename_button)
+        row.add_item(delete_button)
+        container.add_item(row)
+        self.add_item(container)
+
+    async def _authorized(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau appartient à la personne qui a lancé +backup.", ephemeral=True)
+            return False
+        return True
+
+    async def load_backup(self, interaction: discord.Interaction):
+        if not await self._authorized(interaction):
+            return
+        await interaction.response.send_message(view=BackupConfirmPanel(self.cog, self.ctx, self.data))
+
+    async def rename_backup(self, interaction: discord.Interaction):
+        if not await self._authorized(interaction):
+            return
+        await interaction.response.send_modal(BackupRenameModal(self.cog, self.ctx, self.data.get("backup_name") or self.data.get("guild_name", "Sauvegarde")))
+
+    async def delete_backup(self, interaction: discord.Interaction):
+        if not await self._authorized(interaction):
+            return
+        await interaction.response.send_message(view=BackupDeleteConfirmPanel(self.cog, self.ctx))
+
+
+class BackupConfirmPanel(discord.ui.LayoutView):
+    def __init__(self, cog, ctx, data):
+        super().__init__(timeout=90)
+        self.cog, self.ctx, self.data = cog, ctx, data
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay(
+            "**Confirmer le chargement**\\nCette action supprime les salons, catégories et rôles actuels que le bot peut gérer, puis recrée ceux de la sauvegarde. Les messages et permissions individuelles des salons ne sont pas sauvegardés."
+        ))
+        row = discord.ui.ActionRow()
+        confirm = discord.ui.Button(label="Confirmer le chargement", style=discord.ButtonStyle.danger)
+        cancel = discord.ui.Button(label="Annuler", style=discord.ButtonStyle.secondary)
+        confirm.callback = self.confirm
+        cancel.callback = self.cancel
+        row.add_item(confirm)
+        row.add_item(cancel)
+        container.add_item(row)
+        self.add_item(container)
+
+    async def confirm(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau ne t'appartient pas.", ephemeral=True)
+            return
+        await interaction.response.edit_message(view=V2Panel("Restauration en cours", "La reconstruction du serveur vient de commencer."))
+        await self.cog._replace_server(self.ctx, self.data)
+
+    async def cancel(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau ne t'appartient pas.", ephemeral=True)
+            return
+        await interaction.response.edit_message(view=V2Panel("Chargement annulé", "Aucun changement n'a été effectué."))
+
+
+class BackupDeleteConfirmPanel(discord.ui.LayoutView):
+    def __init__(self, cog, ctx):
+        super().__init__(timeout=60)
+        self.cog, self.ctx = cog, ctx
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay("**Supprimer définitivement la sauvegarde centrale ?**\\nCette action est irréversible et la sauvegarde ne pourra plus être chargée."))
+        row = discord.ui.ActionRow()
+        confirm = discord.ui.Button(label="Supprimer définitivement", style=discord.ButtonStyle.danger)
+        cancel = discord.ui.Button(label="Annuler", style=discord.ButtonStyle.secondary)
+        confirm.callback = self.confirm
+        cancel.callback = self.cancel
+        row.add_item(confirm)
+        row.add_item(cancel)
+        container.add_item(row)
+        self.add_item(container)
+
+    async def confirm(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau ne t'appartient pas.", ephemeral=True)
+            return
+        await self.cog.bot.db.connection.execute("DELETE FROM guild_backups WHERE guild_id=0")
+        await self.cog.bot.db.connection.commit()
+        await interaction.response.edit_message(view=V2Panel("Sauvegarde supprimée", "La sauvegarde centrale a été supprimée définitivement."))
+
+    async def cancel(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("Ce panneau ne t'appartient pas.", ephemeral=True)
+            return
+        await interaction.response.edit_message(view=V2Panel("Suppression annulée", "La sauvegarde a été conservée."))
+
+
 class Backup(commands.Cog):
     """Sauvegarde JSON et restauration non destructive des éléments manquants."""
 
@@ -146,6 +299,7 @@ class Backup(commands.Cog):
         action = action.lower()
         if action in ("create", "save"):
             data = self._build_backup(guild)
+            data["backup_name"] = guild.name
             payload_text = json.dumps(data, ensure_ascii=False, indent=2)
             await self.bot.db.connection.execute(
                 "INSERT INTO guild_backups(guild_id, backup_json, created_at) VALUES (0, ?, CURRENT_TIMESTAMP) "
@@ -153,9 +307,25 @@ class Backup(commands.Cog):
                 (payload_text,)
             )
             await self.bot.db.connection.commit()
-            await ctx.send(view=V2Panel("Sauvegarde créée",
-                "La sauvegarde est enregistrée dans le stockage central du bot et peut être chargée depuis un autre serveur avec +backup load. "
-                "Elle contient les rôles, catégories et salons. Les overwrites de permissions et les messages ne sont pas inclus."))
+            await ctx.send(view=BackupPanel(self, ctx, data, "Nouvelle sauvegarde enregistrée."))
+            return
+
+        if action == "list":
+            async with self.bot.db.connection.execute(
+                "SELECT backup_json FROM guild_backups WHERE guild_id=0"
+            ) as cur:
+                row = await cur.fetchone()
+            if not row:
+                await ctx.send(view=V2Panel("Aucune sauvegarde", "Aucune sauvegarde centrale n'est disponible. Utilise +backup pour en créer une."))
+                return
+            try:
+                data = json.loads(row["backup_json"])
+                if data.get("format") != 1 or not isinstance(data.get("roles"), list):
+                    raise ValueError("Format invalide")
+            except (ValueError, TypeError, json.JSONDecodeError):
+                await ctx.send(view=V2Panel("Sauvegarde invalide", "La sauvegarde centrale est illisible."))
+                return
+            await ctx.send(view=BackupPanel(self, ctx, data))
             return
 
         if action == "load":
@@ -186,7 +356,7 @@ class Backup(commands.Cog):
             await self._replace_server(ctx, data)
             return
 
-        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour enregistrer la sauvegarde centrale, puis +backup load pour afficher l'avertissement et +backup load confirm pour remplacer la structure du serveur."))
+        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour créer une sauvegarde et +backup list pour ouvrir le panel de gestion (charger, renommer, supprimer)."))
 
     @commands.command(name="backuprestore")
     @permission_level(9)
