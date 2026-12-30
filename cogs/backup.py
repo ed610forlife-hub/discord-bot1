@@ -548,6 +548,47 @@ class Backup(commands.Cog):
 
         await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour créer une sauvegarde et +backup list pour ouvrir le panel de gestion (charger, renommer, supprimer)."))
 
+    @commands.command(name="reversehierarchy", aliases=["inverthierarchy", "reverse_roles"])
+    @permission_level(9)
+    @commands.guild_only()
+    async def reverse_role_hierarchy(self, ctx: commands.Context):
+        guild = ctx.guild
+        bot_member = guild.me
+        if bot_member is None or not bot_member.guild_permissions.manage_roles:
+            await ctx.send(view=V2Panel("Permission manquante", "Le bot doit avoir la permission **Gérer les rôles**."))
+            return
+
+        # Ne déplacer que les rôles non gérés situés sous le rôle le plus élevé du bot.
+        movable = [
+            role for role in guild.roles
+            if not role.is_default() and not role.managed and role < bot_member.top_role
+        ]
+        movable.sort(key=lambda role: role.position)
+        if len(movable) < 2:
+            await ctx.send(view=V2Panel("Hiérarchie inchangée", "Il faut au moins deux rôles que le bot peut gérer pour inverser leur ordre."))
+            return
+
+        positions = sorted(role.position for role in movable)
+        reversed_roles = list(reversed(movable))
+        mapping = {
+            role: position
+            for role, position in zip(reversed_roles, positions)
+        }
+        try:
+            await guild.edit_role_positions(positions=mapping, reason=f"Inversion de la hiérarchie par {ctx.author}")
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Action refusée", "Discord a refusé la modification. Vérifie la position du rôle du bot et sa permission **Gérer les rôles**."))
+            return
+        except discord.HTTPException as error:
+            await ctx.send(view=V2Panel("Erreur Discord", f"L'inversion de la hiérarchie a échoué : {error}"))
+            return
+
+        await ctx.send(view=V2Panel(
+            "Hiérarchie inversée",
+            f"Les **{len(movable)} rôles** que le bot peut gérer ont été inversés du plus bas au plus haut. "
+            "Les rôles d'intégration et ceux placés au-dessus du bot n'ont pas été modifiés."
+        ))
+
     @commands.command(name="backuprestore")
     @permission_level(9)
     @commands.guild_only()
