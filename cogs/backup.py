@@ -300,102 +300,147 @@ class Backup(commands.Cog):
 
     async def _replace_server(self, ctx: commands.Context, data: dict):
         guild = ctx.guild
-        reason = f"Restauration complète de backup par {ctx.author}"
+        reason = f"Restauration de sauvegarde par {ctx.author}"
         warnings = []
+        semaphore = __import__("asyncio").Semaphore(4)
 
-        # Delete every regular channel/category currently present.
-        deleted_channels = 0
-        for channel in list(guild.channels):
-            try:
-                await channel.delete(reason=reason)
-                deleted_channels += 1
-            except discord.HTTPException as error:
-                warnings.append(f"Suppression du salon {channel.name} : {error}")
+        async def limited(label, operation):
+            async with semaphore:
+                try:
+                    return await operation()
+                except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
+                    warnings.append(f"{label} : {error}")
+                    return None
 
-        # Delete all non-managed roles the bot can manage.
-        deleted_roles = 0
-        for role in sorted(guild.roles, key=lambda r: r.position, reverse=True):
-            if role.is_default() or role.managed or role >= guild.me.top_role:
-                continue
-            try:
-                await role.delete(reason=reason)
-                deleted_roles += 1
-            except discord.HTTPException as error:
-                warnings.append(f"Suppression du rôle {role.name} : {error}")
+        # Suppression en parallèle, avec une limite pour éviter de saturer l'API Discord.
+        channels_to_delete = list(guild.channels)
+        deleted_results = await __import__("asyncio").gather(*[
+            limited(f"Suppression du salon {channel.name}", lambda channel=channel: channel.delete(reason=reason))
+            for channel in channels_to_delete
+        ])
+        deleted_channels = sum(result is not None for result in deleted_results)
 
-        # Recreate roles with their saved permissions and visual settings.
-        roles_created = 0
+        roles_to_delete = [
+            role for role in sorted(guild.roles, key=lambda r: r.position, reverse=True)
+            if not role.is_default() and not role.managed and role < guild.me.top_role
+        ]
+        deleted_role_results = await __import__("asyncio").gather(*[
+            limited(f"Suppression du rôle {role.name}", lambda role=role: role.delete(reason=reason))
+            for role in roles_to_delete
+        ])
+        deleted_roles = sum(result is not None for result in deleted_role_results)
+
+        # Les rôles doivent exister avant de recréer les permissions des salons.
         role_map = {}
-        for item in data.get("roles", []):
+        role_positions = {}
+        async def create_role(item):
             name = str(item.get("name", ""))[:100]
             if not name:
-                continue
+                return
+            role = await guild.create_role(
+                name=name,
+                permissions=discord.Permissions(int(item.get("permissions", 0))),
+                colour=discord.Colour(int(item.get("colour", 0))),
+                hoist=bool(item.get("hoist", False)),
+                mentionable=bool(item.get("mentionable", False)),
+                reason=reason,
+            )
+            role_map[name] = role
+            role_positions[role] = int(item.get("position", 1))
+            return role
+
+        role_results = await __import__("asyncio").gather(*[
+            limited(f"Création du rôle {item.get('name', 'inconnu')}", lambda item=item: create_role(item))
+            for item in data.get("roles", [])
+        ])
+        roles_created = sum(role is not None for role in role_results)
+
+        # Restauration des positions des rôles en une seule opération Discord.
+        if role_positions:
             try:
-                role = await guild.create_role(
-                    name=name,
-                    permissions=discord.Permissions(int(item.get("permissions", 0))),
-                    colour=discord.Colour(int(item.get("colour", 0))),
-                    hoist=bool(item.get("hoist", False)),
-                    mentionable=bool(item.get("mentionable", False)),
-                    reason=reason,
-                )
-                roles_created += 1
-                role_map[name] = role
-            except discord.HTTPException as error:
-                warnings.append(f"Création du rôle {name} : {error}")
-                continue
+                await guild.edit_role_positions(positions=role_positions, reason=reason)
+            except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
+                warnings.append(f"Ordre des rôles : {error}")
 
         categories = {}
-        channels_created = 0
-        for item in data.get("categories", []):
+        category_positions = {}
+        async def create_category(item):
             name = str(item.get("name", ""))[:100]
             if not name:
-                continue
-            try:
-                categories[name] = await guild.create_category(
-                    name,
-                    overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
-                    reason=reason,
-                )
-                channels_created += 1
-            except discord.HTTPException as error:
-                warnings.append(f"Création de la catégorie {name} : {error}")
+                return
+            category = await guild.create_category(
+                name,
+                overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
+                reason=reason,
+            )
+            categories[name] = category
+            category_positions[category] = int(item.get("position", 0))
+            return category
 
-        for item in data.get("text_channels", []):
+        category_results = await __import__("asyncio").gather(*[
+            limited(f"Création de la catégorie {item.get('name', 'inconnue')}", lambda item=item: create_category(item))
+            for item in data.get("categories", [])
+        ])
+        categories_created = sum(category is not None for category in category_results)
+
+        created_channels = []
+        async def create_text(item):
             name = str(item.get("name", ""))[:100]
             if not name:
-                continue
-            try:
-                await guild.create_text_channel(
-                    name,
-                    category=categories.get(item.get("category")),
-                    overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
-                    topic=item.get("topic"),
-                    nsfw=bool(item.get("nsfw", False)),
-                    slowmode_delay=max(0, min(21600, int(item.get("slowmode", 0)))),
-                    reason=reason,
-                )
-                channels_created += 1
-            except discord.HTTPException as error:
-                warnings.append(f"Création du salon textuel {name} : {error}")
+                return
+            channel = await guild.create_text_channel(
+                name,
+                category=categories.get(item.get("category")),
+                overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
+                topic=item.get("topic"),
+                nsfw=bool(item.get("nsfw", False)),
+                slowmode_delay=max(0, min(21600, int(item.get("slowmode", 0)))),
+                reason=reason,
+            )
+            created_channels.append((channel, int(item.get("position", 0))))
+            return channel
 
-        for item in data.get("voice_channels", []):
+        async def create_voice(item):
             name = str(item.get("name", ""))[:100]
             if not name:
-                continue
-            try:
-                await guild.create_voice_channel(
-                    name,
-                    category=categories.get(item.get("category")),
-                    overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
-                    bitrate=max(8000, min(guild.bitrate_limit, int(item.get("bitrate", 64000)))),
-                    user_limit=max(0, min(99, int(item.get("user_limit", 0)))),
-                    reason=reason,
-                )
-                channels_created += 1
-            except discord.HTTPException as error:
-                warnings.append(f"Création du salon vocal {name} : {error}")
+                return
+            channel = await guild.create_voice_channel(
+                name,
+                category=categories.get(item.get("category")),
+                overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
+                bitrate=max(8000, min(guild.bitrate_limit, int(item.get("bitrate", 64000)))),
+                user_limit=max(0, min(99, int(item.get("user_limit", 0)))),
+                reason=reason,
+            )
+            created_channels.append((channel, int(item.get("position", 0))))
+            return channel
 
+        channel_jobs = []
+        channel_jobs.extend(
+            limited(f"Création du salon textuel {item.get('name', 'inconnu')}", lambda item=item: create_text(item))
+            for item in data.get("text_channels", [])
+        )
+        channel_jobs.extend(
+            limited(f"Création du salon vocal {item.get('name', 'inconnu')}", lambda item=item: create_voice(item))
+            for item in data.get("voice_channels", [])
+        )
+        channel_results = await __import__("asyncio").gather(*channel_jobs)
+        channels_created = sum(channel is not None for channel in channel_results)
+
+        # Remettre les positions des catégories et salons après leur création.
+        position_jobs = []
+        for category, position in category_positions.items():
+            position_jobs.append(limited(
+                f"Position de la catégorie {category.name}",
+                lambda category=category, position=position: category.edit(position=position, reason=reason)
+            ))
+        for channel, position in created_channels:
+            position_jobs.append(limited(
+                f"Position du salon {channel.name}",
+                lambda channel=channel, position=position: channel.edit(position=position, reason=reason)
+            ))
+        if position_jobs:
+            await __import__("asyncio").gather(*position_jobs)
 
         settings = data.get("guild_settings", {})
         try:
@@ -407,26 +452,24 @@ class Backup(commands.Cog):
                 description=settings.get("description"),
                 reason=reason,
             )
-        except (discord.HTTPException, TypeError, ValueError) as error:
+        except (discord.HTTPException, discord.Forbidden, TypeError, ValueError) as error:
             warnings.append(f"Paramètres du serveur : {error}")
 
         destination = next(iter(guild.text_channels), None)
         message = (
-            f"Restauration complète terminée.\\nRôles supprimés : **{deleted_roles}** | "
+            f"Restauration terminée.\\nRôles supprimés : **{deleted_roles}** | "
             f"Rôles recréés : **{roles_created}**\\n"
             f"Salons/catégories supprimés : **{deleted_channels}** | "
-            f"Salons/catégories recréés : **{channels_created}**\\n"
-            "Les rôles gérés par des intégrations et ceux au-dessus du bot n'ont pas pu être supprimés. "
-            "Les messages et l'historique ne sont pas sauvegardés. Les dérogations visant des membres absents du serveur cible sont ignorées."
+            f"Salons/catégories recréés : **{categories_created + channels_created}**\\n"
+            "Les positions, permissions et paramètres ont été restaurés lorsque Discord l'a permis. "
+            "Les messages et l'historique ne sont pas sauvegardés."
         )
         if warnings:
             preview = "\\n".join(f"• {discord.utils.escape_markdown(item)}" for item in warnings[:12])
             remaining = len(warnings) - min(len(warnings), 12)
-            message += (
-                f"\\n\\n**Éléments ignorés ou non chargés : {len(warnings)}**\\n"
-                + preview
-                + (f"\\n… et {remaining} autre(s)." if remaining else "")
-            )
+            message += f"\\n\\n**Éléments non restaurés : {len(warnings)}**\\n" + preview
+            if remaining:
+                message += f"\\n… et {remaining} autre(s)."
         else:
             message += "\\n\\n**Aucun échec détecté pendant la restauration.**"
         if destination:
