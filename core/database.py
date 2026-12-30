@@ -153,6 +153,11 @@ class Database:
                 created_by INTEGER NOT NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS guild_backups (
+                guild_id INTEGER PRIMARY KEY,
+                backup_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
         """)
         # Migration sans perte des anciennes configurations de bienvenue.
         async with self.connection.execute("PRAGMA table_info(welcome_settings)") as cur:
