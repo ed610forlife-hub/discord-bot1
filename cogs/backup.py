@@ -49,30 +49,55 @@ class BackupPanel(discord.ui.LayoutView):
         self.cog = cog
         self.ctx = ctx
         self.data = data
+        self.selected = False
+
         container = discord.ui.Container()
-        container.add_item(discord.ui.TextDisplay("**Gestion de la sauvegarde**"))
+        container.add_item(discord.ui.TextDisplay("**Importer**"))
         container.add_item(discord.ui.Separator())
-        name = discord.utils.escape_markdown(str(data.get("backup_name") or data.get("guild_name") or "Sauvegarde sans nom"))
-        details = (
-            (f"{notice}\\n\\n" if notice else "")
-            + f"**Nom :** {name}\\n"
-            + f"**Serveur source :** {discord.utils.escape_markdown(str(data.get('guild_name', 'Inconnu')))}\\n"
-            + f"**Rôles :** {len(data.get('roles', []))}\\n"
-            + f"**Catégories :** {len(data.get('categories', []))}\\n"
-            + f"**Salons textuels :** {len(data.get('text_channels', []))}\\n"
-            + f"**Salons vocaux :** {len(data.get('voice_channels', []))}"
+        intro = (
+            "1 fichier enregistré sur le bot peut être importé ici.\n"
+            "Choisissez-le pour voir ce qu'il contient, puis chargez-le ou gérez-le."
         )
-        container.add_item(discord.ui.TextDisplay(details))
+        if notice:
+            intro = f"**{discord.utils.escape_markdown(notice)}**\n\n" + intro
+        container.add_item(discord.ui.TextDisplay(intro))
+
+        name = discord.utils.escape_markdown(str(data.get("backup_name") or data.get("guild_name") or "Sauvegarde sans nom"))
+        self.file_select = discord.ui.Select(
+            placeholder="Choisir une sauvegarde enregistrée",
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(
+                    label=name[:100],
+                    description=f"Serveur : {str(data.get('guild_name', 'Inconnu'))[:100]}",
+                    value="backup"
+                )
+            ]
+        )
+        self.file_select.callback = self.select_backup
+        select_row = discord.ui.ActionRow()
+        select_row.add_item(self.file_select)
+        container.add_item(select_row)
+
+        self.details = discord.ui.TextDisplay(
+            "**Aucune sauvegarde sélectionnée.**\nChoisis le fichier dans la liste ci-dessus pour afficher son contenu."
+        )
+        container.add_item(self.details)
+
         row = discord.ui.ActionRow()
-        load_button = discord.ui.Button(label="Charger la backup", style=discord.ButtonStyle.success)
-        rename_button = discord.ui.Button(label="Renommer", style=discord.ButtonStyle.secondary)
-        delete_button = discord.ui.Button(label="Supprimer", style=discord.ButtonStyle.danger)
-        load_button.callback = self.load_backup
-        rename_button.callback = self.rename_backup
-        delete_button.callback = self.delete_backup
-        row.add_item(load_button)
-        row.add_item(rename_button)
-        row.add_item(delete_button)
+        self.load_button = discord.ui.Button(label="Charger", style=discord.ButtonStyle.success, disabled=True)
+        self.rename_button = discord.ui.Button(label="Renommer", style=discord.ButtonStyle.secondary, disabled=True)
+        self.delete_button = discord.ui.Button(label="Supprimer", style=discord.ButtonStyle.danger, disabled=True)
+        close_button = discord.ui.Button(label="Fermer", style=discord.ButtonStyle.secondary)
+        self.load_button.callback = self.load_backup
+        self.rename_button.callback = self.rename_backup
+        self.delete_button.callback = self.delete_backup
+        close_button.callback = self.close_panel
+        row.add_item(self.load_button)
+        row.add_item(self.rename_button)
+        row.add_item(self.delete_button)
+        row.add_item(close_button)
         container.add_item(row)
         self.add_item(container)
 
@@ -82,20 +107,53 @@ class BackupPanel(discord.ui.LayoutView):
             return False
         return True
 
+    async def select_backup(self, interaction: discord.Interaction):
+        if not await self._authorized(interaction):
+            return
+        self.selected = True
+        name = discord.utils.escape_markdown(str(self.data.get("backup_name") or self.data.get("guild_name") or "Sauvegarde sans nom"))
+        source = discord.utils.escape_markdown(str(self.data.get("guild_name", "Inconnu")))
+        self.details.content = (
+            f"**Sauvegarde sélectionnée :** {name}\n"
+            f"**Serveur source :** {source}\n"
+            f"**Rôles :** {len(self.data.get('roles', []))}\n"
+            f"**Catégories :** {len(self.data.get('categories', []))}\n"
+            f"**Salons textuels :** {len(self.data.get('text_channels', []))}\n"
+            f"**Salons vocaux :** {len(self.data.get('voice_channels', []))}"
+        )
+        self.load_button.disabled = False
+        self.rename_button.disabled = False
+        self.delete_button.disabled = False
+        await interaction.response.edit_message(view=self)
+
     async def load_backup(self, interaction: discord.Interaction):
         if not await self._authorized(interaction):
+            return
+        if not self.selected:
+            await interaction.response.send_message("Choisis d'abord une sauvegarde.", ephemeral=True)
             return
         await interaction.response.send_message(view=BackupConfirmPanel(self.cog, self.ctx, self.data))
 
     async def rename_backup(self, interaction: discord.Interaction):
         if not await self._authorized(interaction):
             return
+        if not self.selected:
+            await interaction.response.send_message("Choisis d'abord une sauvegarde.", ephemeral=True)
+            return
         await interaction.response.send_modal(BackupRenameModal(self.cog, self.ctx, self.data.get("backup_name") or self.data.get("guild_name", "Sauvegarde")))
 
     async def delete_backup(self, interaction: discord.Interaction):
         if not await self._authorized(interaction):
             return
+        if not self.selected:
+            await interaction.response.send_message("Choisis d'abord une sauvegarde.", ephemeral=True)
+            return
         await interaction.response.send_message(view=BackupDeleteConfirmPanel(self.cog, self.ctx))
+
+    async def close_panel(self, interaction: discord.Interaction):
+        if not await self._authorized(interaction):
+            return
+        await interaction.response.edit_message(view=V2Panel("Importateur fermé", "Le panneau de sauvegarde a été fermé."))
 
 
 class BackupConfirmPanel(discord.ui.LayoutView):
