@@ -10,17 +10,13 @@ from core.ui import V2Panel
 
 
 class Backup(commands.Cog):
-    """Sauvegarde JSON non destructive : restauration par création des éléments absents."""
+    """Sauvegarde JSON et restauration non destructive des éléments manquants."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @commands.command(name="backup")
-    @permission_level(9)
-    @commands.guild_only()
-    async def backup(self, ctx: commands.Context):
-        guild = ctx.guild
-        data = {
+    def _build_backup(self, guild: discord.Guild) -> dict:
+        return {
             "format": 1,
             "guild_id": guild.id,
             "guild_name": guild.name,
@@ -42,28 +38,8 @@ class Backup(commands.Cog):
                 for c in guild.voice_channels
             ],
         }
-        payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
-        file = discord.File(io.BytesIO(payload), filename=f"backup-{guild.id}.json")
-        await ctx.send(view=V2Panel("Sauvegarde créée",
-            "La sauvegarde contient les rôles, catégories et salons. Les overwrites de permissions par salon et les messages ne sont pas inclus."), file=file)
 
-    @commands.command(name="backuprestore")
-    @permission_level(9)
-    @commands.guild_only()
-    async def backuprestore(self, ctx: commands.Context, attachment: discord.Attachment):
-        if not attachment.filename.lower().endswith(".json") or attachment.size > 2_000_000:
-            await ctx.send(view=V2Panel("Fichier refusé", "Fournis un fichier JSON de moins de 2 Mo."))
-            return
-        try:
-            data = json.loads((await attachment.read()).decode("utf-8"))
-            if data.get("format") != 1 or not isinstance(data.get("roles"), list):
-                raise ValueError("Format non reconnu")
-            if int(data.get("guild_id", 0)) != ctx.guild.id:
-                raise ValueError("Cette sauvegarde ne provient pas de ce serveur")
-        except Exception:
-            await ctx.send(view=V2Panel("Sauvegarde invalide", "Le fichier ne correspond pas au format de sauvegarde attendu."))
-            return
-
+    async def _restore_data(self, ctx: commands.Context, data: dict):
         guild = ctx.guild
         created_roles = created_channels = 0
         role_names = {r.name for r in guild.roles}
@@ -102,7 +78,8 @@ class Backup(commands.Cog):
             category = categories.get(item.get("category"))
             try:
                 await guild.create_text_channel(name, category=category, topic=item.get("topic"),
-                    nsfw=bool(item.get("nsfw", False)), slowmode_delay=max(0, min(21600, int(item.get("slowmode", 0)))),
+                    nsfw=bool(item.get("nsfw", False)),
+                    slowmode_delay=max(0, min(21600, int(item.get("slowmode", 0)))),
                     reason=f"Restauration par {ctx.author}")
                 existing_text.add(name)
                 created_channels += 1
@@ -124,9 +101,69 @@ class Backup(commands.Cog):
                 created_channels += 1
             except discord.HTTPException:
                 pass
+
         await ctx.send(view=V2Panel("Restauration terminée",
             f"Rôles créés : **{created_roles}**\nSalons et catégories créés : **{created_channels}**\n"
-            "La restauration est non destructive : aucun rôle ou salon existant n'a été supprimé ou remplacé."))
+            "Restauration non destructive : aucun rôle ou salon existant n'a été supprimé ou remplacé."))
+
+    @commands.command(name="backup")
+    @permission_level(9)
+    @commands.guild_only()
+    async def backup(self, ctx: commands.Context, action: str = "create"):
+        guild = ctx.guild
+        action = action.lower()
+        if action in ("create", "save"):
+            data = self._build_backup(guild)
+            payload_text = json.dumps(data, ensure_ascii=False, indent=2)
+            await self.bot.db.connection.execute(
+                "INSERT INTO guild_backups(guild_id, backup_json, created_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
+                "ON CONFLICT(guild_id) DO UPDATE SET backup_json=excluded.backup_json, created_at=CURRENT_TIMESTAMP",
+                (guild.id, payload_text)
+            )
+            await self.bot.db.connection.commit()
+            file = discord.File(io.BytesIO(payload_text.encode("utf-8")), filename=f"backup-{guild.id}.json")
+            await ctx.send(view=V2Panel("Sauvegarde créée",
+                "La sauvegarde est enregistrée pour +backup load et jointe en JSON. "
+                "Elle contient les rôles, catégories et salons. Les overwrites de permissions et les messages ne sont pas inclus."), file=file)
+            return
+
+        if action == "load":
+            async with self.bot.db.connection.execute(
+                "SELECT backup_json, created_at FROM guild_backups WHERE guild_id=?", (guild.id,)
+            ) as cur:
+                row = await cur.fetchone()
+            if not row:
+                await ctx.send(view=V2Panel("Aucune sauvegarde", "Crée d'abord une sauvegarde avec +backup."))
+                return
+            try:
+                data = json.loads(row["backup_json"])
+                if data.get("format") != 1 or int(data.get("guild_id", 0)) != guild.id or not isinstance(data.get("roles"), list):
+                    raise ValueError("Format invalide")
+            except (ValueError, TypeError, json.JSONDecodeError):
+                await ctx.send(view=V2Panel("Sauvegarde invalide", "La dernière sauvegarde enregistrée est illisible ou ne correspond pas à ce serveur."))
+                return
+            await self._restore_data(ctx, data)
+            return
+
+        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour créer une sauvegarde ou +backup load pour charger la dernière sauvegarde."))
+
+    @commands.command(name="backuprestore")
+    @permission_level(9)
+    @commands.guild_only()
+    async def backuprestore(self, ctx: commands.Context, attachment: discord.Attachment):
+        if not attachment.filename.lower().endswith(".json") or attachment.size > 2_000_000:
+            await ctx.send(view=V2Panel("Fichier refusé", "Fournis un fichier JSON de moins de 2 Mo."))
+            return
+        try:
+            data = json.loads((await attachment.read()).decode("utf-8"))
+            if data.get("format") != 1 or not isinstance(data.get("roles"), list):
+                raise ValueError("Format non reconnu")
+            if int(data.get("guild_id", 0)) != ctx.guild.id:
+                raise ValueError("Cette sauvegarde ne provient pas de ce serveur")
+        except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError):
+            await ctx.send(view=V2Panel("Sauvegarde invalide", "Le fichier ne correspond pas au format de sauvegarde attendu."))
+            return
+        await self._restore_data(ctx, data)
 
 
 async def setup(bot: commands.Bot):
