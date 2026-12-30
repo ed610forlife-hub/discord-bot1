@@ -104,7 +104,7 @@ class BackupConfirmPanel(discord.ui.LayoutView):
         self.cog, self.ctx, self.data = cog, ctx, data
         container = discord.ui.Container()
         container.add_item(discord.ui.TextDisplay(
-            "**Confirmer le chargement**\\nCette action supprime les salons, catégories et rôles actuels que le bot peut gérer, puis recrée ceux de la sauvegarde. Les messages et permissions individuelles des salons ne sont pas sauvegardés."
+            "**Confirmer le chargement**\\nCette action supprime les salons, catégories et rôles actuels que le bot peut gérer, puis recrée ceux de la sauvegarde. Les messages et l'historique ne sont pas sauvegardés. Les permissions individuelles et dérogations sont restaurées lorsque leurs rôles ou membres sont retrouvés."
         ))
         row = discord.ui.ActionRow()
         confirm = discord.ui.Button(label="Confirmer le chargement", style=discord.ButtonStyle.danger)
@@ -167,27 +167,76 @@ class Backup(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
+    def _serialize_overwrites(self, channel: discord.abc.GuildChannel) -> list[dict]:
+        saved = []
+        for target, overwrite in channel.overwrites.items():
+            if isinstance(target, discord.Role):
+                kind = "everyone" if target.is_default() else "role"
+                target_name = target.name
+                target_id = None
+            else:
+                kind = "member"
+                target_name = None
+                target_id = target.id
+            saved.append({
+                "kind": kind,
+                "name": target_name,
+                "id": target_id,
+                "allow": overwrite.pair()[0].value,
+                "deny": overwrite.pair()[1].value,
+            })
+        return saved
+
+    def _restore_overwrites(self, guild: discord.Guild, entries: list[dict], role_map: dict[str, discord.Role]) -> dict:
+        restored = {}
+        for item in entries or []:
+            target = None
+            if item.get("kind") == "everyone":
+                target = guild.default_role
+            elif item.get("kind") == "role":
+                target = role_map.get(item.get("name"))
+            elif item.get("kind") == "member" and item.get("id"):
+                target = guild.get_member(int(item["id"]))
+            if target is None:
+                continue
+            allow = discord.Permissions(int(item.get("allow", 0)))
+            deny = discord.Permissions(int(item.get("deny", 0)))
+            restored[target] = discord.PermissionOverwrite.from_pair(allow, deny)
+        return restored
+
     def _build_backup(self, guild: discord.Guild) -> dict:
         return {
-            "format": 1,
+            "format": 2,
             "guild_id": guild.id,
             "guild_name": guild.name,
+            "guild_settings": {
+                "verification_level": guild.verification_level.value,
+                "default_notifications": guild.default_notifications.value,
+                "explicit_content_filter": guild.explicit_content_filter.value,
+                "afk_timeout": guild.afk_timeout,
+                "description": guild.description,
+            },
             "roles": [
                 {"name": r.name, "permissions": r.permissions.value, "colour": r.colour.value,
                  "hoist": r.hoist, "mentionable": r.mentionable, "position": r.position}
                 for r in guild.roles if r != guild.default_role and not r.managed
             ],
-            "categories": [{"name": c.name, "position": c.position} for c in guild.categories],
+            "categories": [
+                {"name": cat.name, "position": cat.position,
+                 "overwrites": self._serialize_overwrites(cat)}
+                for cat in guild.categories
+            ],
             "text_channels": [
-                {"name": c.name, "topic": c.topic, "nsfw": c.nsfw,
-                 "slowmode": c.slowmode_delay, "category": c.category.name if c.category else None,
-                 "position": c.position}
-                for c in guild.text_channels
+                {"name": ch.name, "topic": ch.topic, "nsfw": ch.nsfw,
+                 "slowmode": ch.slowmode_delay, "category": ch.category.name if ch.category else None,
+                 "position": ch.position, "overwrites": self._serialize_overwrites(ch)}
+                for ch in guild.text_channels
             ],
             "voice_channels": [
-                {"name": c.name, "bitrate": c.bitrate, "user_limit": c.user_limit,
-                 "category": c.category.name if c.category else None, "position": c.position}
-                for c in guild.voice_channels
+                {"name": ch.name, "bitrate": ch.bitrate, "user_limit": ch.user_limit,
+                 "category": ch.category.name if ch.category else None, "position": ch.position,
+                 "overwrites": self._serialize_overwrites(ch)}
+                for ch in guild.voice_channels
             ],
         }
 
@@ -217,6 +266,7 @@ class Backup(commands.Cog):
 
         # Recreate roles with their saved permissions and visual settings.
         roles_created = 0
+        role_map = {}
         for item in data.get("roles", []):
             name = str(item.get("name", ""))[:100]
             if not name:
@@ -231,6 +281,7 @@ class Backup(commands.Cog):
                     reason=reason,
                 )
                 roles_created += 1
+                role_map[name] = role
             except discord.HTTPException:
                 continue
 
@@ -241,7 +292,11 @@ class Backup(commands.Cog):
             if not name:
                 continue
             try:
-                categories[name] = await guild.create_category(name, reason=reason)
+                categories[name] = await guild.create_category(
+                    name,
+                    overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
+                    reason=reason,
+                )
                 channels_created += 1
             except discord.HTTPException:
                 pass
@@ -254,6 +309,7 @@ class Backup(commands.Cog):
                 await guild.create_text_channel(
                     name,
                     category=categories.get(item.get("category")),
+                    overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
                     topic=item.get("topic"),
                     nsfw=bool(item.get("nsfw", False)),
                     slowmode_delay=max(0, min(21600, int(item.get("slowmode", 0)))),
@@ -271,6 +327,7 @@ class Backup(commands.Cog):
                 await guild.create_voice_channel(
                     name,
                     category=categories.get(item.get("category")),
+                    overwrites=self._restore_overwrites(guild, item.get("overwrites", []), role_map),
                     bitrate=max(8000, min(guild.bitrate_limit, int(item.get("bitrate", 64000)))),
                     user_limit=max(0, min(99, int(item.get("user_limit", 0)))),
                     reason=reason,
@@ -279,6 +336,20 @@ class Backup(commands.Cog):
             except discord.HTTPException:
                 pass
 
+
+        settings = data.get("guild_settings", {})
+        try:
+            await guild.edit(
+                verification_level=discord.VerificationLevel(int(settings.get("verification_level", guild.verification_level.value))),
+                default_notifications=discord.NotificationLevel(int(settings.get("default_notifications", guild.default_notifications.value))),
+                explicit_content_filter=discord.ContentFilter(int(settings.get("explicit_content_filter", guild.explicit_content_filter.value))),
+                afk_timeout=int(settings.get("afk_timeout", guild.afk_timeout)),
+                description=settings.get("description"),
+                reason=reason,
+            )
+        except (discord.HTTPException, TypeError, ValueError):
+            pass
+
         destination = next(iter(guild.text_channels), None)
         message = (
             f"Restauration complète terminée.\\nRôles supprimés : **{deleted_roles}** | "
@@ -286,7 +357,7 @@ class Backup(commands.Cog):
             f"Salons/catégories supprimés : **{deleted_channels}** | "
             f"Salons/catégories recréés : **{channels_created}**\\n"
             "Les rôles gérés par des intégrations et ceux au-dessus du bot n'ont pas pu être supprimés. "
-            "Les permissions par salon et les messages ne figurent pas dans cette sauvegarde."
+            "Les messages et l'historique ne sont pas sauvegardés. Les dérogations visant des membres absents du serveur cible sont ignorées."
         )
         if destination:
             await destination.send(view=V2Panel("Restauration complète terminée", message))
@@ -320,7 +391,7 @@ class Backup(commands.Cog):
                 return
             try:
                 data = json.loads(row["backup_json"])
-                if data.get("format") != 1 or not isinstance(data.get("roles"), list):
+                if data.get("format") not in (1, 2) or not isinstance(data.get("roles"), list):
                     raise ValueError("Format invalide")
             except (ValueError, TypeError, json.JSONDecodeError):
                 await ctx.send(view=V2Panel("Sauvegarde invalide", "La sauvegarde centrale est illisible."))
@@ -339,7 +410,7 @@ class Backup(commands.Cog):
                 return
             try:
                 data = json.loads(row["backup_json"])
-                if data.get("format") != 1 or not isinstance(data.get("roles"), list):
+                if data.get("format") not in (1, 2) or not isinstance(data.get("roles"), list):
                     raise ValueError("Format invalide")
             except (ValueError, TypeError, json.JSONDecodeError):
                 await ctx.send(view=V2Panel("Sauvegarde invalide", "La dernière sauvegarde centrale est illisible ou ne correspond pas au format attendu."))
@@ -349,7 +420,7 @@ class Backup(commands.Cog):
                     "Confirmation requise",
                     "Cette action va supprimer les salons, catégories et rôles actuels que le bot peut gérer, puis recréer la structure de la dernière sauvegarde. "
                     "Les rôles gérés par des intégrations et ceux au-dessus du bot seront conservés. "
-                    "Les messages et permissions par salon ne sont pas sauvegardés. "
+                    "Les messages et l'historique ne sont pas sauvegardés. Les dérogations sont incluses lorsque leurs rôles ou membres sont retrouvés. "
                     "Pour confirmer, exécute **+backup load confirm**."
                 ))
                 return
@@ -367,7 +438,7 @@ class Backup(commands.Cog):
             return
         try:
             data = json.loads((await attachment.read()).decode("utf-8"))
-            if data.get("format") != 1 or not isinstance(data.get("roles"), list):
+            if data.get("format") not in (1, 2) or not isinstance(data.get("roles"), list):
                 raise ValueError("Format non reconnu")
         except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError):
             await ctx.send(view=V2Panel("Sauvegarde invalide", "Le fichier ne correspond pas au format de sauvegarde attendu."))
