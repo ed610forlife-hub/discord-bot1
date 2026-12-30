@@ -128,12 +128,28 @@ class Backup(commands.Cog):
             return
 
         if action == "load":
+            # Sur un autre serveur, joindre le JSON créé par +backup au message +backup load.
+            if ctx.message.attachments:
+                attachment = ctx.message.attachments[0]
+                if not attachment.filename.lower().endswith(".json") or attachment.size > 2_000_000:
+                    await ctx.send(view=V2Panel("Fichier refusé", "Joins un fichier JSON de moins de 2 Mo."))
+                    return
+                try:
+                    data = json.loads((await attachment.read()).decode("utf-8"))
+                    if data.get("format") != 1 or not isinstance(data.get("roles"), list):
+                        raise ValueError("Format invalide")
+                except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError):
+                    await ctx.send(view=V2Panel("Sauvegarde invalide", "Le fichier JSON ne correspond pas au format attendu."))
+                    return
+                await self._restore_data(ctx, data)
+                return
+
             async with self.bot.db.connection.execute(
                 "SELECT backup_json, created_at FROM guild_backups WHERE guild_id=?", (guild.id,)
             ) as cur:
                 row = await cur.fetchone()
             if not row:
-                await ctx.send(view=V2Panel("Aucune sauvegarde", "Crée d'abord une sauvegarde avec +backup."))
+                await ctx.send(view=V2Panel("Aucune sauvegarde", "Aucune sauvegarde locale. Pour importer celle d'un autre serveur, joins le fichier JSON à +backup load."))
                 return
             try:
                 data = json.loads(row["backup_json"])
@@ -145,7 +161,7 @@ class Backup(commands.Cog):
             await self._restore_data(ctx, data)
             return
 
-        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour créer une sauvegarde ou +backup load pour charger la dernière sauvegarde."))
+        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour créer une sauvegarde, +backup load pour charger la sauvegarde locale, ou joins un JSON à +backup load pour l’importer depuis un autre serveur."))
 
     @commands.command(name="backuprestore")
     @permission_level(9)
@@ -158,8 +174,6 @@ class Backup(commands.Cog):
             data = json.loads((await attachment.read()).decode("utf-8"))
             if data.get("format") != 1 or not isinstance(data.get("roles"), list):
                 raise ValueError("Format non reconnu")
-            if int(data.get("guild_id", 0)) != ctx.guild.id:
-                raise ValueError("Cette sauvegarde ne provient pas de ce serveur")
         except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError):
             await ctx.send(view=V2Panel("Sauvegarde invalide", "Le fichier ne correspond pas au format de sauvegarde attendu."))
             return
