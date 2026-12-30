@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 import json
 import discord
 from discord.ext import commands
@@ -116,52 +115,36 @@ class Backup(commands.Cog):
             data = self._build_backup(guild)
             payload_text = json.dumps(data, ensure_ascii=False, indent=2)
             await self.bot.db.connection.execute(
-                "INSERT INTO guild_backups(guild_id, backup_json, created_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
+                "INSERT INTO guild_backups(guild_id, backup_json, created_at) VALUES (0, ?, CURRENT_TIMESTAMP) "
                 "ON CONFLICT(guild_id) DO UPDATE SET backup_json=excluded.backup_json, created_at=CURRENT_TIMESTAMP",
-                (guild.id, payload_text)
+                (payload_text,)
             )
             await self.bot.db.connection.commit()
-            file = discord.File(io.BytesIO(payload_text.encode("utf-8")), filename=f"backup-{guild.id}.json")
             await ctx.send(view=V2Panel("Sauvegarde créée",
-                "La sauvegarde est enregistrée pour +backup load et jointe en JSON. "
-                "Elle contient les rôles, catégories et salons. Les overwrites de permissions et les messages ne sont pas inclus."), file=file)
+                "La sauvegarde est enregistrée dans le stockage central du bot et peut être chargée depuis un autre serveur avec +backup load. "
+                "Elle contient les rôles, catégories et salons. Les overwrites de permissions et les messages ne sont pas inclus."))
             return
 
         if action == "load":
-            # Sur un autre serveur, joindre le JSON créé par +backup au message +backup load.
-            if ctx.message.attachments:
-                attachment = ctx.message.attachments[0]
-                if not attachment.filename.lower().endswith(".json") or attachment.size > 2_000_000:
-                    await ctx.send(view=V2Panel("Fichier refusé", "Joins un fichier JSON de moins de 2 Mo."))
-                    return
-                try:
-                    data = json.loads((await attachment.read()).decode("utf-8"))
-                    if data.get("format") != 1 or not isinstance(data.get("roles"), list):
-                        raise ValueError("Format invalide")
-                except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError):
-                    await ctx.send(view=V2Panel("Sauvegarde invalide", "Le fichier JSON ne correspond pas au format attendu."))
-                    return
-                await self._restore_data(ctx, data)
-                return
-
+            # La sauvegarde est stockée une seule fois dans la base centrale du bot.
             async with self.bot.db.connection.execute(
-                "SELECT backup_json, created_at FROM guild_backups WHERE guild_id=?", (guild.id,)
+                "SELECT backup_json, created_at FROM guild_backups WHERE guild_id=0"
             ) as cur:
                 row = await cur.fetchone()
             if not row:
-                await ctx.send(view=V2Panel("Aucune sauvegarde", "Aucune sauvegarde locale. Pour importer celle d'un autre serveur, joins le fichier JSON à +backup load."))
+                await ctx.send(view=V2Panel("Aucune sauvegarde", "Aucune sauvegarde centrale n'est disponible. Lance +backup sur le serveur source d'abord."))
                 return
             try:
                 data = json.loads(row["backup_json"])
-                if data.get("format") != 1 or int(data.get("guild_id", 0)) != guild.id or not isinstance(data.get("roles"), list):
+                if data.get("format") != 1 or not isinstance(data.get("roles"), list):
                     raise ValueError("Format invalide")
             except (ValueError, TypeError, json.JSONDecodeError):
-                await ctx.send(view=V2Panel("Sauvegarde invalide", "La dernière sauvegarde enregistrée est illisible ou ne correspond pas à ce serveur."))
+                await ctx.send(view=V2Panel("Sauvegarde invalide", "La dernière sauvegarde centrale est illisible ou ne correspond pas au format attendu."))
                 return
             await self._restore_data(ctx, data)
             return
 
-        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour créer une sauvegarde, +backup load pour charger la sauvegarde locale, ou joins un JSON à +backup load pour l’importer depuis un autre serveur."))
+        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour enregistrer la sauvegarde dans le stockage central du bot, puis +backup load depuis le serveur de destination."))
 
     @commands.command(name="backuprestore")
     @permission_level(9)
