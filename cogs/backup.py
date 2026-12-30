@@ -307,7 +307,8 @@ class Backup(commands.Cog):
         async def limited(label, operation):
             async with semaphore:
                 try:
-                    return await operation()
+                    result = await operation()
+                    return result if result is not None else True
                 except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
                     warnings.append(f"{label} : {error}")
                     return None
