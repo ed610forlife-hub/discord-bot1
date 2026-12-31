@@ -223,8 +223,8 @@ class AntiRaidPanel(discord.ui.View):
         modes = self.cfg["modes"]
         active = sum(value != "off" for value in modes.values())
         embed = discord.Embed(
-            title="SECURE • Centre de protection",
-            description="Gestion anti-raid et anti-nuke du serveur. Les réglages sont enregistrés automatiquement.\n\n"
+            title="SECURE • Tableau de bord des protections",
+            description="Surveille les activités inhabituelles et protège ton serveur contre les raids et les actions malveillantes. Chaque modification est enregistrée automatiquement.\n\n"
                         f"Protections actives : {active}/{len(PROTECTIONS)}  ·  Mode global : {self.cfg.get('master_mode', 'off').upper()}",
         )
         lines = []
@@ -235,26 +235,26 @@ class AntiRaidPanel(discord.ui.View):
         embed.add_field(name="Protections actives", value="\n".join(lines), inline=False)
         thresholds = self.cfg["thresholds"]
         embed.add_field(
-            name="Seuils",
-            value=(f"Antiban : {thresholds['antiban'][0]}/{thresholds['antiban'][1]}s\n"
-                   f"Antieveryone : {thresholds['antieveryone'][0]}/{thresholds['antieveryone'][1]}s\n"
-                   f"Antideco : {thresholds['antideco'][0]}/{thresholds['antideco'][1]}s\n"
-                   f"Antitoken : {thresholds['antitoken'][0]}/{thresholds['antitoken'][1]}s\n"
-                   f"Création minimum : {self.cfg.get('creation_limit_days', 0)} jour(s)"),
+            name="Seuils de détection",
+            value=(f"Blocage des bannissements : {thresholds['antiban'][0]} action(s) en {thresholds['antiban'][1]} seconde(s)\n"
+                   f"Mentions massives : {thresholds['antieveryone'][0]} action(s) en {thresholds['antieveryone'][1]} seconde(s)\n"
+                   f"Déconnexions : {thresholds['antideco'][0]} action(s) en {thresholds['antideco'][1]} seconde(s)\n"
+                   f"Actions sensibles : {thresholds['antitoken'][0]} action(s) en {thresholds['antitoken'][1]} seconde(s)\n"
+                   f"Âge minimum du compte : {self.cfg.get('creation_limit_days', 0)} jour(s)"),
             inline=True,
         )
         log_channel = f"<#{self.cfg['raid_log_channel']}>" if self.cfg.get("raid_log_channel") else "Non configuré"
         ping_role = f"<@&{self.cfg['raid_ping_role']}>" if self.cfg.get("raid_ping_role") else "Aucun"
         embed.add_field(
-            name="Actions et alertes",
-            value=(f"Punition : {self.cfg['punishments'].get('all', 'kick')}\n"
+            name="Sanctions et notifications",
+            value=(f"Sanction appliquée : {self.cfg['punishments'].get('all', 'kick')}\n"
                    f"Salon : {log_channel}\nRôle : {ping_role}\n"
-                   f"Antitoken lock : {'ACTIF' if self.cfg.get('token_lock') else 'inactif'}"),
+                   f"Verrouillage anti-token : {'activé' if self.cfg.get('token_lock') else 'désactivé'}"),
             inline=True,
         )
         embed.add_field(name="Membres et rôles exemptés", value=f"{len(self.cfg['whitelist_users'])} membre(s) · {len(self.cfg['whitelist_roles'])} rôle(s)", inline=True)
-        embed.add_field(name="Rangs surveillés", value=f"{len(self.cfg['blrank_users'])} membre(s) · {'Tous les rôles' if self.cfg.get('blrank_all') else 'Rôles dangereux'}", inline=True)
-        embed.set_footer(text="ON : whitelist respectée · MAX : whitelist ignorée · OFF : protection inactive")
+        embed.add_field(name="Rangs surveillés", value=f"{len(self.cfg['blrank_users'])} membre(s) · {'Tous les rôles' if self.cfg.get('blrank_all') else 'Rôles à risque'}", inline=True)
+        embed.set_footer(text="ON : les exemptions sont respectées · MAX : aucune exemption · OFF : protection désactivée")
         return embed
 
     async def update(self, interaction):
