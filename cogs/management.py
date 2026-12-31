@@ -466,7 +466,7 @@ class Management(commands.Cog):
             return
         command = self.bot.get_command(command_name.lower())
         if command is None:
-            await ctx.send(view=V2Panel("Commande inconnue", f"Aucune commande nommée {command_name}.")); return
+            await ctx.send(view=V2Panel("Commande inconnue", f"Je ne trouve aucune commande appelée `{command_name}`. Vérifie son nom avec `+helpall`, puis réessaie.")); return
         permission = permission.lower()
         if permission not in {"public", "everyone", "owner", "buyer", "off"} and not (permission.isdigit() and 1 <= int(permission) <= 9):
             await ctx.send(view=V2Panel("Niveau invalide", "Indique un niveau entre 1 et 9, ou l’une des valeurs `public`, `everyone`, `owner`, `buyer` ou `off`.")); return
@@ -510,7 +510,7 @@ class Management(commands.Cog):
             await db.execute("DELETE FROM bot_blacklist WHERE guild_id=?", (ctx.guild.id,)); await db.commit()
             await ctx.send(view=V2Panel("Blacklist vidée", "La blacklist du bot a été vidée. Tous les membres peuvent de nouveau accéder au bot, selon les permissions du serveur.")); return
         if member is None or action not in {"add", "del"}:
-            await ctx.send(view=V2Panel("Utilisation", "Utilise +blbot add @membre, +blbot del @membre ou +blbot clear.")); return
+            await ctx.send(view=V2Panel("Utilisation", "Utilise `+blbot add @membre` pour bloquer un membre, `+blbot del @membre` pour lui rendre l’accès, ou `+blbot clear` pour vider toute la blacklist.")); return
         if action == "add":
             if await self.bot.db.is_trusted(ctx.guild.id, member.id) or await self.bot.is_owner(member):
                 await ctx.send(view=V2Panel("Action refusée", "Les comptes Owner et Buyer sont protégés et ne peuvent pas être ajoutés à la blacklist du bot.")); return
@@ -553,7 +553,7 @@ class Management(commands.Cog):
             return
 
         await self.bot.db.set_role_level(ctx.guild.id, level, role.id)
-        await ctx.send(view=V2Panel("Permission configurée", f"Le rôle {role.mention} est maintenant associé à la permission **{level}**. Les autres rôles de ce niveau sont conservés."))
+        await ctx.send(view=V2Panel("Permission configurée", f"Le rôle {role.mention} est maintenant associé au niveau de permission **{level}**. Les autres rôles déjà affectés à ce niveau restent autorisés."))
 
 
 async def setup(bot: commands.Bot):
