@@ -48,14 +48,14 @@ class Tickets(commands.Cog):
     @commands.guild_only()
     async def ticketclose(self, ctx: commands.Context):
         if not isinstance(ctx.channel, discord.TextChannel) or not ctx.channel.name.startswith("ticket-"):
-            await ctx.send(view=V2Panel("Action impossible", "Cette commande doit être utilisée dans un ticket."))
+            await ctx.send(view=V2Panel("Action impossible", "Cette commande fonctionne uniquement depuis un salon de ticket. Ouvre un ticket ou utilise-la dans le ticket concerné."))
             return
         if not (ctx.author.guild_permissions.manage_channels or ctx.author.id == ctx.guild.owner_id):
             topic = ctx.channel.topic or ""
             if str(ctx.author.id) not in topic:
-                await ctx.send(view=V2Panel("Accès refusé", "Seul le demandeur ou le support peut fermer ce ticket."))
+                await ctx.send(view=V2Panel("Accès refusé", "Seule la personne qui a ouvert le ticket ou un membre de l’équipe de support peut le fermer."))
                 return
-        await ctx.send(view=V2Panel("Ticket fermé", "Ce ticket sera supprimé dans 5 secondes."))
+        await ctx.send(view=V2Panel("Ticket fermé", "Le ticket est fermé. Le salon sera supprimé dans 5 secondes."))
         await ctx.channel.delete(delay=5, reason=f"Ticket fermé par {ctx.author}")
 
 
@@ -66,47 +66,47 @@ class Tickets(commands.Cog):
     @commands.guild_only()
     async def ticketadd(self, ctx: commands.Context, member: discord.Member):
         if not isinstance(ctx.channel, discord.TextChannel) or not ctx.channel.name.startswith("ticket-") or not self._is_ticket_staff(ctx):
-            await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au support dans un ticket."))
+            await ctx.send(view=V2Panel("Accès refusé", "Cette action est réservée à l’équipe de support et doit être lancée depuis le ticket concerné."))
             return
         await ctx.channel.set_permissions(member, view_channel=True, send_messages=True, read_message_history=True)
-        await ctx.send(view=V2Panel("Membre ajouté", f"{member.mention} peut maintenant accéder au ticket."))
+        await ctx.send(view=V2Panel("Membre ajouté", f"{member.mention} a maintenant accès à ce ticket."))
 
     @commands.command(name="ticketremove")
     @commands.guild_only()
     async def ticketremove(self, ctx: commands.Context, member: discord.Member):
         if not isinstance(ctx.channel, discord.TextChannel) or not ctx.channel.name.startswith("ticket-") or not self._is_ticket_staff(ctx):
-            await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au support dans un ticket."))
+            await ctx.send(view=V2Panel("Accès refusé", "Cette action est réservée à l’équipe de support et doit être lancée depuis le ticket concerné."))
             return
         await ctx.channel.set_permissions(member, overwrite=None)
-        await ctx.send(view=V2Panel("Membre retiré", f"L'accès de {member.mention} a été retiré."))
+        await ctx.send(view=V2Panel("Membre retiré", f"{member.mention} ne peut plus accéder à ce ticket."))
 
     @commands.command(name="ticketrename")
     @commands.guild_only()
     async def ticketrename(self, ctx: commands.Context, *, name: str):
         if not isinstance(ctx.channel, discord.TextChannel) or not ctx.channel.name.startswith("ticket-") or not self._is_ticket_staff(ctx):
-            await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au support dans un ticket."))
+            await ctx.send(view=V2Panel("Accès refusé", "Cette action est réservée à l’équipe de support et doit être lancée depuis le ticket concerné."))
             return
         await ctx.channel.edit(name="ticket-" + name.lower().replace(" ", "-")[:85])
-        await ctx.send(view=V2Panel("Ticket renommé", f"Nouveau nom : **{ctx.channel.name}**"))
+        await ctx.send(view=V2Panel("Ticket renommé", f"Le ticket porte maintenant le nom **{ctx.channel.name}**."))
 
     @commands.command(name="ticketclaim")
     @commands.guild_only()
     async def ticketclaim(self, ctx: commands.Context):
         if not isinstance(ctx.channel, discord.TextChannel) or not ctx.channel.name.startswith("ticket-") or not self._is_ticket_staff(ctx):
-            await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au support dans un ticket."))
+            await ctx.send(view=V2Panel("Accès refusé", "Cette action est réservée à l’équipe de support et doit être lancée depuis le ticket concerné."))
             return
         topic = ctx.channel.topic or ""
         if "Pris en charge par" in topic:
             await ctx.send(view=V2Panel("Ticket déjà pris", topic))
             return
         await ctx.channel.edit(topic=(topic + f" · Pris en charge par {ctx.author.id}")[:1024])
-        await ctx.send(view=V2Panel("Ticket pris en charge", f"{ctx.author.mention} s'occupe maintenant de ce ticket."))
+        await ctx.send(view=V2Panel("Ticket pris en charge", f"{ctx.author.mention} prend maintenant en charge ce ticket."))
 
     @commands.command(name="tickettranscript")
     @commands.guild_only()
     async def tickettranscript(self, ctx: commands.Context):
         if not isinstance(ctx.channel, discord.TextChannel) or not ctx.channel.name.startswith("ticket-") or not self._is_ticket_staff(ctx):
-            await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au support dans un ticket."))
+            await ctx.send(view=V2Panel("Accès refusé", "Cette action est réservée à l’équipe de support et doit être lancée depuis le ticket concerné."))
             return
         import io
         lines = []
@@ -114,7 +114,7 @@ class Tickets(commands.Cog):
             content = message.content or "[contenu non textuel]"
             lines.append(f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): {content}")
         payload = "\\n".join(lines).encode("utf-8")
-        await ctx.send(view=V2Panel("Transcript généré", f"{len(lines)} message(s) exporté(s)."),
+        await ctx.send(view=V2Panel("Transcript généré", f"La transcription du ticket est prête : **{len(lines)} message(s)** ont été exportés."),
                        file=discord.File(io.BytesIO(payload), filename=f"{ctx.channel.name}.txt"))
 
 
