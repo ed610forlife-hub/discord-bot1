@@ -403,7 +403,7 @@ class Management(commands.Cog):
             await db.execute("DELETE FROM permission_role_bindings WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
             await db.execute("DELETE FROM permission_roles WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
         await db.commit()
-        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"{permission} a été retirée à {target.mention}." if cur.rowcount else "Je n’ai trouvé aucune permission personnalisée correspondant à cette cible."))
+        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"L’accès **{permission}** a été retiré à {target.mention}." if cur.rowcount else "Je n’ai trouvé aucune permission personnalisée correspondant à cette cible."))
     @commands.command(name="delperm", aliases=["delpermission"])
     @permission_level(9)
     @commands.guild_only()
@@ -417,7 +417,7 @@ class Management(commands.Cog):
             await db.execute("DELETE FROM permission_role_bindings WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
             await db.execute("DELETE FROM permission_roles WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
         await db.commit()
-        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"{permission} a été retirée à {target.mention}." if cur.rowcount else "Je n’ai trouvé aucune permission personnalisée correspondant à cette cible."))
+        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"L’accès **{permission}** a été retiré à {target.mention}." if cur.rowcount else "Je n’ai trouvé aucune permission personnalisée correspondant à cette cible."))
 
     @commands.command(name="clearperms", aliases=["clearperm"])
     @permission_level(9)
@@ -438,7 +438,7 @@ class Management(commands.Cog):
         if mode in ("on", "off") and channel is None:
             await db.execute("INSERT INTO public_command_settings(guild_id,enabled) VALUES(?,?) ON CONFLICT(guild_id) DO UPDATE SET enabled=excluded.enabled", (ctx.guild.id, int(mode == "on")))
             await db.commit()
-            await ctx.send(view=V2Panel("Commandes publiques", "Les commandes publiques sont autorisées sur l’ensemble du serveur." if mode == "on" else "Les commandes publiques sont désactivées sur l’ensemble du serveur."))
+            await ctx.send(view=V2Panel("Commandes publiques", "Les commandes publiques sont maintenant accessibles dans tous les salons du serveur, sous réserve des autres permissions configurées." if mode == "on" else "Les commandes publiques sont maintenant bloquées sur l’ensemble du serveur."))
             return
         if mode in ("allow", "deny", "reset") and channel is not None:
             if mode == "reset":
@@ -446,7 +446,7 @@ class Management(commands.Cog):
             else:
                 await db.execute("INSERT INTO public_channel_overrides(guild_id,channel_id,mode) VALUES(?,?,?) ON CONFLICT(guild_id,channel_id) DO UPDATE SET mode=excluded.mode", (ctx.guild.id, channel.id, mode))
             await db.commit()
-            await ctx.send(view=V2Panel("Accès public modifié", f"{channel.mention} : " + {"allow":"commandes publiques autorisées","deny":"commandes publiques bloquées","reset":"hérite du réglage du serveur"}[mode] + "."))
+            await ctx.send(view=V2Panel("Accès public modifié", f"Le réglage d’accès public de {channel.mention} a été mis à jour : " + {"allow":"commandes publiques autorisées","deny":"commandes publiques bloquées","reset":"hérite du réglage du serveur"}[mode] + "."))
             return
         await ctx.send(view=V2Panel("Utilisation", "Utilise `+public on` ou `+public off` pour régler tout le serveur. Pour un salon précis, utilise `+public allow #salon`, `+public deny #salon` ou `+public reset #salon`."))
 
@@ -473,7 +473,7 @@ class Management(commands.Cog):
         db = self.bot.db.connection
         await db.execute("INSERT INTO permission_command_overrides(command_name,permission) VALUES(?,?) ON CONFLICT(command_name) DO UPDATE SET permission=excluded.permission", (command.qualified_name.lower(), permission))
         await db.commit()
-        await ctx.send(view=V2Panel("Permission modifiée", f"{command.qualified_name} nécessite maintenant {permission}."))
+        await ctx.send(view=V2Panel("Permission modifiée", f"La commande `{command.qualified_name}` demande maintenant le niveau d’accès **{permission}**."))
 
     @commands.command(name="changeall")
     async def changeall(self, ctx, old: str, new_level: str):
@@ -492,7 +492,7 @@ class Management(commands.Cog):
                 await db.execute("INSERT INTO permission_command_overrides(command_name,permission) VALUES(?,?) ON CONFLICT(command_name) DO UPDATE SET permission=excluded.permission", (name, new_level))
                 changed += 1
         await db.commit()
-        await ctx.send(view=V2Panel("Niveaux transférés", f"{changed} commande(s) déplacée(s) de {old} vers {new_level}."))
+        await ctx.send(view=V2Panel("Niveaux transférés", f"C’est fait : **{changed} commande(s)** ont été déplacées du niveau **{old}** vers le niveau **{new_level}**."))
 
     @commands.command(name="blbot")
     @commands.guild_only()
@@ -508,7 +508,7 @@ class Management(commands.Cog):
         action = action.lower()
         if action == "clear":
             await db.execute("DELETE FROM bot_blacklist WHERE guild_id=?", (ctx.guild.id,)); await db.commit()
-            await ctx.send(view=V2Panel("Blacklist vidée", "Tous les membres ont retrouvé l’accès.")); return
+            await ctx.send(view=V2Panel("Blacklist vidée", "La blacklist du bot a été vidée. Tous les membres peuvent de nouveau accéder au bot, selon les permissions du serveur.")); return
         if member is None or action not in {"add", "del"}:
             await ctx.send(view=V2Panel("Utilisation", "Utilise +blbot add @membre, +blbot del @membre ou +blbot clear.")); return
         if action == "add":
