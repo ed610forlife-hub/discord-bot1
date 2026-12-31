@@ -341,14 +341,14 @@ class RolePanel(ui.LayoutView):
     def render(self):
         self.clear_items()
         container = ui.Container()
-        container.add_item(ui.TextDisplay("**Gestion des rôles**\nUn seul panneau pour attribuer, retirer, créer, supprimer, recolorer et consulter les rôles."))
+        container.add_item(ui.TextDisplay("**Centre de gestion des rôles**\nDepuis ce panneau, sélectionne un membre et un rôle pour gérer les attributions, créer ou supprimer des rôles, modifier leur couleur et consulter les informations disponibles."))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(
-            f"**Membre :** {self.selected_member.mention if self.selected_member else 'Non sélectionné'}\n"
-            f"**Rôle :** {self.selected_role.mention if self.selected_role else 'Non sélectionné'}"
+            f"**Membre ciblé :** {self.selected_member.mention if self.selected_member else 'Choisis un membre ci-dessus'}\n"
+            f"**Rôle sélectionné :** {self.selected_role.mention if self.selected_role else 'Choisis un rôle ci-dessous'}"
         ))
         row = ui.ActionRow()
-        member_select = ui.UserSelect(placeholder="Choisir un membre")
+        member_select = ui.UserSelect(placeholder="Sélectionner le membre à gérer")
         async def member_cb(interaction):
             user = member_select.values[0]
             self.selected_member = self.guild.get_member(user.id)
@@ -360,7 +360,7 @@ class RolePanel(ui.LayoutView):
         container.add_item(row)
 
         row = ui.ActionRow()
-        role_select = ui.RoleSelect(placeholder="Choisir un rôle")
+        role_select = ui.RoleSelect(placeholder="Sélectionner le rôle concerné")
         async def role_cb(interaction):
             selected = role_select.values[0]
             role_id = getattr(selected, "id", None)
@@ -721,7 +721,7 @@ class RoleMenuEmbedModal(ui.Modal, title="Texte de l'embed"):
         self.footer_input.default = panel.config.get("embed_footer", "")
 
     async def on_submit(self, interaction):
-        self.panel.config["embed_title"] = str(self.title_input.value).strip() or "Choisis les rôles qui te correspondent"
+        self.panel.config["embed_title"] = str(self.title_input.value).strip() or "Sélectionne les rôles que tu souhaites obtenir"
         self.panel.config["embed_text"] = str(self.text_input.value).strip()
         self.panel.config["embed_footer"] = str(self.footer_input.value).strip()
         if self.panel.message:
@@ -1005,12 +1005,12 @@ class RoleMenuPanel(ui.LayoutView):
             try: message=await channel.fetch_message(self.target_id)
             except (discord.NotFound,discord.Forbidden,discord.HTTPException): message=None
         if message and self.config["style"] in ("buttons","select") and message.author.id!=self.ctx.bot.user.id:
-            await interaction.followup.send("Boutons et menus déroulants nécessitent un message envoyé par le bot.",ephemeral=True); return
+            await interaction.followup.send("Les boutons et les menus déroulants ne peuvent être ajoutés qu’à un message publié par le bot. Choisis un message du bot ou crée un nouveau menu.",ephemeral=True); return
         role_lines="\n".join(f"{(x.get('emoji')+' ') if x.get('emoji') else ''}**{discord.utils.escape_markdown(x['label'])}**"+(f" — {discord.utils.escape_markdown(x['description'])}" if x.get("description") else "") for x in self.config["options"])
         parts = [part for part in (self.config.get("embed_text", "").strip(), role_lines) if part]
         description = "\n\n".join(parts)
         embed=discord.Embed(
-            title=(self.config.get("embed_title") or "Choisis les rôles qui te correspondent")[:256],
+            title=(self.config.get("embed_title") or "Sélectionne les rôles que tu souhaites obtenir")[:256],
             description=description[:4096],
             colour=discord.Colour.blurple()
         )
