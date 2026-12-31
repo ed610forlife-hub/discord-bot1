@@ -389,7 +389,7 @@ class Management(commands.Cog):
     @commands.group(name="del", invoke_without_command=True)
     @commands.guild_only()
     async def del_group(self, ctx):
-        await ctx.send(view=V2Panel("Utilisation", "Utilise +del perm <niveau/commande> <rôle/membre> [#salon]."))
+        await ctx.send(view=V2Panel("Utilisation", "Pour retirer une permission, utilise `+del perm <niveau_ou_commande> <rôle_ou_membre> [#salon]`. Tu peux indiquer le niveau ou le nom de la commande, puis le rôle ou le membre concerné."))
 
     @del_group.command(name="perm")
     @permission_level(9)
@@ -403,7 +403,7 @@ class Management(commands.Cog):
             await db.execute("DELETE FROM permission_role_bindings WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
             await db.execute("DELETE FROM permission_roles WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
         await db.commit()
-        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"{permission} a été retirée à {target.mention}." if cur.rowcount else "Aucune association correspondante."))
+        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"{permission} a été retirée à {target.mention}." if cur.rowcount else "Je n’ai trouvé aucune permission personnalisée correspondant à cette cible."))
     @commands.command(name="delperm", aliases=["delpermission"])
     @permission_level(9)
     @commands.guild_only()
@@ -417,7 +417,7 @@ class Management(commands.Cog):
             await db.execute("DELETE FROM permission_role_bindings WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
             await db.execute("DELETE FROM permission_roles WHERE guild_id=? AND level=? AND role_id=?", (ctx.guild.id, int(permission), target.id))
         await db.commit()
-        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"{permission} a été retirée à {target.mention}." if cur.rowcount else "Aucune association correspondante."))
+        await ctx.send(view=V2Panel("Permission retirée" if cur.rowcount else "Aucune permission trouvée", f"{permission} a été retirée à {target.mention}." if cur.rowcount else "Je n’ai trouvé aucune permission personnalisée correspondant à cette cible."))
 
     @commands.command(name="clearperms", aliases=["clearperm"])
     @permission_level(9)
@@ -427,7 +427,7 @@ class Management(commands.Cog):
         for table in ("permission_grants", "permission_role_bindings", "permission_roles"):
             await db.execute(f"DELETE FROM {table} WHERE guild_id=?", (ctx.guild.id,))
         await db.commit()
-        await ctx.send(view=V2Panel("Permissions effacées", "Toutes les permissions personnalisées de ce serveur ont été retirées. Buyer et Owners conservent leurs accès."))
+        await ctx.send(view=V2Panel("Permissions effacées", "Toutes les permissions personnalisées ont été effacées sur ce serveur. Les accès du Buyer et des Owners restent inchangés."))
 
     @commands.command(name="public")
     @permission_level(3)
@@ -438,7 +438,7 @@ class Management(commands.Cog):
         if mode in ("on", "off") and channel is None:
             await db.execute("INSERT INTO public_command_settings(guild_id,enabled) VALUES(?,?) ON CONFLICT(guild_id) DO UPDATE SET enabled=excluded.enabled", (ctx.guild.id, int(mode == "on")))
             await db.commit()
-            await ctx.send(view=V2Panel("Commandes publiques", "Activées sur le serveur." if mode == "on" else "Désactivées sur le serveur."))
+            await ctx.send(view=V2Panel("Commandes publiques", "Les commandes publiques sont autorisées sur l’ensemble du serveur." if mode == "on" else "Les commandes publiques sont désactivées sur l’ensemble du serveur."))
             return
         if mode in ("allow", "deny", "reset") and channel is not None:
             if mode == "reset":
@@ -448,7 +448,7 @@ class Management(commands.Cog):
             await db.commit()
             await ctx.send(view=V2Panel("Accès public modifié", f"{channel.mention} : " + {"allow":"commandes publiques autorisées","deny":"commandes publiques bloquées","reset":"hérite du réglage du serveur"}[mode] + "."))
             return
-        await ctx.send(view=V2Panel("Utilisation", "Utilise +public on/off ou +public allow/deny/reset #salon."))
+        await ctx.send(view=V2Panel("Utilisation", "Utilise `+public on` ou `+public off` pour régler tout le serveur. Pour un salon précis, utilise `+public allow #salon`, `+public deny #salon` ou `+public reset #salon`."))
 
     @commands.command(name="change")
     @commands.guild_only()
@@ -459,17 +459,17 @@ class Management(commands.Cog):
             db = self.bot.db.connection
             await db.execute("DELETE FROM permission_command_overrides")
             await db.commit()
-            await ctx.send(view=V2Panel("Permissions réinitialisées", "Tous les niveaux de commandes sont revenus à leur configuration par défaut."))
+            await ctx.send(view=V2Panel("Permissions réinitialisées", "Les niveaux d’accès de toutes les commandes ont été rétablis selon la configuration par défaut."))
             return
         if permission is None:
-            await ctx.send(view=V2Panel("Utilisation", "Utilise +change <commande> <niveau/public/everyone/owner/buyer/off> ou +change reset."))
+            await ctx.send(view=V2Panel("Utilisation", "Pour modifier l’accès à une commande, utilise `+change <commande> <niveau>`. Tu peux choisir un niveau de 1 à 9, `public`, `everyone`, `owner`, `buyer` ou `off`. Pour rétablir les réglages, utilise `+change reset`."))
             return
         command = self.bot.get_command(command_name.lower())
         if command is None:
             await ctx.send(view=V2Panel("Commande inconnue", f"Aucune commande nommée {command_name}.")); return
         permission = permission.lower()
         if permission not in {"public", "everyone", "owner", "buyer", "off"} and not (permission.isdigit() and 1 <= int(permission) <= 9):
-            await ctx.send(view=V2Panel("Niveau invalide", "Utilise un niveau de 1 à 9, public, everyone, owner, buyer ou off.")); return
+            await ctx.send(view=V2Panel("Niveau invalide", "Indique un niveau entre 1 et 9, ou l’une des valeurs `public`, `everyone`, `owner`, `buyer` ou `off`.")); return
         db = self.bot.db.connection
         await db.execute("INSERT INTO permission_command_overrides(command_name,permission) VALUES(?,?) ON CONFLICT(command_name) DO UPDATE SET permission=excluded.permission", (command.qualified_name.lower(), permission))
         await db.commit()
@@ -480,7 +480,7 @@ class Management(commands.Cog):
         if not await self.bot.is_owner(ctx.author):
             await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer.")); return
         if not old.isdigit() or not new_level.isdigit() or not (1 <= int(old) <= 9 and 1 <= int(new_level) <= 9):
-            await ctx.send(view=V2Panel("Niveaux invalides", "Utilise deux niveaux entre 1 et 9.")); return
+            await ctx.send(view=V2Panel("Niveaux invalides", "Indique d’abord le niveau de départ, puis le niveau d’arrivée. Les deux valeurs doivent être comprises entre 1 et 9.")); return
         db = self.bot.db.connection
         names = set(name for names in PERMISSION_COMMANDS.values() for name in names)
         changed = 0
@@ -498,7 +498,7 @@ class Management(commands.Cog):
     @commands.guild_only()
     async def blbot(self, ctx, action: str | None = None, member: discord.Member | None = None):
         if not await self.bot.is_owner(ctx.author) and await get_member_level(ctx) < 8:
-            await ctx.send(view=V2Panel("Accès refusé", "Permission 8 ou rang Owner requis.")); return
+            await ctx.send(view=V2Panel("Accès refusé", "Cette action demande le niveau de permission 8 ou le rang Owner. Vérifie ton accès avant de réessayer.")); return
         db = self.bot.db.connection
         if action is None:
             async with db.execute("SELECT user_id,reason FROM bot_blacklist WHERE guild_id=? ORDER BY created_at", (ctx.guild.id,)) as cur:
@@ -513,11 +513,11 @@ class Management(commands.Cog):
             await ctx.send(view=V2Panel("Utilisation", "Utilise +blbot add @membre, +blbot del @membre ou +blbot clear.")); return
         if action == "add":
             if await self.bot.db.is_trusted(ctx.guild.id, member.id) or await self.bot.is_owner(member):
-                await ctx.send(view=V2Panel("Action refusée", "Un Owner ou le Buyer ne peut pas être bloqué.")); return
+                await ctx.send(view=V2Panel("Action refusée", "Les comptes Owner et Buyer sont protégés et ne peuvent pas être ajoutés à la blacklist du bot.")); return
             from types import SimpleNamespace
             target_ctx = SimpleNamespace(bot=self.bot, guild=ctx.guild, author=member, channel=ctx.channel)
             if await get_member_level(ctx) <= await get_member_level(target_ctx):
-                await ctx.send(view=V2Panel("Action refusée", "Tu dois avoir un niveau strictement supérieur à ce membre.")); return
+                await ctx.send(view=V2Panel("Action refusée", "Tu dois disposer d’un niveau d’accès supérieur à celui du membre ciblé pour modifier sa blacklist.")); return
             await self.bot.db.blacklist_user(ctx.guild.id, member.id, ctx.author.id, "Bloqué par blbot")
             message = f"{member.mention} ne peut plus utiliser les commandes du bot."
         else:
@@ -534,16 +534,16 @@ class Management(commands.Cog):
         elif second.isdigit():
             role_text, level_text = first, second
         else:
-            await ctx.send(view=V2Panel("Utilisation incorrecte", "Syntaxe : `+setperm @role 8` ou `+setperm 8 @role`."))
+            await ctx.send(view=V2Panel("Utilisation incorrecte", "Tu peux utiliser `+setperm @role 8` ou `+setperm 8 @role`. Indique le rôle et le niveau de permission à lui attribuer."))
             return
 
         try:
             level = int(level_text)
         except ValueError:
-            await ctx.send(view=V2Panel("Niveau invalide", "Le niveau doit être un nombre entre 1 et 9."))
+            await ctx.send(view=V2Panel("Niveau invalide", "Indique un niveau de permission sous forme de nombre entier, entre 1 et 9."))
             return
         if not 1 <= level <= 9:
-            await ctx.send(view=V2Panel("Configuration impossible", "Le niveau doit être compris entre 1 et 9."))
+            await ctx.send(view=V2Panel("Configuration impossible", "Le niveau demandé doit être compris entre 1 et 9. Choisis une valeur dans cette plage."))
             return
 
         try:
