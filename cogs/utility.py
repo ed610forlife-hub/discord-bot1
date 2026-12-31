@@ -80,7 +80,7 @@ class Utility(commands.Cog):
     async def snipe(self, ctx: commands.Context):
         deleted = self.snipes.get(ctx.channel.id)
         if deleted is None:
-            await ctx.send(view=V2Panel("Snipe", "Aucun message supprimé récemment dans ce salon."))
+            await ctx.send(view=V2Panel("Snipe", "Je n’ai trouvé aucun message supprimé récemment dans ce salon. Les messages supprimés avant l’activation du suivi ne sont pas disponibles."))
             return
         author = deleted["author"]
         content = discord.utils.escape_mentions(deleted["content"]) or "*Aucun contenu textuel.*"
@@ -102,7 +102,7 @@ class Utility(commands.Cog):
 
     @commands.command(name="ping")
     async def ping(self, ctx: commands.Context):
-        await ctx.send(view=V2Panel("Latence", f"Gateway : **{round(self.bot.latency * 1000)} ms**"))
+        await ctx.send(view=V2Panel("Latence", f"Temps de réponse de la connexion Discord : **{round(self.bot.latency * 1000)} ms**."))
 
     @commands.command(name="botinfo")
     async def botinfo(self, ctx: commands.Context):
@@ -141,7 +141,7 @@ class Utility(commands.Cog):
                 if source_message is None:
                     source_message = await ctx.channel.fetch_message(ctx.message.reference.message_id)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                await ctx.send(view=V2Panel("Message introuvable", "Je n'arrive pas à lire le message auquel tu réponds."))
+                await ctx.send(view=V2Panel("Message introuvable", "Je ne peux pas accéder au message auquel tu réponds. Vérifie qu’il existe toujours et que le bot peut le lire."))
                 return
 
         attachments = list(ctx.message.attachments)
@@ -191,17 +191,17 @@ class Utility(commands.Cog):
         elif attachments:
             attachment = attachments[0]
             if attachment.size > 256 * 1024:
-                await ctx.send(view=V2Panel("Image trop volumineuse", "L'image doit faire 256 Ko maximum."))
+                await ctx.send(view=V2Panel("Image trop volumineuse", "L’image ne doit pas dépasser 256 Ko. Réduis sa taille ou choisis un fichier plus léger, puis réessaie."))
                 return
             name = arguments.strip() or re.sub(r"[^A-Za-z0-9_]", "_", attachment.filename.rsplit(".", 1)[0])
             name = re.sub(r"[^A-Za-z0-9_]", "_", name)[:32]
             if len(name) < 2:
-                await ctx.send(view=V2Panel("Nom invalide", "Le nom de l'emoji doit contenir 2 à 32 lettres, chiffres ou underscores."))
+                await ctx.send(view=V2Panel("Nom invalide", "Le nom de l’emoji doit contenir entre 2 et 32 caractères. Utilise uniquement des lettres, des chiffres ou des underscores."))
                 return
             try:
                 image_bytes = await attachment.read()
                 if len(image_bytes) > 256 * 1024:
-                    await ctx.send(view=V2Panel("Image trop volumineuse", "L'image doit faire 256 Ko maximum."))
+                    await ctx.send(view=V2Panel("Image trop volumineuse", "L’image ne doit pas dépasser 256 Ko. Réduis sa taille ou choisis un fichier plus léger, puis réessaie."))
                     return
                 emoji = await ctx.guild.create_custom_emoji(
                     name=name,
@@ -226,7 +226,7 @@ class Utility(commands.Cog):
             summary.append(f"**{len(created)} emoji(s) créé(s) :** " + " ".join(created))
         if errors:
             summary.append("**Échecs :**\n" + "\n".join(errors[:10]))
-        await ctx.send(view=V2Panel("Création d'emojis", "\n".join(summary) or "Aucun emoji n'a pu être créé."))
+        await ctx.send(view=V2Panel("Création d'emojis", "\n".join(summary) or "Aucun emoji n’a été créé. Vérifie les images, les noms et le nombre d’emplacements disponibles sur le serveur."))
 
     @commands.command(name="emojilist")
     @commands.guild_only()
@@ -292,7 +292,7 @@ class Utility(commands.Cog):
         members = sorted((m for m in ctx.guild.members if not m.bot),
                          key=lambda m: (len(m.roles), m.joined_at or m.created_at), reverse=True)[:10]
         body = "\\n".join(f"{i}. {m.mention} · {len(m.roles)-1} rôle(s)" for i, m in enumerate(members, 1))
-        await ctx.send(view=V2Panel("Membres avec le plus de rôles", body or "Aucun membre en cache."))
+        await ctx.send(view=V2Panel("Membres avec le plus de rôles", body or "Aucun membre n’est actuellement disponible dans les données chargées par le bot."))
 
 
     @commands.command(name="serverowner")
