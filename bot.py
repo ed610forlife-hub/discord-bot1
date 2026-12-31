@@ -73,19 +73,19 @@ class ManagementBot(commands.Bot):
         if isinstance(error, commands.CommandOnCooldown):
             await ctx.send(view=V2Panel(
                 "Un petit instant",
-                f"Tu viens d'utiliser cette commande. Réessaie dans **{error.retry_after:.1f} seconde(s)**."
+                f"Cette commande vient d’être utilisée. Patiente encore **{error.retry_after:.1f} seconde(s)** avant de la relancer."
             ))
             return
 
         if isinstance(error, commands.NotOwner):
-            await ctx.send(view=V2Panel("Accès réservé", "Cette commande est réservée au propriétaire du bot."))
+            await ctx.send(view=V2Panel("Accès réservé", "Seul le propriétaire du bot peut utiliser cette commande. Les autres comptes ne peuvent pas accéder à cette action."))
             return
 
         if isinstance(error, commands.MissingPermissions):
             permissions = ", ".join(error.missing_permissions).replace("_", " ")
             await ctx.send(view=V2Panel(
                 "Permission manquante",
-                f"Il te manque la permission Discord suivante : **{permissions}**."
+                f"Ton compte ne possède pas la permission Discord **{permissions}**. Demande à un administrateur de te l’accorder avant de relancer la commande."
             ))
             return
 
@@ -93,14 +93,14 @@ class ManagementBot(commands.Bot):
             permissions = ", ".join(error.missing_permissions).replace("_", " ")
             await ctx.send(view=V2Panel(
                 "Le bot n'a pas les permissions nécessaires",
-                f"Pour continuer, donne-moi cette permission : **{permissions}**. Vérifie aussi que mon rôle est assez haut dans la hiérarchie."
+                f"Le bot a besoin de **{permissions}** pour effectuer cette action. Vérifie également que son rôle est placé assez haut dans la hiérarchie du serveur."
             ))
             return
 
         if isinstance(error, commands.CheckFailure):
             await ctx.send(view=V2Panel(
                 "Tu ne peux pas utiliser cette commande",
-                "Ton niveau d'accès ne permet pas d'exécuter cette action. Contacte un administrateur si tu penses que c'est une erreur."
+                "Ton niveau d’accès actuel ne permet pas d’utiliser cette commande. Consulte les permissions du serveur ou demande à un administrateur de vérifier ton accès."
             ))
             return
 
@@ -131,23 +131,23 @@ class ManagementBot(commands.Bot):
                     "Pour une durée, utilise par exemple `30m`, `2h` ou `7d`. Pour un membre, un rôle ou un salon, utilise une mention ou un identifiant si le nom ne suffit pas."
                 )
             else:
-                body = "Un des éléments indiqués n'a pas été reconnu. Vérifie les informations et réessaie."
+                body = "Je n’ai pas reconnu l’un des éléments indiqués. Vérifie les mentions, les identifiants et l’ordre des paramètres, puis relance la commande."
             await ctx.send(view=V2Panel("Voici comment utiliser la commande", body))
             return
 
         if isinstance(error, commands.NoPrivateMessage):
-            await ctx.send(view=V2Panel("À utiliser dans un serveur", "Cette commande fonctionne dans un serveur Discord, pas en message privé."))
+            await ctx.send(view=V2Panel("À utiliser dans un serveur", "Cette commande doit être lancée dans un serveur Discord. Ouvre le serveur concerné et exécute-la depuis un salon où le bot est présent."))
             return
 
         if isinstance(error, commands.DisabledCommand):
-            await ctx.send(view=V2Panel("Commande indisponible", "Cette commande est désactivée pour le moment."))
+            await ctx.send(view=V2Panel("Commande indisponible", "Cette commande a été désactivée par la configuration du bot. Elle ne peut pas être exécutée pour le moment."))
             return
 
         original = getattr(error, "original", error)
         logging.exception("Erreur de commande", exc_info=original)
         await ctx.send(view=V2Panel(
             "Impossible de terminer l'action",
-            "Un problème inattendu a empêché la commande de se terminer. Réessaie dans un instant. Si ça recommence, envoie le nom de la commande à un administrateur."
+            "La commande a rencontré un problème inattendu et n’a pas pu aller jusqu’au bout. Réessaie dans quelques instants. Si l’erreur revient, transmets le nom de la commande à un administrateur pour qu’il consulte les journaux du bot."
         ))
 
 
