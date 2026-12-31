@@ -83,17 +83,17 @@ class PermissionsPanel(ui.LayoutView):
         super().__init__(timeout=180)
         container = ui.Container()
         container.add_item(ui.TextDisplay("**Permissions**"))
-        container.add_item(ui.TextDisplay("Voici les différentes permissions ainsi que les rôles associés"))
+        container.add_item(ui.TextDisplay("Chaque niveau correspond à un accès du bot. Les rôles affichés ici disposent du niveau indiqué."))
         for level in range(1, 10):
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay(f"**Permission {level}**"))
             role_ids = role_levels.get(level, [])
             roles = [guild.get_role(role_id) for role_id in role_ids]
             role_mentions = [role.mention for role in roles if role is not None]
-            content = " , ".join(role_mentions) if role_mentions else "Aucun rôle associé"
+            content = " , ".join(role_mentions) if role_mentions else "Aucun rôle n’a été associé à ce niveau."
             container.add_item(ui.TextDisplay(f"> {content}"))
         container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay("Sanction"))
+        container.add_item(ui.TextDisplay("Règles de sanction"))
         self.add_item(container)
 
 
@@ -113,10 +113,10 @@ class HelpPanel(ui.LayoutView):
         container = ui.Container()
         body = "\n\n".join(lines)
         if self.permission_mode:
-            intro = "Les paramètres peuvent être des noms, des mentions ou des IDs.\nUn nom avec des espaces doit être entre guillemets lorsqu’un autre paramètre le suit (ex. \\\"Jean Pierre\\\" spam). Le dernier paramètre n’en a pas besoin."
+            intro = "Tu peux renseigner un nom, une mention ou un identifiant. Si un nom contient des espaces et qu’un autre paramètre vient après, place le nom entre guillemets. Exemple : `\\\"Jean Pierre\\\" spam`. Le dernier paramètre peut être écrit sans guillemets."
             content = f"**Liste des commandes par permissions**\n\n*{intro}*\n\n**{title}**\n\n{body}\n\nPage **{self.index + 1}/{len(self.categories)}**"
         else:
-            content = f"**Centre d'aide**\n\n**{title}**\n\n{body}\n\nCatégorie **{self.index + 1}/{len(self.categories)}**"
+            content = f"**Guide des commandes**\n\n**{title}**\n\n{body}\n\nCatégorie **{self.index + 1}/{len(self.categories)}**"
         if len(content) > 3900:
             content = content[:3880].rsplit("\n\n", 1)[0] + "\n\n… certaines commandes sont masquées pour respecter la limite Discord."
         container.add_item(ui.TextDisplay(content))
