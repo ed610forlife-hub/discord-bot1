@@ -115,7 +115,7 @@ class Community(commands.Cog):
         user = member or ctx.author
         fetched = await self.bot.fetch_user(user.id)
         if not fetched.banner:
-            await ctx.send(view=V2Panel("Bannière", "Cet utilisateur n'a pas de bannière publique."))
+            await ctx.send(view=V2Panel("Bannière", "Cet utilisateur n’a pas de bannière accessible publiquement sur Discord."))
             return
         await ctx.send(view=V2Panel("Bannière", f"[Ouvrir la bannière de {user}]({fetched.banner.url})"))
 
@@ -159,7 +159,7 @@ class Community(commands.Cog):
             await ctx.send(view=V2Panel("Permission manquante", "Le bot ne peut pas envoyer de message dans ce salon."))
             return
         except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur", "Discord n'a pas accepté l'envoi du message."))
+            await ctx.send(view=V2Panel("Erreur", "Discord a refusé l’envoi du message. Vérifie que le bot peut écrire dans ce salon et réessaie."))
             return
 
         try:
