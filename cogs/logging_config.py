@@ -101,7 +101,7 @@ class LoggingConfig(commands.Cog):
     async def _configure(self, ctx, kind, mode, channel):
         mode = mode.lower()
         if mode not in {"on", "off"}:
-            await ctx.send(view=V2Panel("Utilisation", f"Utilise `+{kind}log on [#salon]` ou `+{kind}log off`."))
+            await ctx.send(view=V2Panel("Utilisation", f"Pour activer les journaux, utilise `+{kind}log on #salon`. Pour les couper, utilise `+{kind}log off`. Remplace `#salon` par le salon où tu veux recevoir les notifications."))
             return
         if mode == "off":
             await self.bot.db.set_log_channel(ctx.guild.id, kind, None)
@@ -113,10 +113,10 @@ class LoggingConfig(commands.Cog):
             return
         perms = target.permissions_for(ctx.guild.me)
         if not perms.view_channel or not perms.send_messages:
-            await ctx.send(view=V2Panel("Permissions insuffisantes", f"Je ne peux pas écrire dans {target.mention}."))
+            await ctx.send(view=V2Panel("Permissions insuffisantes", f"Je ne peux pas publier les journaux dans {target.mention}. Vérifie que le bot peut voir ce salon, envoyer des messages et intégrer des liens."))
             return
         await self.bot.db.set_log_channel(ctx.guild.id, kind, target.id)
-        await ctx.send(view=V2Panel("Logs configurés", f"Les logs {LOG_LABELS[kind]} seront envoyés dans {target.mention}."))
+        await ctx.send(view=V2Panel("Logs configurés", f"C’est configuré : les événements {LOG_LABELS[kind]} seront maintenant envoyés dans {target.mention}."))
 
     async def _read_profile_image(self, ctx, url=None):
         data = await ctx.message.attachments[0].read() if ctx.message.attachments else None
@@ -193,7 +193,7 @@ class LoggingConfig(commands.Cog):
                              (ctx.guild.id, kind, target.id, permission, channel_id))
             await db.commit()
         scope = f" uniquement dans {channel.mention}" if channel else " sur tout le serveur"
-        await ctx.send(view=V2Panel("Permission attribuée", f"{target.mention} reçoit **{permission}**{scope}."))
+        await ctx.send(view=V2Panel("Permission attribuée", f"Le niveau d’accès **{permission}** a été attribué à {target.mention}{scope}."))
 
     @set_group.command(name="profil")
     @permission_level(9)
@@ -212,7 +212,7 @@ class LoggingConfig(commands.Cog):
         try:
             await self.bot.user.edit(username=name)
         except discord.HTTPException as exc:
-            await ctx.send(view=V2Panel("Modification refusée", f"Discord a refusé le changement : {exc}")); return
+            await ctx.send(view=V2Panel("Modification refusée", f"Discord n’a pas accepté le changement de nom : {exc}. Vérifie les limites de caractères et les permissions du bot.")); return
         await ctx.send(view=V2Panel("Nom modifié", f"Le bot s'appelle maintenant **{name}**."))
 
     @set_group.command(name="pic")
@@ -231,7 +231,7 @@ class LoggingConfig(commands.Cog):
         try:
             await self.bot.user.edit(avatar=data)
         except discord.HTTPException as exc:
-            await ctx.send(view=V2Panel("Avatar non modifié", f"Discord a refusé l'image : {exc}")); return
+            await ctx.send(view=V2Panel("Avatar non modifié", f"Discord n’a pas accepté cette image : {exc}. Vérifie le format et la taille du fichier.")); return
         await ctx.send(view=V2Panel("Avatar modifié", "Le nouvel avatar du bot est enregistré."))
 
     @set_group.command(name="banner")
@@ -245,7 +245,7 @@ class LoggingConfig(commands.Cog):
         try:
             await self.bot.user.edit(banner=data)
         except (discord.HTTPException, ValueError) as exc:
-            await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord a refusé la bannière : {exc}"))
+            await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord n’a pas accepté cette bannière : {exc}. Vérifie le format et la taille de l’image."))
             return
         await ctx.send(view=V2Panel("Bannière modifiée", "La bannière globale du bot a été mise à jour."))
     @set_group.group(name="server", invoke_without_command=True)
@@ -270,7 +270,7 @@ class LoggingConfig(commands.Cog):
         try:
             await ctx.guild.me.edit(nick=name[:32], reason=f"Profil modifié par {ctx.author}")
         except discord.HTTPException as exc:
-            await ctx.send(view=V2Panel("Surnom non modifié", f"Discord a refusé la modification : {exc}")); return
+            await ctx.send(view=V2Panel("Surnom non modifié", f"Discord n’a pas accepté cette modification : {exc}. Vérifie les permissions du bot et réessaie.")); return
         await ctx.send(view=V2Panel("Surnom modifié", f"Le bot apparaît maintenant sous **{name[:32]}** sur ce serveur."))
 
     @set_server_profile.command(name="banner")
@@ -284,7 +284,7 @@ class LoggingConfig(commands.Cog):
         try:
             await ctx.guild.me.edit(banner=data, reason=f"Bannière du profil serveur modifiée par {ctx.author}")
         except (discord.HTTPException, ValueError) as exc:
-            await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord a refusé la bannière du serveur : {exc}"))
+            await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord n’a pas accepté la bannière du profil sur ce serveur : {exc}. Vérifie le fichier et réessaie."))
             return
         await ctx.send(view=V2Panel("Bannière du serveur modifiée", "La bannière du profil du bot sur ce serveur a été mise à jour."))
     @set_group.command(name="modlogs", aliases=["modlog", "modlogsettings", "modlogsetting"])
