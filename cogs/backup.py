@@ -55,8 +55,8 @@ class BackupPanel(discord.ui.LayoutView):
         container.add_item(discord.ui.TextDisplay("**Importer une sauvegarde**\nSélectionne un fichier JSON créé par le bot pour consulter son contenu avant de lancer la restauration."))
         container.add_item(discord.ui.Separator())
         intro = (
-            "1 fichier enregistré sur le bot peut être importé ici.\n"
-            "Choisissez-le pour voir ce qu'il contient, puis chargez-le ou gérez-le."
+            "Une sauvegarde centrale est disponible pour ce serveur.\n"
+            "Sélectionne-la pour consulter son contenu, puis choisis de la restaurer, de la renommer ou de la supprimer."
         )
         if notice:
             intro = f"**{discord.utils.escape_markdown(notice)}**\n\n" + intro
@@ -81,7 +81,7 @@ class BackupPanel(discord.ui.LayoutView):
         container.add_item(select_row)
 
         self.details = discord.ui.TextDisplay(
-            "**Aucune sauvegarde sélectionnée.**\nChoisis le fichier dans la liste ci-dessus pour afficher son contenu."
+            "**Aucune sauvegarde sélectionnée.**\nSélectionne le fichier dans la liste pour consulter les détails avant de le restaurer ou de le gérer."
         )
         container.add_item(self.details)
 
@@ -537,10 +537,10 @@ class Backup(commands.Cog):
             if confirmation.lower() != "confirm":
                 await ctx.send(view=V2Panel(
                     "Confirmation requise",
-                    "Cette action va supprimer les salons, catégories et rôles actuels que le bot peut gérer, puis recréer la structure de la dernière sauvegarde. "
-                    "Les rôles gérés par des intégrations et ceux au-dessus du bot seront conservés. "
-                    "Les messages et l'historique ne sont pas sauvegardés. Les dérogations sont incluses lorsque leurs rôles ou membres sont retrouvés. "
-                    "Pour confirmer, exécute **+backup load confirm**."
+                    "La restauration va supprimer les salons, catégories et rôles actuels que le bot peut gérer, puis reconstruire la structure enregistrée dans la dernière sauvegarde. "
+                    "Les rôles gérés par des intégrations et ceux placés au-dessus du rôle du bot seront conservés. "
+                    "Les messages et l’historique ne sont pas sauvegardés. Les permissions particulières seront restaurées lorsque les rôles ou membres concernés seront retrouvés. "
+                    "Si tu as vérifié le serveur cible et que tu souhaites continuer, exécute **+backup load confirm**."
                 ))
                 return
             await self._replace_server(ctx, data)
