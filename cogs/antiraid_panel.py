@@ -491,7 +491,7 @@ class AntiRaidPanelCog(commands.Cog):
             return await ctx.send(view=V2Panel("Whitelist anti-raid", f"Membres : {users}\nRôles : {roles}"))
         ident = target.strip("<@!&>")
         if not ident.isdigit():
-            return await ctx.send(view=V2Panel("Format invalide", "Utilise une mention ou un ID, pas un nom."))
+            return await ctx.send(view=V2Panel("Format invalide", "Indique le membre ou le rôle avec une mention Discord ou son identifiant. Les noms seuls ne sont pas acceptés ici."))
         ident = int(ident)
         if target.startswith("<@&"):
             if ident not in cfg["whitelist_roles"]:
@@ -620,7 +620,7 @@ class AntiRaidPanelCog(commands.Cog):
                 raise ValueError
             seconds = duration_value(duration)
         except (ValueError, AttributeError):
-            return await ctx.send(view=V2Panel("Format invalide", f"Exemple : +{key} 3/1m"))
+            return await ctx.send(view=V2Panel("Format invalide", f"Exemple : `+{key} 3/1m` déclenche la protection après 3 actions en une minute. Modifie le nombre et la durée selon le seuil souhaité."))
         cfg = await self.get_config(ctx.guild.id)
         cfg["thresholds"][key] = [count, seconds]
         await self.save_config(ctx.guild.id, cfg)
@@ -637,7 +637,7 @@ class AntiRaidPanelCog(commands.Cog):
             cfg = await self.get_config(ctx.guild.id)
             cfg["token_lock"] = True
             await self.save_config(ctx.guild.id, cfg)
-            return await ctx.send(view=V2Panel("Verrouillage activé", "Tous les nouveaux arrivants seront expulsés jusqu'à la désactivation."))
+            return await ctx.send(view=V2Panel("Verrouillage activé", "Le verrouillage est actif : chaque nouvel arrivant sera expulsé jusqu’à ce que tu désactives cette option."))
         await self.set_threshold_command(ctx, "antitoken", value)
 
     @commands.command(name="creation")
@@ -653,7 +653,7 @@ class AntiRaidPanelCog(commands.Cog):
             if not 0 <= days <= 3650:
                 raise ValueError
         except ValueError:
-            return await ctx.send(view=V2Panel("Format invalide", "Utilise +creation limit 7d ou +creation limit off."))
+            return await ctx.send(view=V2Panel("Format invalide", "Utilise `+creation limit 7d` pour refuser les comptes de moins de 7 jours, ou `+creation limit off` pour retirer cette limite."))
         cfg["creation_limit_days"] = days
         cfg["modes"]["creation_limit"] = "on" if days else "off"
         await self.save_config(ctx.guild.id, cfg)
@@ -680,7 +680,7 @@ class AntiRaidPanelCog(commands.Cog):
             listing = "\n".join(f"<@{uid}>" for uid in cfg["blrank_users"]) or "Aucun membre"
             return await ctx.send(view=V2Panel("Blacklist de rang", listing))
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Blacklist de rang mise à jour", "Configuration enregistrée."))
+        await ctx.send(view=V2Panel("Blacklist de rang mise à jour", "Les réglages de protection ont bien été enregistrés."))
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
