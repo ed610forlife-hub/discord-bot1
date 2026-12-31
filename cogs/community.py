@@ -106,9 +106,9 @@ class Community(commands.Cog):
             await ctx.send(view=V2Panel("Message non envoyé", f"Impossible d'envoyer un MP à **{discord.utils.escape_markdown(member.display_name)}** : ses messages privés sont fermés ou le bot est bloqué."))
             return
         except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur d'envoi", "Discord n'a pas accepté l'envoi du message privé. Réessaie plus tard."))
+            await ctx.send(view=V2Panel("Erreur d'envoi", "Discord n’a pas accepté l’envoi du message privé. Vérifie que le destinataire peut recevoir des messages privés, puis réessaie."))
             return
-        await ctx.send(view=V2Panel("Message privé envoyé", f"Le message a été envoyé à **{discord.utils.escape_markdown(member.display_name)}**."))
+        await ctx.send(view=V2Panel("Message privé envoyé", f"Ton message privé a bien été envoyé à **{discord.utils.escape_markdown(member.display_name)}**."))
 
     @commands.command(name="banner")
     async def banner(self, ctx: commands.Context, member: discord.Member | None = None):
@@ -124,7 +124,7 @@ class Community(commands.Cog):
     async def say(self, ctx: commands.Context, *, content: str):
         content = content.strip()
         if not content:
-            await ctx.send(view=V2Panel("Utilisation", f"Utilisation : `{ctx.prefix}say [#salon] <message>`"))
+            await ctx.send(view=V2Panel("Utilisation", f"Pour envoyer un message dans le salon actuel, utilise `{ctx.prefix}say <message>`. Pour choisir un autre salon, utilise `{ctx.prefix}say #salon <message>`."))
             return
 
         # Le salon est facultatif : sans salon au début, le message part dans le salon actuel.
@@ -147,7 +147,7 @@ class Community(commands.Cog):
                 content = parts[1]
 
         if not content:
-            await ctx.send(view=V2Panel("Utilisation", f"Utilisation : `{ctx.prefix}say [#salon] <message>`"))
+            await ctx.send(view=V2Panel("Utilisation", f"Pour envoyer un message dans le salon actuel, utilise `{ctx.prefix}say <message>`. Pour choisir un autre salon, utilise `{ctx.prefix}say #salon <message>`."))
             return
         if len(content) > 1900:
             await ctx.send(view=V2Panel("Message trop long", "Ton message dépasse la limite de 1 900 caractères. Raccourcis-le puis relance la commande."))
@@ -173,7 +173,7 @@ class Community(commands.Cog):
         if len(question) > 1500:
             await ctx.send(view=V2Panel("Sondage trop long", "Le texte dépasse la limite de 1 500 caractères. Raccourcis-le puis réessaie."))
             return
-        message = await ctx.send(view=V2Panel("Sondage", f"**{question}**\\n\\nRéagis avec 👍 ou 👎."))
+        message = await ctx.send(view=V2Panel("Sondage", f"**{question}**\\n\\nVote avec 👍 pour oui ou 👎 pour non."))
         try:
             await message.add_reaction("👍")
             await message.add_reaction("👎")
@@ -186,7 +186,7 @@ class Community(commands.Cog):
         if len(idea) > 1500:
             await ctx.send(view=V2Panel("Suggestion trop longue", "Le texte dépasse la limite de 1 500 caractères. Raccourcis-le puis réessaie."))
             return
-        await ctx.send(view=V2Panel("Nouvelle suggestion", f"Proposée par {ctx.author.mention}\\n\\n{idea}"))
+        await ctx.send(view=V2Panel("Nouvelle suggestion", f"Suggestion de {ctx.author.mention}\\n\\n{idea}"))
         try:
             await ctx.message.delete()
         except discord.HTTPException:
