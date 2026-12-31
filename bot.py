@@ -69,14 +69,49 @@ class ManagementBot(commands.Bot):
     async def on_command_error(self, ctx: commands.Context, error: commands.CommandError):
         if isinstance(error, commands.CommandNotFound):
             return
+        if isinstance(error, commands.CommandOnCooldown):
+            await ctx.send(view=V2Panel(
+                "Patiente un instant",
+                f"Cette commande vient d'être utilisée. Tu pourras la relancer dans **{error.retry_after:.1f} seconde(s)**."
+            ))
+            return
         if isinstance(error, commands.CheckFailure):
-            await ctx.send(view=V2Panel("Accès refusé", str(error)))
+            await ctx.send(view=V2Panel(
+                "Commande indisponible",
+                "Tu n'as pas le niveau d'accès nécessaire pour utiliser cette commande. Si tu penses que c'est une erreur, contacte un administrateur."
+            ))
             return
-        if isinstance(error, commands.MissingRequiredArgument):
-            await ctx.send(view=V2Panel("Argument manquant", f"Utilisation incorrecte de la commande. Argument attendu : `{error.param.name}`."))
+
+        command = ctx.command
+        if isinstance(error, commands.MissingRequiredArgument) or isinstance(error, commands.BadArgument):
+            if command is not None:
+                usage = f"{ctx.clean_prefix}{command.qualified_name}"
+                if command.signature:
+                    usage += f" {command.signature}"
+                help_text = command.help or command.brief or "Suis le format indiqué ci-dessous pour utiliser cette commande."
+                body = (
+                    f"**Comment l'utiliser**\n{help_text}\n\n"
+                    f"**Format attendu**\n`{usage}`\n\n"
+                    "Vérifie les mentions, les nombres et les options, puis réessaie."
+                )
+            else:
+                body = "Vérifie les informations fournies et réessaie."
+            await ctx.send(view=V2Panel("Comment utiliser cette commande", body))
             return
-        logging.exception("Erreur de commande", exc_info=error)
-        await ctx.send(view=V2Panel("Erreur", "Une erreur est survenue pendant l'exécution de la commande."))
+
+        if isinstance(error, commands.NoPrivateMessage):
+            await ctx.send(view=V2Panel("Utilisation sur un serveur", "Cette commande doit être utilisée dans un serveur Discord, pas en message privé."))
+            return
+        if isinstance(error, commands.DisabledCommand):
+            await ctx.send(view=V2Panel("Commande désactivée", "Cette commande est temporairement indisponible."))
+            return
+
+        original = getattr(error, "original", error)
+        logging.exception("Erreur de commande", exc_info=original)
+        await ctx.send(view=V2Panel(
+            "La commande n'a pas abouti",
+            "Une erreur inattendue a empêché son exécution. Réessaie dans un instant. Si le problème continue, préviens un administrateur."
+        ))
 
 
 bot = ManagementBot()
