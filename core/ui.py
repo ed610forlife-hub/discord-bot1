@@ -7,13 +7,34 @@ from discord.ext import commands
 
 
 
+def _polish_panel_text(value: str) -> str:
+    """Harmonise les formulations répétitives des panneaux sans modifier leurs données."""
+    text = str(value)
+    replacements = (
+        ("Une erreur est survenue pendant l'exécution de la commande.", "La commande n'a pas pu aboutir. Réessaie dans un instant."),
+        ("Une erreur est survenue.", "Une erreur a empêché cette action d'aboutir. Réessaie dans un instant."),
+        ("Action refusée", "Cette action n'est pas possible"),
+        ("Permission insuffisante", "Permission manquante"),
+        ("Élément introuvable", "Impossible de trouver cet élément"),
+        ("Configuration invalide", "La configuration n'est pas valide"),
+        ("Commande incorrecte", "Vérifie la commande"),
+        ("Aucun résultat.", "Aucun résultat pour le moment."),
+        ("Aucun rôle.", "Aucun rôle n'a été trouvé sur ce serveur."),
+        ("Aucun membre.", "Aucun membre ne correspond à cette recherche."),
+        ("Opération réussie.", "C'est fait, la modification a bien été enregistrée."),
+    )
+    for before, after in replacements:
+        text = text.replace(before, after)
+    return text
+
+
 class V2Panel(ui.LayoutView):
     def __init__(self, title: str, body: str):
         super().__init__(timeout=180)
         container = ui.Container()
-        container.add_item(ui.TextDisplay(f"**{title}**"))
+        container.add_item(ui.TextDisplay(f"**{_polish_panel_text(title)}**"))
         container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay(body))
+        container.add_item(ui.TextDisplay(_polish_panel_text(body)))
         self.add_item(container)
 
 
