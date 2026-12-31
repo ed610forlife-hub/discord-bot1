@@ -69,7 +69,7 @@ class ProfileSettings(commands.Cog):
     @permission_level(9)
     async def set_name(self, ctx: commands.Context, *, name: str):
         if not 2 <= len(name) <= 32:
-            await ctx.send(view=V2Panel("Nom invalide", "Le nom doit contenir entre 2 et 32 caractères."))
+            await ctx.send(view=V2Panel("Nom invalide", "Le nom doit contenir entre 2 et 32 caractères. Raccourcis-le ou complète-le avant de réessayer."))
             return
         try:
             await self.bot.user.edit(username=name)
@@ -87,24 +87,24 @@ class ProfileSettings(commands.Cog):
             async with aiohttp.ClientSession() as session:
                 async with session.get(url) as response:
                     if response.status != 200 or response.content_length and response.content_length > 8_000_000:
-                        await ctx.send(view=V2Panel("Image invalide", "Lien inaccessible ou fichier trop volumineux."))
+                        await ctx.send(view=V2Panel("Image invalide", "Je ne peux pas récupérer cette image. Vérifie que le lien est public et que le fichier respecte les limites de Discord."))
                         return
                     data = await response.read()
         if not data:
-            await ctx.send(view=V2Panel("Image manquante", "Joins une image au message ou donne un lien direct."))
+            await ctx.send(view=V2Panel("Image manquante", "Ajoute une image à ton message ou indique un lien direct vers le fichier image, puis relance la commande."))
             return
         try:
             await self.bot.user.edit(avatar=data)
         except discord.HTTPException as e:
             await ctx.send(view=V2Panel("Avatar non modifié", f"Discord a refusé l'image : {e}"))
             return
-        await ctx.send(view=V2Panel("Avatar modifié", "Le nouvel avatar du bot est enregistré."))
+        await ctx.send(view=V2Panel("Avatar modifié", "C’est fait, le nouvel avatar du bot est maintenant enregistré."))
 
     @commands.group(name="setserver", aliases=["set_server"], invoke_without_command=True)
     @commands.guild_only()
     @permission_level(9)
     async def set_server(self, ctx: commands.Context):
-        await ctx.send(view=V2Panel("Profil du serveur", "Utilise `+setserver name <nom>` pour modifier le surnom du bot sur ce serveur."))
+        await ctx.send(view=V2Panel("Profil du serveur", "Pour changer le surnom du bot sur ce serveur, utilise `+setserver name <nom>`, puis remplace `<nom>` par le surnom souhaité."))
 
     @set_server.command(name="profil")
     @permission_level(9)
@@ -151,7 +151,7 @@ class ProfileSettings(commands.Cog):
     async def _set_activity(self, ctx, kind, text):
         parts = [p.strip() for p in text.split(",,") if p.strip()]
         if not parts or any(len(p) > 128 for p in parts):
-            await ctx.send(view=V2Panel("Activité invalide", "Chaque activité doit contenir de 1 à 128 caractères."))
+            await ctx.send(view=V2Panel("Activité invalide", "Chaque activité doit contenir entre 1 et 128 caractères. Corrige le texte avant de l’enregistrer."))
             return
         self.bot._crow_activity_type = kind
         self.bot._crow_activity_rotation = parts
@@ -166,7 +166,7 @@ class ProfileSettings(commands.Cog):
         await self.bot.change_presence(activity=None)
         self.bot._crow_activity_rotation = []
         self.bot._crow_activity_type = discord.ActivityType.playing
-        await ctx.send(view=V2Panel("Activité supprimée", "L'activité du bot a été retirée."))
+        await ctx.send(view=V2Panel("Activité supprimée", "L’activité personnalisée a été supprimée. Le bot n’affiche plus ce statut d’activité."))
 
     @commands.command(name="online")
     @permission_level(9)
