@@ -117,14 +117,14 @@ class GiveawaySetupView(ui.View):
 
     def preview(self) -> discord.Embed:
         channel = self.ctx.guild.get_channel(self.channel_id)
-        embed = discord.Embed(title="Paramètre du giveaway", colour=discord.Colour.default())
-        embed.add_field(name="Gain", value=self.prize, inline=False)
-        embed.add_field(name="Durée", value=f"{self.duration}\nFin : {discord.utils.format_dt(discord.utils.utcnow() + timedelta(seconds=self.duration_seconds), 'F')}", inline=False)
-        embed.add_field(name="Salon", value=channel.mention if channel else "Non défini", inline=False)
-        embed.add_field(name="Nombre de gagnants", value=str(self.winners), inline=False)
+        embed = discord.Embed(title="Préparer le giveaway", colour=discord.Colour.default())
+        embed.add_field(name="À gagner", value=self.prize, inline=False)
+        embed.add_field(name="Durée du tirage", value=f"{self.duration}\nFin : {discord.utils.format_dt(discord.utils.utcnow() + timedelta(seconds=self.duration_seconds), 'F')}", inline=False)
+        embed.add_field(name="Salon de publication", value=channel.mention if channel else "Non défini", inline=False)
+        embed.add_field(name="Gagnants à tirer", value=str(self.winners), inline=False)
         embed.add_field(name="Emoji", value=self.emoji, inline=False)
-        embed.add_field(name="Participation", value="Bouton" if self.button_mode else "Réaction", inline=False)
-        embed.add_field(name="Conditions", value=(self.conditions[:1000] if self.conditions else "Aucune"), inline=False)
+        embed.add_field(name="Mode de participation", value="Bouton" if self.button_mode else "Réaction", inline=False)
+        embed.add_field(name="Conditions pour participer", value=(self.conditions[:1000] if self.conditions else "Aucune"), inline=False)
         return embed
 
     async def refresh(self, interaction: discord.Interaction, note: str | None = None):
@@ -172,15 +172,15 @@ class GiveawaySetupView(ui.View):
             return
         await interaction.response.defer(ephemeral=True)
         end_at = discord.utils.utcnow() + timedelta(seconds=self.duration_seconds)
-        embed = discord.Embed(title=f"Giveaway: {self.prize}", colour=discord.Colour.default())
+        embed = discord.Embed(title=f"🎉 {self.prize}", colour=discord.Colour.default())
         embed.description = (
-            f"Cliquez sur le bouton {self.emoji} pour participer.\n" if self.button_mode
-            else f"Réagis avec {self.emoji} pour participer.\n"
+            f"Appuie sur le bouton {self.emoji} pour rejoindre le tirage.\n" if self.button_mode
+            else f"Ajoute la réaction {self.emoji} à ce message pour participer.\n"
         )
         embed.description += f"\n\n**Nombre de gagnants :** {self.winners}\n**Participants :** 0"
         if self.conditions:
             embed.add_field(name="Conditions de participation", value=self.conditions, inline=False)
-        embed.add_field(name="Fin du giveaway", value=f"Dans {discord.utils.format_dt(end_at, 'R')}", inline=False)
+        embed.add_field(name="Clôture du tirage", value=f"Dans {discord.utils.format_dt(end_at, 'R')}", inline=False)
         view = GiveawayJoinView(self.cog, 0, self.emoji) if self.button_mode else None
         if self.edit_message_id:
             try:
@@ -252,19 +252,19 @@ class GiveawayChooseView(ui.View):
         self.winners, self.emoji, self.conditions = 1, "🎉", ""
 
     def preview(self):
-        embed = discord.Embed(title="Tirage instantané", colour=discord.Colour.default())
-        embed.add_field(name="Gain", value=self.prize)
+        embed = discord.Embed(title="Préparer un tirage", colour=discord.Colour.default())
+        embed.add_field(name="À gagner", value=self.prize)
         embed.add_field(name="Salon d'annonce", value=getattr(self.channel, "mention", "Salon actuel"))
-        embed.add_field(name="Nombre de gagnants", value=str(self.winners))
-        embed.add_field(name="Emoji à compter", value=self.emoji)
-        embed.add_field(name="Conditions", value=self.conditions or "Aucune", inline=False)
+        embed.add_field(name="Gagnants à tirer", value=str(self.winners))
+        embed.add_field(name="Réaction à compter", value=self.emoji)
+        embed.add_field(name="Conditions pour participer", value=self.conditions or "Aucune", inline=False)
         embed.set_footer(text="Valide puis envoie l'ID du message à tirer.")
         return embed
 
     @ui.button(label="Modifier", emoji="✏️", style=discord.ButtonStyle.secondary)
     async def edit(self, interaction, button):
         if interaction.user.id != self.ctx.author.id:
-            await interaction.response.send_message("Seule la personne ayant lancé le tirage peut le modifier.", ephemeral=True)
+            await interaction.response.send_message("Seule la personne qui a créé ce tirage peut modifier ses réglages.", ephemeral=True)
             return
         await interaction.response.send_modal(GiveawayChooseModal(self))
 
@@ -383,7 +383,7 @@ class Giveaways(commands.Cog):
             ) as cur:
                 row = await cur.fetchone()
             if row is None:
-                await ctx.send("Aucun giveaway actif trouvé avec cet identifiant.")
+                await ctx.send("Je ne trouve aucun giveaway actif avec cet ID. Vérifie l’identifiant du message, puis réessaie.")
                 return
             view.prize = row["prize"]
             remaining = max(60, int((discord.utils.parse_time(row["ends_at"]) - discord.utils.utcnow()).total_seconds()))
@@ -651,19 +651,19 @@ class Giveaways(commands.Cog):
         ) as cur:
             row = await cur.fetchone()
         if row is None:
-            await ctx.send("Aucun giveaway trouvé avec cet identifiant.")
+            await ctx.send("Aucun tirage ne correspond à cet ID. Vérifie l’identifiant du message.")
             return
         ids = json.loads(row["entries"])
         shown = [f"<@{uid}>" for uid in ids[:50]]
-        embed = discord.Embed(title="Participants du giveaway", description="\\n".join(shown) if shown else "Aucun participant.", colour=discord.Colour.default())
-        embed.add_field(name="Total", value=str(len(ids)))
+        embed = discord.Embed(title="Participants du giveaway", description="\\n".join(shown) if shown else "Personne n’a encore rejoint ce tirage.", colour=discord.Colour.default())
+        embed.add_field(name="Nombre de participants", value=str(len(ids)))
         await ctx.send(embed=embed)
 
     @commands.group(name="end", invoke_without_command=True)
     @commands.guild_only()
     @permission_level(5)
     async def end(self, ctx: commands.Context):
-        await ctx.send("Utilisation : +end giveaway <ID>")
+        await ctx.send("Pour terminer un tirage, utilise `+end giveaway ID_DU_MESSAGE`. Remplace `ID_DU_MESSAGE` par l’identifiant du message du giveaway.")
 
     @end.command(name="giveaway")
     @commands.guild_only()
@@ -675,10 +675,10 @@ class Giveaways(commands.Cog):
         ) as cur:
             row = await cur.fetchone()
         if row is None:
-            await ctx.send("Giveaway actif introuvable.")
+            await ctx.send("Je ne trouve pas de giveaway actif correspondant à cet ID.")
             return
         await self.finish_one(dict(row))
-        await ctx.send("Le giveaway a été terminé.")
+        await ctx.send("Le tirage est terminé. Le message a été mis à jour.")
 
     @commands.command(name="reroll")
     @commands.guild_only()
@@ -690,7 +690,7 @@ class Giveaways(commands.Cog):
         ) as cur:
             row = await cur.fetchone()
         if row is None:
-            await ctx.send("Aucun giveaway terminé à relancer.")
+            await ctx.send("Il n’y a aucun tirage terminé à relancer pour le moment.")
             return
         entries = json.loads(row["entries"])
         guild = ctx.guild
@@ -708,7 +708,7 @@ class Giveaways(commands.Cog):
                 forced.append(uid)
         pool = [uid for uid in eligible if uid not in forced]
         winners = forced + (random.sample(pool, min(max(0, int(row["winners"]) - len(forced)), len(pool))) if pool else [])
-        result = ", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun participant valide."
+        result = ", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun participant ne remplit les conditions du tirage."
         await ctx.send(f"🎉 Nouveau tirage pour **{row['prize']}** : {result}")
 
 
