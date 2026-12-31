@@ -165,29 +165,51 @@ class Utility(commands.Cog):
             emoji_sources = [(int(match[2]), match[1], bool(match[0])) for match in emoji_pattern.findall(source_message.content)]
 
         if emoji_sources:
-            for emoji_id, name, animated in emoji_sources:
-                try:
-                    extension = "gif" if animated else "png"
-                    image_url = f"https://cdn.discordapp.com/emojis/{emoji_id}.{extension}?quality=lossless"
-                    async with aiohttp.ClientSession() as session:
+            timeout = aiohttp.ClientTimeout(total=20)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                for emoji_id, name, animated in emoji_sources:
+                    try:
+                        extension = "gif" if animated else "png"
+                        image_url = f"https://cdn.discordapp.com/emojis/{emoji_id}.{extension}"
                         async with session.get(image_url) as response:
                             if response.status != 200:
-                                errors.append(f"{name}: impossible de télécharger l'emoji source (HTTP {response.status}).")
+                                errors.append(
+                                    f"{name}: Discord CDN inaccessible (HTTP {response.status}). "
+                                    "L'emoji a peut-être été supprimé ou son identifiant est invalide."
+                                )
                                 continue
                             image_bytes = await response.read()
-                    clean_name = re.sub(r"[^A-Za-z0-9_]", "_", name)[:32]
-                    if len(clean_name) < 2:
-                        clean_name = f"emoji_{emoji_id % 100000}"
-                    emoji = await ctx.guild.create_custom_emoji(
-                        name=clean_name,
-                        image=image_bytes,
-                        reason=f"Emoji copié par {ctx.author} ({ctx.author.id})",
-                    )
-                    created.append(str(emoji))
-                except discord.HTTPException as error:
-                    errors.append(f"{name}: Discord a refusé la création (HTTP {error.status}).")
-                except (discord.Forbidden, discord.NotFound) as error:
-                    errors.append(f"{name}: emoji source inaccessible ({type(error).__name__}).")
+
+                        if not image_bytes:
+                            errors.append(f"{name}: le fichier de l'emoji téléchargé est vide.")
+                            continue
+
+                        clean_name = re.sub(r"[^A-Za-z0-9_]", "_", name)[:32].strip("_")
+                        if len(clean_name) < 2:
+                            clean_name = f"emoji_{emoji_id % 100000}"
+
+                        emoji = await ctx.guild.create_custom_emoji(
+                            name=clean_name,
+                            image=image_bytes,
+                            reason=f"Emoji copié par {ctx.author} ({ctx.author.id})",
+                        )
+                        created.append(str(emoji))
+                    except discord.Forbidden:
+                        errors.append(
+                            f"{name}: Discord refuse la création. Vérifie la permission "
+                            "**Gérer les expressions** du bot."
+                        )
+                    except discord.HTTPException as error:
+                        detail = getattr(error, "text", None) or str(error)
+                        errors.append(
+                            f"{name}: Discord a refusé la création (HTTP {error.status}) : "
+                            f"{detail[:180]}"
+                        )
+                    except (aiohttp.ClientError, TimeoutError) as error:
+                        errors.append(
+                            f"{name}: échec du téléchargement de l'emoji "
+                            f"({type(error).__name__})."
+                        )
         elif attachments:
             attachment = attachments[0]
             if attachment.size > 256 * 1024:
