@@ -187,7 +187,7 @@ class GiveawaySetupView(ui.View):
                 message = await channel.fetch_message(self.edit_message_id)
                 await message.edit(embed=embed, view=view)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                await interaction.followup.send("Impossible de modifier ce giveaway.", ephemeral=True)
+                await interaction.followup.send("Je n’ai pas réussi à modifier ce tirage. Vérifie que le message existe toujours et que le bot peut le modifier.", ephemeral=True)
                 return
         else:
             message = await channel.send(embed=embed, view=view)
