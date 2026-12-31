@@ -100,7 +100,7 @@ class AdvancedProtection(commands.Cog):
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur", "Le bannissement n’a pas abouti. Vérifie les permissions du bot, puis relance la commande dans quelques instants."))
             return
-        await ctx.send(view=V2Panel("Membre blacklisté", f"**{discord.utils.escape_markdown(str(member))}** a été banni de ce serveur.\nMotif : {discord.utils.escape_markdown(reason)}"))
+        await ctx.send(view=V2Panel("Membre blacklisté", f"**{discord.utils.escape_markdown(str(member))}** a été ajouté à la blacklist et banni du serveur.\nMotif : {discord.utils.escape_markdown(reason)}"))
 
     @commands.command(name="unbl")
     @commands.guild_only()
@@ -120,7 +120,7 @@ class AdvancedProtection(commands.Cog):
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur", "Le débannissement n’a pas abouti. Vérifie les permissions du bot et réessaie."))
             return
-        await ctx.send(view=V2Panel("Blacklist levée", f"**{discord.utils.escape_markdown(str(user))}** peut de nouveau rejoindre ce serveur."))
+        await ctx.send(view=V2Panel("Blacklist levée", f"Le bannissement de **{discord.utils.escape_markdown(str(user))}** a été levé. Cette personne peut de nouveau rejoindre le serveur."))
 
     @commands.command(name="blist")
     @commands.guild_only()
