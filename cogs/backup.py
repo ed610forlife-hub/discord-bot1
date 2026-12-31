@@ -153,7 +153,7 @@ class BackupPanel(discord.ui.LayoutView):
     async def close_panel(self, interaction: discord.Interaction):
         if not await self._authorized(interaction):
             return
-        await interaction.response.edit_message(view=V2Panel("Importateur fermé", "Le panneau de sauvegarde a été fermé."))
+        await interaction.response.edit_message(view=V2Panel("Importateur fermé", "Le panneau de sauvegarde est fermé. Aucune autre action ne sera effectuée depuis cette fenêtre."))
 
 
 class BackupConfirmPanel(discord.ui.LayoutView):
