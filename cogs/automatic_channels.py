@@ -54,14 +54,14 @@ class AutomaticChannels(commands.Cog):
                 if em.id and self.bot.get_emoji(em.id) is None: raise ValueError()
                 valid.append(str(em))
             except Exception:
-                await ctx.send(view=V2Panel("Emoji invalide",f"{raw} n'est pas utilisable par le bot.")); return
+                await ctx.send(view=V2Panel("Emoji invalide",f"Je ne peux pas utiliser l’emoji `{raw}`. Vérifie qu’il existe et que le bot a accès au serveur qui l’héberge.")); return
         merged=list(dict.fromkeys(existing+valid))
         if len(merged)>5:
             await ctx.send(view=V2Panel("Limite atteinte","Tu peux configurer jusqu’à 5 réactions automatiques par salon. Retire-en une avant d’en ajouter une autre.")); return
         for em in valid:
             await self.bot.db.connection.execute("INSERT OR IGNORE INTO auto_reactions VALUES (?,?,?)",(ctx.guild.id,channel.id,em))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Réactions configurées",f"{' '.join(merged)} seront ajoutées dans {channel.mention}."))
+        await ctx.send(view=V2Panel("Réactions configurées",f"Les réactions {' '.join(merged)} seront ajoutées automatiquement aux nouveaux messages publiés dans {channel.mention}."))
 
     @autoreact.command(name="del")
     @commands.guild_only()
@@ -69,7 +69,7 @@ class AutomaticChannels(commands.Cog):
     async def autoreact_del(self,ctx,channel:discord.TextChannel,*,emoji:str):
         cur=await self.bot.db.connection.execute("DELETE FROM auto_reactions WHERE guild_id=? AND channel_id=? AND emoji=?",(ctx.guild.id,channel.id,emoji))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Réaction retirée" if cur.rowcount else "Introuvable",f"{emoji} retirée de {channel.mention}."))
+        await ctx.send(view=V2Panel("Réaction retirée" if cur.rowcount else "Introuvable",f"La réaction {emoji} ne sera plus ajoutée automatiquement dans {channel.mention}."))
 
     @commands.group(name="autothread",invoke_without_command=True)
     @commands.guild_only()
@@ -107,7 +107,7 @@ class AutomaticChannels(commands.Cog):
         enabled=state.lower()=="on"
         await self.bot.db.connection.execute("INSERT INTO auto_publish(guild_id,enabled) VALUES (?,?) ON CONFLICT(guild_id) DO UPDATE SET enabled=excluded.enabled",(ctx.guild.id,int(enabled)))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Publication automatique","La publication automatique est activée dans les salons d’annonces." if enabled else "Désactivée."))
+        await ctx.send(view=V2Panel("Publication automatique","La publication automatique est activée dans les salons d’annonces." if enabled else "La fonctionnalité est désactivée. Aucun nouveau contenu ne sera traité automatiquement."))
 
     @commands.group(name="piconly",invoke_without_command=True)
     @commands.guild_only()
@@ -153,7 +153,7 @@ class AutomaticChannels(commands.Cog):
         def check(m): return m.author.id==ctx.author.id and m.channel.id==ctx.channel.id
         try: answer=await self.bot.wait_for("message",timeout=120,check=check)
         except asyncio.TimeoutError:
-            await prompt.edit(view=V2Panel("Expiré","Aucun texte reçu.")); return
+            await prompt.edit(view=V2Panel("Expiré","Je n’ai reçu aucun texte avant la fin du délai. Relance la commande et réponds au message de configuration sans attendre.")); return
         text=answer.content.strip()
         if not text or len(text)>1900:
             await prompt.edit(view=V2Panel("Message invalide","Le texte doit contenir entre 1 et 1 900 caractères. Modifie-le puis réponds de nouveau à la demande.")); return
