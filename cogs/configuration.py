@@ -60,7 +60,7 @@ class Configuration(commands.Cog):
             return
         await self.bot.db.set_prefix(ctx.guild.id, prefix)
         self.bot.prefix_cache.pop(ctx.guild.id, None)
-        await ctx.send(view=V2Panel("Préfixe modifié", f"Le nouveau préfixe est `{prefix}`. Il est actif immédiatement sur ce serveur."))
+        await ctx.send(view=V2Panel("Préfixe modifié", f"C’est enregistré. Les commandes de ce serveur utilisent maintenant `{prefix}`."))
 
     @commands.command(name="roleinfo")
     @permission_level(1)
@@ -78,7 +78,7 @@ class Configuration(commands.Cog):
         overwrite = ch.overwrites_for(ctx.guild.default_role)
         overwrite.send_messages = False
         await ch.set_permissions(ctx.guild.default_role, overwrite=overwrite, reason=f"Verrouillé par {ctx.author}")
-        await ctx.send(view=V2Panel("Salon verrouillé", f"{ch.mention} est verrouillé."))
+        await ctx.send(view=V2Panel("Salon verrouillé", f"L’envoi de messages est maintenant bloqué dans {ch.mention}."))
 
     @commands.command(name="unlock")
     @permission_level(8)
@@ -88,7 +88,7 @@ class Configuration(commands.Cog):
         overwrite = ch.overwrites_for(ctx.guild.default_role)
         overwrite.send_messages = None
         await ch.set_permissions(ctx.guild.default_role, overwrite=overwrite, reason=f"Déverrouillé par {ctx.author}")
-        await ctx.send(view=V2Panel("Salon déverrouillé", f"{ch.mention} est déverrouillé."))
+        await ctx.send(view=V2Panel("Salon déverrouillé", f"Les membres peuvent de nouveau envoyer des messages dans {ch.mention}."))
 
     @commands.command(name="slowmode")
     @permission_level(7)
@@ -99,7 +99,7 @@ class Configuration(commands.Cog):
             return
         ch = channel or ctx.channel
         await ch.edit(slowmode_delay=seconds, reason=f"Slowmode réglé par {ctx.author}")
-        await ctx.send(view=V2Panel("Slowmode modifié", f"{ch.mention} : **{seconds} seconde(s)**."))
+        await ctx.send(view=V2Panel("Slowmode modifié", f"Le délai entre deux messages dans {ch.mention} est maintenant de **{seconds} seconde(s)**."))
 
     @commands.command(name="announce", aliases=["annonce"])
     @permission_level(5)
@@ -109,7 +109,7 @@ class Configuration(commands.Cog):
             await ctx.send(view=V2Panel("Annonce trop longue", "Ton annonce dépasse la limite de 1 900 caractères. Raccourcis le texte avant de la publier."))
             return
         await channel.send(view=V2Panel(f"Annonce · {ctx.guild.name}", message))
-        await ctx.send(view=V2Panel("Annonce envoyée", f"Message envoyé dans {channel.mention}."))
+        await ctx.send(view=V2Panel("Annonce envoyée", f"Ton annonce a bien été publiée dans {channel.mention}."))
 
 
     @commands.command(name="settopic")
@@ -167,7 +167,7 @@ class Configuration(commands.Cog):
     @commands.guild_only()
     async def setnsfw(self, ctx: commands.Context, channel: discord.TextChannel, enabled: bool):
         await channel.edit(nsfw=enabled, reason=f"NSFW modifié par {ctx.author}")
-        await ctx.send(view=V2Panel("Paramètre NSFW modifié", f"{channel.mention} : **{enabled}**"))
+        await ctx.send(view=V2Panel("Paramètre NSFW modifié", f"Le mode NSFW est maintenant **{'activé' if enabled else 'désactivé'}** dans {channel.mention}."))
 
     @commands.command(name="memberage")
     @permission_level(2)
