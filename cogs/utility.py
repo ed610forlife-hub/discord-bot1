@@ -247,7 +247,7 @@ class Utility(commands.Cog):
         import random
         candidates = [m for m in ctx.guild.members if not m.bot]
         if not candidates:
-            await ctx.send(view=V2Panel("Aucun membre", "Aucun membre humain disponible dans le cache."))
+            await ctx.send(view=V2Panel("Aucun membre", "Je ne trouve aucun membre humain dans les données actuellement chargées."))
             return
         member = random.choice(candidates)
         await ctx.send(view=V2Panel("Membre aléatoire", f"Le tirage désigne {member.mention}."))
