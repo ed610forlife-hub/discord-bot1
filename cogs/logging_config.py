@@ -105,7 +105,7 @@ class LoggingConfig(commands.Cog):
             return
         if mode == "off":
             await self.bot.db.set_log_channel(ctx.guild.id, kind, None)
-            await ctx.send(view=V2Panel("Logs désactivés", f"Les logs {LOG_LABELS[kind]} sont désactivés."))
+            await ctx.send(view=V2Panel("Logs désactivés", f"La journalisation de {LOG_LABELS[kind]} est actuellement désactivée. Active-la avec `+{kind}log on #salon` pour recommencer à recevoir ces événements."))
             return
         target = channel or ctx.channel
         if not isinstance(target, discord.TextChannel):
@@ -232,7 +232,7 @@ class LoggingConfig(commands.Cog):
             await self.bot.user.edit(avatar=data)
         except discord.HTTPException as exc:
             await ctx.send(view=V2Panel("Avatar non modifié", f"Discord n’a pas accepté cette image : {exc}. Vérifie le format et la taille du fichier.")); return
-        await ctx.send(view=V2Panel("Avatar modifié", "Le nouvel avatar du bot est enregistré."))
+        await ctx.send(view=V2Panel("Avatar modifié", "L’avatar du bot a bien été modifié. Le nouveau visuel est maintenant visible sur Discord."))
 
     @set_group.command(name="banner")
     @permission_level(9)
@@ -247,7 +247,7 @@ class LoggingConfig(commands.Cog):
         except (discord.HTTPException, ValueError) as exc:
             await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord n’a pas accepté cette bannière : {exc}. Vérifie le format et la taille de l’image."))
             return
-        await ctx.send(view=V2Panel("Bannière modifiée", "La bannière globale du bot a été mise à jour."))
+        await ctx.send(view=V2Panel("Bannière modifiée", "La bannière globale du bot a bien été remplacée. Le changement est enregistré sur Discord."))
     @set_group.group(name="server", invoke_without_command=True)
     @permission_level(9)
     @commands.guild_only()
@@ -286,7 +286,7 @@ class LoggingConfig(commands.Cog):
         except (discord.HTTPException, ValueError) as exc:
             await ctx.send(view=V2Panel("Bannière non modifiée", f"Discord n’a pas accepté la bannière du profil sur ce serveur : {exc}. Vérifie le fichier et réessaie."))
             return
-        await ctx.send(view=V2Panel("Bannière du serveur modifiée", "La bannière du profil du bot sur ce serveur a été mise à jour."))
+        await ctx.send(view=V2Panel("Bannière du serveur modifiée", "La bannière du profil du bot sur ce serveur a bien été remplacée."))
     @set_group.command(name="modlogs", aliases=["modlog", "modlogsettings", "modlogsetting"])
     @permission_level(3)
     async def set_modlogs(self, ctx):
@@ -307,7 +307,7 @@ class LoggingConfig(commands.Cog):
     async def nolog(self, ctx, action: str, channel: discord.abc.GuildChannel | None = None):
         action = action.lower()
         if action not in {"add", "del", "remove"}:
-            await ctx.send(view=V2Panel("Utilisation", "Utilise `+nolog add [#salon]` ou `+nolog del [#salon]`."))
+            await ctx.send(view=V2Panel("Utilisation", "Utilise `+nolog add #salon` pour exclure un salon des journaux, ou `+nolog del #salon` pour réactiver son suivi."))
             return
         target = channel or ctx.channel
         if isinstance(target, discord.TextChannel):
@@ -318,7 +318,7 @@ class LoggingConfig(commands.Cog):
             await ctx.send(view=V2Panel("Salon non pris en charge", "Tu peux exclure un salon textuel ou vocal. Les catégories ne sont pas prises en charge par cette commande."))
             return
         await self.bot.db.set_log_exclusion(ctx.guild.id, target.id, kind, action == "add")
-        await ctx.send(view=V2Panel("Exclusion mise à jour", f"{target.mention} {'est exclu des' if action == 'add' else 'est réintégré dans les'} logs {LOG_LABELS[kind]}."))
+        await ctx.send(view=V2Panel("Exclusion mise à jour", f"{target.mention} {'ne sera plus inclus dans' if action == 'add' else 'sera de nouveau inclus dans'} les journaux {LOG_LABELS[kind]}."))
 
 
 async def setup(bot):
