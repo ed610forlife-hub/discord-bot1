@@ -108,7 +108,7 @@ class PunishPanel(discord.ui.LayoutView):
             lines.append(f"**{i}.** {row['threshold']} strike(s) en {row['window_seconds']}s → **{row['action']}**{duration}")
         body = "\n".join(lines) if lines else "Aucune règle de sanction automatique configurée."
         container = discord.ui.Container()
-        container.add_item(discord.ui.TextDisplay("**Panel des sanctions automatiques**"))
+        container.add_item(discord.ui.TextDisplay("**Règles de sanctions automatiques**"))
         container.add_item(discord.ui.Separator())
         container.add_item(discord.ui.TextDisplay(body))
         container.add_item(discord.ui.Separator())
@@ -183,7 +183,7 @@ class NsfwPanel(discord.ui.LayoutView):
         labels = {"delete":"Suppression seule", "warn":"Suppression + avertissement", "mute":"Suppression + mute 10 min"}
         body = f"Liens adultes : **{'Activés' if links else 'Désactivés'}**\nImages/vidéos : **{'Bloquées' if media else 'Autorisées'}**\nSanction : **{labels.get(action, 'Suppression seule')}**\n\nLe filtre médias bloque toutes les images et vidéos, pas seulement les contenus sexuels."
         box = discord.ui.Container()
-        box.add_item(discord.ui.TextDisplay("**Panel anti-NSFW**"))
+        box.add_item(discord.ui.TextDisplay("**Protection contre les contenus explicites**"))
         box.add_item(discord.ui.Separator())
         box.add_item(discord.ui.TextDisplay(body))
         row = discord.ui.ActionRow()
@@ -405,7 +405,7 @@ class Automoderation(commands.Cog):
     @commands.guild_only()
     async def clearbadwords(self,ctx):
         await self.bot.db.connection.execute("DELETE FROM automod_words WHERE guild_id=?",(ctx.guild.id,)); await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Mots interdits","Liste vidée."))
+        await ctx.send(view=V2Panel("Mots interdits","La liste des mots interdits est maintenant vide. Tu peux ajouter de nouveaux mots à tout moment."))
 
     @commands.command(name="antimassmention")
     @permission_level(3)
@@ -423,7 +423,7 @@ class Automoderation(commands.Cog):
     async def channel_mode(self,ctx,kind,mode,channel):
         target=channel or ctx.channel
         if mode not in ("allow","deny","reset"):
-            await ctx.send(view=V2Panel("Utilisation","Choisis allow, deny ou reset.")); return
+            await ctx.send(view=V2Panel("Utilisation","Choisis `allow` pour autoriser le salon, `deny` pour appliquer le blocage ou `reset` pour revenir au réglage général du serveur.")); return
         if mode=="reset": await self.bot.db.connection.execute("DELETE FROM automod_channel_overrides WHERE guild_id=? AND channel_id=? AND protection=?",(ctx.guild.id,target.id,kind))
         else: await self.bot.db.connection.execute("INSERT INTO automod_channel_overrides(guild_id,channel_id,protection,mode) VALUES(?,?,?,?) ON CONFLICT(guild_id,channel_id,protection) DO UPDATE SET mode=excluded.mode",(ctx.guild.id,target.id,kind,mode))
         await self.bot.db.connection.commit()
@@ -449,7 +449,7 @@ class Automoderation(commands.Cog):
             for k in valid:
                 lines.append(f"{k}: établi {await self.get(ctx.guild.id,'strike_'+k+'_old',1)} · nouveau {await self.get(ctx.guild.id,'strike_'+k+'_new',2)}")
             await ctx.send(view=V2Panel("Strikes", "\n".join(lines))); return
-        if kind not in valid or amount is None or not 0<=amount<=100: await ctx.send(view=V2Panel("Utilisation","Exemple : +strikes spam 2 new.")); return
+        if kind not in valid or amount is None or not 0<=amount<=100: await ctx.send(view=V2Panel("Utilisation","Exemple : `+strikes spam 2 new` attribue 2 strikes à un nouveau cas de spam. Remplace les valeurs selon la règle à modifier.")); return
         suffix="new" if member_type in ("new","recent") else "old"
         await self.put(ctx.guild.id,f"strike_{kind}_{suffix}",amount)
         await ctx.send(view=V2Panel("Strikes modifiés",f"{kind} donne {amount} strike(s)."))
@@ -479,7 +479,7 @@ class Automoderation(commands.Cog):
 
     async def _add_punishment(self, ctx, threshold, window, action, duration):
         if not 1 <= threshold <= 1000 or action not in ("mute", "tempmute", "kick", "ban", "tempban"):
-            await ctx.send(view=V2Panel("Paramètres invalides", "Actions : mute, tempmute, kick, ban, tempban."))
+            await ctx.send(view=V2Panel("Paramètres invalides", "Choisis une action parmi `mute`, `tempmute`, `kick`, `ban` ou `tempban`. Une durée est nécessaire pour les sanctions temporaires."))
             return False
         try:
             win = seconds(window)
@@ -490,7 +490,7 @@ class Automoderation(commands.Cog):
         async with self.bot.db.connection.execute("SELECT COUNT(*) n FROM automod_punishments WHERE guild_id=?", (ctx.guild.id,)) as cur:
             count = int((await cur.fetchone())["n"])
         if count >= 5:
-            await ctx.send(view=V2Panel("Limite atteinte", "Maximum 5 sanctions."))
+            await ctx.send(view=V2Panel("Limite atteinte", "Tu as atteint la limite de 5 règles de sanction. Supprime une règle existante avant d’en ajouter une nouvelle."))
             return False
         await self.bot.db.connection.execute(
             "INSERT INTO automod_punishments(guild_id,threshold,window_seconds,action,duration_seconds) VALUES(?,?,?,?,?)",
@@ -505,7 +505,7 @@ class Automoderation(commands.Cog):
         async with self.bot.db.connection.execute("SELECT id FROM automod_punishments WHERE guild_id=? ORDER BY threshold", (ctx.guild.id,)) as cur:
             rows = await cur.fetchall()
         if not 1 <= number <= len(rows):
-            await ctx.send(view=V2Panel("Numéro invalide", "Sanction introuvable."))
+            await ctx.send(view=V2Panel("Numéro invalide", "Je ne trouve pas cette règle de sanction. Vérifie son numéro dans la liste des règles configurées."))
             return
         await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE id=?", (rows[number - 1]["id"],))
         await self.bot.db.connection.commit()
@@ -516,7 +516,7 @@ class Automoderation(commands.Cog):
     @commands.guild_only()
     async def punishmentsetup(self, ctx):
         await self._preset_punishments(ctx)
-        await ctx.send(view=V2Panel("Sanctions configurées", "Préréglages appliqués : 2 strikes en 2h = mute 20 min ; 2 strikes en 10 min = ban 1 jour."))
+        await ctx.send(view=V2Panel("Sanctions configurées", "Les règles prédéfinies sont en place : 2 strikes en 2 heures entraînent un mute de 20 minutes, et 2 strikes en 10 minutes entraînent un bannissement d’un jour."))
 
     async def _preset_punishments(self, ctx):
         await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE guild_id=?", (ctx.guild.id,))
@@ -531,7 +531,7 @@ class Automoderation(commands.Cog):
     @permission_level(3)
     async def punish_setup(self, ctx):
         await self._preset_punishments(ctx)
-        await ctx.send(view=V2Panel("Sanctions configurées", "Préréglages appliqués : 2 strikes en 2h = mute 20 min ; 2 strikes en 10 min = ban 1 jour."))
+        await ctx.send(view=V2Panel("Sanctions configurées", "Les règles prédéfinies sont en place : 2 strikes en 2 heures entraînent un mute de 20 minutes, et 2 strikes en 10 minutes entraînent un bannissement d’un jour."))
 
 async def setup(bot):
     await bot.add_cog(Automoderation(bot))
