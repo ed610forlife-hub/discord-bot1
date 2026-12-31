@@ -103,7 +103,7 @@ class Community(commands.Cog):
         try:
             await member.send(message, allowed_mentions=discord.AllowedMentions.none())
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Message non envoyé", f"Impossible d'envoyer un MP à **{discord.utils.escape_markdown(member.display_name)}** : ses messages privés sont fermés ou le bot est bloqué."))
+            await ctx.send(view=V2Panel("Message non envoyé", f"Je n’ai pas pu envoyer le message privé à **{discord.utils.escape_markdown(member.display_name)}**. Ses messages privés sont peut-être fermés, ou le bot est bloqué."))
             return
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur d'envoi", "Discord n’a pas accepté l’envoi du message privé. Vérifie que le destinataire peut recevoir des messages privés, puis réessaie."))
@@ -156,7 +156,7 @@ class Community(commands.Cog):
         try:
             await channel.send(content, allowed_mentions=discord.AllowedMentions.none())
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permission manquante", "Le bot ne peut pas envoyer de message dans ce salon."))
+            await ctx.send(view=V2Panel("Permission manquante", "Le bot n’a pas accès à l’envoi de messages dans ce salon. Vérifie les permissions du salon et le rôle du bot."))
             return
         except discord.HTTPException:
             await ctx.send(view=V2Panel("Erreur", "Discord a refusé l’envoi du message. Vérifie que le bot peut écrire dans ce salon et réessaie."))
@@ -171,7 +171,7 @@ class Community(commands.Cog):
     @commands.guild_only()
     async def poll(self, ctx: commands.Context, *, question: str):
         if len(question) > 1500:
-            await ctx.send(view=V2Panel("Sondage trop long", "Le texte dépasse la limite de 1 500 caractères. Raccourcis-le puis réessaie."))
+            await ctx.send(view=V2Panel("Sondage trop long", "Ton texte dépasse la limite de 1 500 caractères. Raccourcis-le, puis relance la commande."))
             return
         message = await ctx.send(view=V2Panel("Sondage", f"**{question}**\\n\\nVote avec 👍 pour oui ou 👎 pour non."))
         try:
@@ -184,9 +184,9 @@ class Community(commands.Cog):
     @commands.guild_only()
     async def suggest(self, ctx: commands.Context, *, idea: str):
         if len(idea) > 1500:
-            await ctx.send(view=V2Panel("Suggestion trop longue", "Le texte dépasse la limite de 1 500 caractères. Raccourcis-le puis réessaie."))
+            await ctx.send(view=V2Panel("Suggestion trop longue", "Ton texte dépasse la limite de 1 500 caractères. Raccourcis-le, puis relance la commande."))
             return
-        await ctx.send(view=V2Panel("Nouvelle suggestion", f"Suggestion de {ctx.author.mention}\\n\\n{idea}"))
+        await ctx.send(view=V2Panel("Nouvelle suggestion", f"Nouvelle proposition de {ctx.author.mention}\\n\\n{idea}"))
         try:
             await ctx.message.delete()
         except discord.HTTPException:
