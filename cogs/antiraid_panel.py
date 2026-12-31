@@ -232,7 +232,7 @@ class AntiRaidPanel(discord.ui.View):
             mode = modes.get(key, "off")
             icon = "🟢" if mode == "on" else "🟠" if mode == "max" else "⚫"
             lines.append(f"{icon} **{label}** · {mode.upper()}")
-        embed.add_field(name="Protections", value="\n".join(lines), inline=False)
+        embed.add_field(name="Protections actives", value="\n".join(lines), inline=False)
         thresholds = self.cfg["thresholds"]
         embed.add_field(
             name="Seuils",
@@ -252,8 +252,8 @@ class AntiRaidPanel(discord.ui.View):
                    f"Antitoken lock : {'ACTIF' if self.cfg.get('token_lock') else 'inactif'}"),
             inline=True,
         )
-        embed.add_field(name="Whitelist", value=f"{len(self.cfg['whitelist_users'])} membre(s) · {len(self.cfg['whitelist_roles'])} rôle(s)", inline=True)
-        embed.add_field(name="Blacklist de rang", value=f"{len(self.cfg['blrank_users'])} membre(s) · {'Tous les rôles' if self.cfg.get('blrank_all') else 'Rôles dangereux'}", inline=True)
+        embed.add_field(name="Membres et rôles exemptés", value=f"{len(self.cfg['whitelist_users'])} membre(s) · {len(self.cfg['whitelist_roles'])} rôle(s)", inline=True)
+        embed.add_field(name="Rangs surveillés", value=f"{len(self.cfg['blrank_users'])} membre(s) · {'Tous les rôles' if self.cfg.get('blrank_all') else 'Rôles dangereux'}", inline=True)
         embed.set_footer(text="ON : whitelist respectée · MAX : whitelist ignorée · OFF : protection inactive")
         return embed
 
@@ -472,7 +472,7 @@ class AntiRaidPanelCog(commands.Cog):
             cfg["modes"] = {key: mode for key in PROTECTIONS}
             await self.save_config(ctx.guild.id, cfg)
         elif mode is not None:
-            await ctx.send(view=V2Panel("Utilisation", "Commande : +secur [on|max|off]"))
+            await ctx.send(view=V2Panel("Utilisation", "Pour activer la protection, utilise `+secur on`. Pour le niveau maximal, `+secur max`. Pour la désactiver, `+secur off`."))
             return
         cfg = await self.get_config(ctx.guild.id)
         panel = AntiRaidPanel(self, ctx.guild, ctx.author.id, cfg)
@@ -523,7 +523,7 @@ class AntiRaidPanelCog(commands.Cog):
         if not await self.bot.is_owner(ctx.author):
             return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
         if action not in {"kick", "ban", "derank"} or scope not in {"all", *PROTECTIONS}:
-            return await ctx.send(view=V2Panel("Utilisation", "+punition all|antiban|... kick|ban|derank"))
+            return await ctx.send(view=V2Panel("Utilisation", "Utilise `+punition all kick`, `+punition antiban ban` ou `+punition all derank`. Indique la portée, puis l’action à appliquer."))
         cfg = await self.get_config(ctx.guild.id)
         cfg["punishments"][scope] = action
         await self.save_config(ctx.guild.id, cfg)
