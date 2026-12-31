@@ -194,6 +194,12 @@ class Utility(commands.Cog):
                             reason=f"Emoji copié par {ctx.author} ({ctx.author.id})",
                         )
                         created.append(str(emoji))
+                    except discord.RateLimited as error:
+                        minutes = max(1, round(error.retry_after / 60))
+                        errors.append(
+                            f"{name}: Discord limite temporairement la création d'emojis sur ce serveur. "
+                            f"Réessaie dans environ {minutes} minute(s)."
+                        )
                     except discord.Forbidden:
                         errors.append(
                             f"{name}: Discord refuse la création. Vérifie la permission "
