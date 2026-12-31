@@ -42,7 +42,7 @@ class Tickets(commands.Cog):
             reason=f"Ticket ouvert par {ctx.author}")
         await channel.send(view=V2Panel("Ticket ouvert",
             f"Demandeur : {ctx.author.mention}\nMotif : {reason}\n\nLe support pourra répondre ici. Utilise `&ticketclose` pour fermer."))
-        await ctx.send(view=V2Panel("Ticket créé", f"Ton ticket est disponible ici : {channel.mention}."))
+        await ctx.send(view=V2Panel("Ticket créé", f"Ton ticket a été créé. Tu peux accéder à ton espace privé ici : {channel.mention}."))
 
     @commands.command(name="ticketclose")
     @commands.guild_only()
@@ -100,7 +100,7 @@ class Tickets(commands.Cog):
             await ctx.send(view=V2Panel("Ticket déjà pris", topic))
             return
         await ctx.channel.edit(topic=(topic + f" · Pris en charge par {ctx.author.id}")[:1024])
-        await ctx.send(view=V2Panel("Ticket pris en charge", f"{ctx.author.mention} prend maintenant en charge ce ticket."))
+        await ctx.send(view=V2Panel("Ticket pris en charge", f"{ctx.author.mention} est désormais responsable du suivi de ce ticket."))
 
     @commands.command(name="tickettranscript")
     @commands.guild_only()
