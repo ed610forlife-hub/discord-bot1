@@ -51,7 +51,7 @@ class AdvancedProtection(commands.Cog):
     @commands.guild_only()
     async def owner(self, ctx: commands.Context, member: discord.Member | None = None):
         if not await self.bot.is_owner(ctx.author):
-            await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut gérer les Owners."))
+            await ctx.send(view=V2Panel("Accès refusé", "La gestion des Owners est réservée au Buyer. Seul le Buyer peut modifier cette liste."))
             return
         if member is None:
             ids = await self.bot.db.list_trusted(ctx.guild.id)
@@ -59,7 +59,7 @@ class AdvancedProtection(commands.Cog):
             await ctx.send(view=V2Panel("Owners du bot", body))
             return
         if await self.bot.is_owner(member):
-            await ctx.send(view=V2Panel("Owner", "Le Buyer possède déjà tous les droits."))
+            await ctx.send(view=V2Panel("Owner", "Le Buyer dispose déjà de tous les droits sur le bot. Aucun changement n’est nécessaire."))
             return
         await self.bot.db.trust_user(ctx.guild.id, member.id, ctx.author.id)
         await ctx.send(view=V2Panel("Owner ajouté", f"{member.mention} est maintenant Owner (rang Trust)."))
@@ -68,7 +68,7 @@ class AdvancedProtection(commands.Cog):
     @commands.guild_only()
     async def unowner(self, ctx: commands.Context, member: discord.Member):
         if not await self.bot.is_owner(ctx.author):
-            await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut gérer les Owners."))
+            await ctx.send(view=V2Panel("Accès refusé", "La gestion des Owners est réservée au Buyer. Seul le Buyer peut modifier cette liste."))
             return
         removed = await self.bot.db.untrust_user(ctx.guild.id, member.id)
         await ctx.send(view=V2Panel("Owner retiré" if removed else "Introuvable", f"{member.mention} a été traité."))
@@ -80,25 +80,25 @@ class AdvancedProtection(commands.Cog):
     async def blacklist(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Blacklist par CrowBots"):
         """Bannit un membre du serveur."""
         if await self._is_owner(member):
-            await ctx.send(view=V2Panel("Action refusée", "Impossible de bannir le propriétaire du serveur ou le propriétaire du bot."))
+            await ctx.send(view=V2Panel("Action refusée", "Cette personne est protégée : le propriétaire du serveur et le propriétaire du bot ne peuvent pas être bannis par cette commande."))
             return
         if member.id == ctx.author.id:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas te bannir toi-même."))
+            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas te bannir toi-même. Choisis un autre membre pour continuer."))
             return
         if member.top_role >= ctx.author.top_role and ctx.author.id != ctx.guild.owner_id:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas bannir un membre ayant un rôle égal ou supérieur au tien."))
+            await ctx.send(view=V2Panel("Action refusée", "Ton rôle n’est pas assez haut pour bannir ce membre. Seuls les membres placés plus bas dans la hiérarchie peuvent être sanctionnés."))
             return
         if member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Le rôle de ce membre est égal ou supérieur au rôle de CrowBots."))
+            await ctx.send(view=V2Panel("Action refusée", "Le rôle le plus élevé de ce membre est au même niveau ou au-dessus de celui du bot. Place le rôle du bot plus haut pour autoriser le bannissement."))
             return
         await self._notify_dm(member, ctx.guild, "va être banni et ajouté à la blacklist", reason)
         try:
             await ctx.guild.ban(member, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})", delete_message_seconds=0)
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Bannissement impossible", "Discord refuse cette action. Vérifie les permissions et la hiérarchie des rôles."))
+            await ctx.send(view=V2Panel("Bannissement impossible", "Discord a bloqué le bannissement. Vérifie que le bot possède la permission Bannir des membres et que son rôle est au-dessus de celui du membre."))
             return
         except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le bannissement. Réessaie."))
+            await ctx.send(view=V2Panel("Erreur", "Le bannissement n’a pas abouti. Vérifie les permissions du bot, puis relance la commande dans quelques instants."))
             return
         await ctx.send(view=V2Panel("Membre blacklisté", f"**{discord.utils.escape_markdown(str(member))}** a été banni de ce serveur.\nMotif : {discord.utils.escape_markdown(reason)}"))
 
@@ -112,13 +112,13 @@ class AdvancedProtection(commands.Cog):
         try:
             await ctx.guild.unban(user, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})")
         except discord.NotFound:
-            await ctx.send(view=V2Panel("Utilisateur introuvable", "Cet utilisateur n'est pas banni de ce serveur."))
+            await ctx.send(view=V2Panel("Utilisateur introuvable", "Cet utilisateur ne figure pas dans la liste des bannissements de ce serveur. Vérifie son identifiant ou sa mention."))
             return
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Débannissement impossible", "CrowBots n'a pas la permission de débannir."))
+            await ctx.send(view=V2Panel("Débannissement impossible", "Le bot ne dispose pas de la permission Bannir des membres, nécessaire pour lever un bannissement."))
             return
         except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur", "Discord n'a pas pu effectuer le débannissement. Réessaie."))
+            await ctx.send(view=V2Panel("Erreur", "Le débannissement n’a pas abouti. Vérifie les permissions du bot et réessaie."))
             return
         await ctx.send(view=V2Panel("Blacklist levée", f"**{discord.utils.escape_markdown(str(user))}** peut de nouveau rejoindre ce serveur."))
 
@@ -131,10 +131,10 @@ class AdvancedProtection(commands.Cog):
         try:
             entries = [entry async for entry in ctx.guild.bans(limit=None)]
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Accès refusé", "CrowBots a besoin de la permission Bannir des membres pour consulter cette liste."))
+            await ctx.send(view=V2Panel("Accès refusé", "Pour afficher les bannissements, le bot doit disposer de la permission Bannir des membres."))
             return
         except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur", "Impossible de récupérer la liste des bannissements."))
+            await ctx.send(view=V2Panel("Erreur", "Je n’ai pas réussi à récupérer la liste des bannissements. Vérifie les permissions du bot et réessaie."))
             return
         if not entries:
             body = "Aucun membre n'est actuellement banni."
@@ -164,7 +164,7 @@ class AdvancedProtection(commands.Cog):
     @permission_level(8)
     async def protect_off(self, ctx: commands.Context):
         await self.bot.db.set_antiraid(ctx.guild.id, False)
-        await ctx.send(view=V2Panel("Anti-raid désactivé", "La détection automatique des arrivées est désactivée."))
+        await ctx.send(view=V2Panel("Anti-raid désactivé", "La surveillance des arrivées est arrêtée. Les nouveaux membres ne seront plus soumis à cette détection automatique."))
 
     @protect.command(name="info")
     @permission_level(8)
