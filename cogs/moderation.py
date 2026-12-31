@@ -114,12 +114,12 @@ class BanAllConfirmView(discord.ui.LayoutView):
         ))
 
     async def _cancel(self, interaction: discord.Interaction):
-        await interaction.response.edit_message(view=V2Panel("Bannissement massif annulé", "Aucun membre n'a été banni."))
+        await interaction.response.edit_message(view=V2Panel("Bannissement massif annulé", "L’opération est terminée sans bannissement. Aucun membre n’a été sanctionné."))
 
     async def on_timeout(self):
         if self.message:
             try:
-                await self.message.edit(view=V2Panel("Confirmation expirée", "Aucun membre n'a été banni."))
+                await self.message.edit(view=V2Panel("Confirmation expirée", "L’opération est terminée sans bannissement. Aucun membre n’a été sanctionné."))
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 pass
 
@@ -171,13 +171,13 @@ class UnbanAllConfirmView(discord.ui.LayoutView):
     async def _cancel(self, interaction: discord.Interaction):
         await interaction.response.edit_message(view=V2Panel(
             "Débannissement massif annulé",
-            "Aucun utilisateur n'a été débanni."
+            "L’opération est terminée sans débannissement. Aucun utilisateur n’a été retiré de la liste."
         ))
 
     async def on_timeout(self):
         if self.message:
             try:
-                await self.message.edit(view=V2Panel("Confirmation expirée", "Aucun utilisateur n'a été débanni."))
+                await self.message.edit(view=V2Panel("Confirmation expirée", "L’opération est terminée sans débannissement. Aucun utilisateur n’a été retiré de la liste."))
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 pass
 
@@ -225,7 +225,7 @@ class Moderation(commands.Cog):
         if not target:
             channel = ctx.channel
             if not isinstance(channel, supported):
-                await ctx.send(view=V2Panel("Synchronisation impossible", "Ce type de salon ne peut pas être synchronisé."))
+                await ctx.send(view=V2Panel("Synchronisation impossible", "Ce salon ne prend pas en charge la synchronisation des permissions. Choisis un salon textuel ou vocal compatible."))
                 return
             channels = [channel]
             scope = channel.mention
@@ -269,7 +269,7 @@ class Moderation(commands.Cog):
                 scope = channel.mention
 
         if not channels:
-            await ctx.send(view=V2Panel("Aucune modification nécessaire", f"Aucun salon à synchroniser dans {scope}. Les permissions sont déjà synchronisées ou aucun salon compatible n'a été trouvé."))
+            await ctx.send(view=V2Panel("Aucune modification nécessaire", f"Aucune synchronisation n’était nécessaire dans {scope}. Les permissions sont déjà identiques ou aucun salon compatible n’a été trouvé."))
             return
 
         synced = failed = 0
@@ -324,7 +324,7 @@ class Moderation(commands.Cog):
     @commands.bot_has_permissions(kick_members=True)
     async def kick(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
         if member == ctx.author or member.top_role >= ctx.author.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas expulser ce membre."))
+            await ctx.send(view=V2Panel("Action refusée", "Tu n’as pas le droit d’expulser ce membre. Vérifie la hiérarchie des rôles et tes permissions."))
             return
         await self._notify_dm(member, ctx.guild, "expulsé", reason)
         await member.kick(reason=f"{ctx.author} : {reason}")
@@ -372,13 +372,13 @@ class Moderation(commands.Cog):
                 return
 
         if member.bot or member == ctx.author or member.id == ctx.guild.owner_id:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas bannir ce membre."))
+            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas bannir ce membre. Vérifie ton niveau d’accès et la hiérarchie des rôles."))
             return
         if member.top_role >= ctx.author.top_role and ctx.author.id != ctx.guild.owner_id:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas bannir un membre ayant un rôle égal ou supérieur au tien."))
+            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas bannir un membre dont le rôle est au même niveau ou au-dessus du tien."))
             return
         if member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Le rôle du bot est trop bas pour bannir ce membre."))
+            await ctx.send(view=V2Panel("Action refusée", "Le rôle le plus élevé du bot doit être placé au-dessus de celui de ce membre pour autoriser le bannissement."))
             return
 
         await self._notify_dm(member, ctx.guild, "banni", reason)
@@ -397,11 +397,11 @@ class Moderation(commands.Cog):
         try:
             entries = [entry async for entry in ctx.guild.bans(limit=None)]
         except (discord.Forbidden, discord.HTTPException):
-            await ctx.send(view=V2Panel("Erreur", "Impossible de récupérer la liste des bannissements. Vérifie mes permissions."))
+            await ctx.send(view=V2Panel("Erreur", "Je n’arrive pas à consulter les bannissements. Vérifie que le bot possède la permission **Bannir des membres**."))
             return
         entries.sort(key=lambda entry: (str(entry.user).lower(), entry.user.id))
         if not entries:
-            await ctx.send(view=V2Panel("Liste des bannissements", "Aucun utilisateur n'est actuellement banni."))
+            await ctx.send(view=V2Panel("Liste des bannissements", "La liste des bannissements est vide. Aucun utilisateur n’est actuellement banni de ce serveur."))
             return
         view = BanListView(ctx, entries)
         view.message = await ctx.send(view=view)
@@ -430,7 +430,7 @@ class Moderation(commands.Cog):
         try:
             members = [member async for member in ctx.guild.fetch_members(limit=None)]
         except (discord.Forbidden, discord.HTTPException):
-            await ctx.send(view=V2Panel("Erreur", "Impossible de récupérer la liste des membres. Vérifie l'intent Server Members."))
+            await ctx.send(view=V2Panel("Erreur", "Je ne peux pas charger la liste complète des membres. Active l’intent **Server Members** dans le portail développeur Discord et vérifie les permissions du bot."))
             return
         targets = []
         for member in members:
@@ -442,7 +442,7 @@ class Moderation(commands.Cog):
                 continue
             targets.append(member)
         if not targets:
-            await ctx.send(view=V2Panel("Aucun membre à bannir", "Tous les membres sont protégés ou hors de portée hiérarchique du bot."))
+            await ctx.send(view=V2Panel("Aucun membre à bannir", "Aucun membre ne peut être banni avec les réglages actuels. Les autres membres sont protégés ou placés trop haut dans la hiérarchie du bot."))
             return
         view = BanAllConfirmView(ctx, targets)
         view.message = await ctx.send(view=view)
@@ -463,7 +463,7 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Erreur", "Impossible de récupérer la liste des bannissements."))
             return
         if not entries:
-            await ctx.send(view=V2Panel("Aucun bannissement", "La liste des utilisateurs bannis est déjà vide."))
+            await ctx.send(view=V2Panel("Aucun bannissement", "Il n’y a aucun bannissement à retirer. La liste est déjà vide."))
             return
         view = UnbanAllConfirmView(ctx, entries)
         view.message = await ctx.send(view=view)
@@ -478,7 +478,7 @@ class Moderation(commands.Cog):
     @commands.bot_has_permissions(manage_messages=True, read_message_history=True)
     async def clear(self, ctx: commands.Context, *, target: str = ""):
         if ctx.channel.id in self._clear_locks:
-            await ctx.send(view=V2Panel("Nettoyage déjà en cours", "Un nettoyage est déjà lancé dans ce salon. Attends qu'il se termine."))
+            await ctx.send(view=V2Panel("Nettoyage déjà en cours", "Un nettoyage est déjà en cours dans ce salon. Attends sa fin avant d’en lancer un autre."))
             return
 
         # Le dernier argument numérique devient le nombre de messages à supprimer.
@@ -491,7 +491,7 @@ class Moderation(commands.Cog):
                 amount = int(parts[-1])
                 target = parts[0] if len(parts) == 2 else ""
                 if not 1 <= amount <= 1000:
-                    await ctx.send(view=V2Panel("Nombre invalide", "Indique un nombre entre **1 et 1 000**."))
+                    await ctx.send(view=V2Panel("Nombre invalide", "Indique combien de messages supprimer. Le nombre doit être compris entre **1 et 1 000**."))
                     return
 
         if target.lower() == "badwords":
@@ -586,13 +586,13 @@ class Moderation(commands.Cog):
             )
             await result_message.delete(delay=5)
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot doit avoir **Gérer les messages** et **Lire l’historique des messages** dans ce salon."))
+            await ctx.send(view=V2Panel("Permissions manquantes", "Pour supprimer les messages, le bot doit disposer des permissions **Gérer les messages** et **Lire l’historique des messages** dans ce salon."))
         except discord.HTTPException as error:
             logging.exception("Erreur Discord pendant clear")
             await ctx.send(view=V2Panel("Nettoyage interrompu", f"Discord a limité ou refusé l’opération (erreur {error.status}). Réessaie dans quelques instants."))
         except Exception:
             logging.exception("Erreur inattendue pendant clear")
-            await ctx.send(view=V2Panel("Erreur du nettoyage", "Une erreur inattendue est survenue. Consulte les journaux du bot."))
+            await ctx.send(view=V2Panel("Erreur du nettoyage", "Le nettoyage a rencontré un problème inattendu. Consulte les journaux du bot pour identifier l’erreur."))
         finally:
             self._clear_locks.discard(ctx.channel.id)
 
@@ -614,7 +614,7 @@ class Moderation(commands.Cog):
     @commands.bot_has_permissions(ban_members=True)
     async def softban(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
         if member == ctx.author or member.top_role >= ctx.author.top_role or member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Hiérarchie de rôles insuffisante."))
+            await ctx.send(view=V2Panel("Action refusée", "Le rôle du bot doit être placé au-dessus du membre ciblé pour effectuer cette action."))
             return
         await member.ban(reason=f"Softban par {ctx.author} : {reason}", delete_message_seconds=86400)
         await ctx.guild.unban(member, reason=f"Softban : {reason}")
@@ -637,7 +637,7 @@ class Moderation(commands.Cog):
     @commands.guild_only()
     async def deafen(self, ctx: commands.Context, member: discord.Member):
         if member.voice is None or member.top_role >= ctx.author.top_role or member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Membre non connecté ou hiérarchie insuffisante."))
+            await ctx.send(view=V2Panel("Action refusée", "Ce membre doit être connecté à un salon vocal, et le rôle du bot doit être assez haut dans la hiérarchie pour agir sur lui."))
             return
         await member.edit(deafen=True, reason=f"Rendu sourd par {ctx.author}")
         await ctx.send(view=V2Panel("Membre rendu sourd", member.mention))
@@ -647,7 +647,7 @@ class Moderation(commands.Cog):
     @commands.guild_only()
     async def undeafen(self, ctx: commands.Context, member: discord.Member):
         if member.voice is None or member.top_role >= ctx.author.top_role or member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Membre non connecté ou hiérarchie insuffisante."))
+            await ctx.send(view=V2Panel("Action refusée", "Ce membre doit être connecté à un salon vocal, et le rôle du bot doit être assez haut dans la hiérarchie pour agir sur lui."))
             return
         await member.edit(deafen=False, reason=f"Rendu audible par {ctx.author}")
         await ctx.send(view=V2Panel("Sourdine vocale retirée", member.mention))
@@ -657,7 +657,7 @@ class Moderation(commands.Cog):
     @commands.guild_only()
     async def voicekick(self, ctx: commands.Context, member: discord.Member):
         if member.voice is None or member.top_role >= ctx.author.top_role or member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Membre non connecté ou hiérarchie insuffisante."))
+            await ctx.send(view=V2Panel("Action refusée", "Ce membre doit être connecté à un salon vocal, et le rôle du bot doit être assez haut dans la hiérarchie pour agir sur lui."))
             return
         await member.move_to(None, reason=f"Déconnecté du vocal par {ctx.author}")
         await ctx.send(view=V2Panel("Déconnexion vocale", f"{member.mention} a été déconnecté."))
