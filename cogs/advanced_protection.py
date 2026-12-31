@@ -62,7 +62,7 @@ class AdvancedProtection(commands.Cog):
             await ctx.send(view=V2Panel("Owner", "Le Buyer dispose déjà de tous les droits sur le bot. Aucun changement n’est nécessaire."))
             return
         await self.bot.db.trust_user(ctx.guild.id, member.id, ctx.author.id)
-        await ctx.send(view=V2Panel("Owner ajouté", f"{member.mention} est maintenant Owner (rang Trust)."))
+        await ctx.send(view=V2Panel("Owner ajouté", f"{member.mention} dispose maintenant du rang Owner et des accès associés au niveau Trust."))
 
     @commands.command(name="unowner")
     @commands.guild_only()
@@ -71,7 +71,7 @@ class AdvancedProtection(commands.Cog):
             await ctx.send(view=V2Panel("Accès refusé", "La gestion des Owners est réservée au Buyer. Seul le Buyer peut modifier cette liste."))
             return
         removed = await self.bot.db.untrust_user(ctx.guild.id, member.id)
-        await ctx.send(view=V2Panel("Owner retiré" if removed else "Introuvable", f"{member.mention} a été traité."))
+        await ctx.send(view=V2Panel("Owner retiré" if removed else "Introuvable", f"Le rang Owner de {member.mention} a été retiré."))
 
     @commands.command(name="bl")
     @commands.guild_only()
@@ -152,13 +152,13 @@ class AdvancedProtection(commands.Cog):
     @commands.guild_only()
     @permission_level(8)
     async def protect(self, ctx: commands.Context):
-        await ctx.send(view=V2Panel("Protection", "Utilisation : `&protect on`, `&protect off`, `&protect info`. L'anti-raid applique un timeout temporaire aux arrivées excédant le seuil."))
+        await ctx.send(view=V2Panel("Protection", "Pour gérer l’anti-raid, utilise `&protect on` pour l’activer, `&protect off` pour le désactiver ou `&protect info` pour consulter son état. Si le seuil d’arrivées est dépassé, les nouveaux membres concernés reçoivent un timeout temporaire."))
 
     @protect.command(name="on")
     @permission_level(8)
     async def protect_on(self, ctx: commands.Context):
         await self.bot.db.set_antiraid(ctx.guild.id, True)
-        await ctx.send(view=V2Panel("Anti-raid activé", "Détection active : 8 arrivées en 20 secondes déclenchent un timeout de 10 minutes sur les nouveaux arrivants de la fenêtre."))
+        await ctx.send(view=V2Panel("Anti-raid activé", "La détection est active : lorsque 8 personnes rejoignent le serveur en 20 secondes, les nouveaux arrivants de cette période reçoivent un timeout de 10 minutes."))
 
     @protect.command(name="off")
     @permission_level(8)
