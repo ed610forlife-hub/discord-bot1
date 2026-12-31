@@ -316,7 +316,7 @@ class Moderation(commands.Cog):
     @commands.guild_only()
     async def clearwarnings(self, ctx: commands.Context, member: discord.Member):
         count = await self.bot.db.clear_infractions(ctx.guild.id, member.id)
-        await ctx.send(view=V2Panel("Historique mis à jour", f"{count} sanction(s) désactivée(s) pour {member.mention}."))
+        await ctx.send(view=V2Panel("Historique mis à jour", f"Le dossier de {member.mention} a été mis à jour : **{count} sanction(s)** ont été désactivées."))
 
     @commands.command(name="kick")
     @permission_level(4)
@@ -415,7 +415,7 @@ class Moderation(commands.Cog):
         await self._notify_dm(user, ctx.guild, "va être débanni", reason)
         await ctx.guild.unban(user, reason=f"{ctx.author} : {reason}")
         await send_modlog(self.bot, ctx.guild, "Débannissement", f"Utilisateur : {user} (`{user.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
-        await ctx.send(view=V2Panel("Débannissement effectué", f"{user} a été débanni."))
+        await ctx.send(view=V2Panel("Débannissement effectué", f"Le bannissement de {user} a été levé. Il peut de nouveau rejoindre le serveur."))
 
     @commands.command(name="banall")
     @commands.guild_only()
@@ -605,7 +605,7 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas modifier le pseudo de ce membre."))
             return
         await member.edit(nick=nickname, reason=f"Pseudo modifié par {ctx.author}")
-        await ctx.send(view=V2Panel("Pseudo modifié", f"Nouveau pseudo : **{nickname or member.name}**"))
+        await ctx.send(view=V2Panel("Pseudo modifié", f"Le pseudo de {member.mention} est maintenant **{nickname or member.name}**."))
 
 
     @commands.command(name="softban")
