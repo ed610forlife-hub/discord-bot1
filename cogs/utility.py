@@ -117,7 +117,7 @@ class Utility(commands.Cog):
             view_channel=True, send_messages=True, read_message_history=True,
             manage_messages=True, moderate_members=True, kick_members=True, ban_members=True,
             manage_roles=True, manage_channels=True, manage_nicknames=True, view_audit_log=True))
-        await ctx.send(view=V2Panel("Inviter le bot", f"[Ouvrir le lien d'invitation]({url})"))
+        await ctx.send(view=V2Panel("Inviter le bot", f"[Clique ici pour inviter le bot sur ton serveur]({url})"))
 
     @commands.command(name="help")
     async def help(self, ctx: commands.Context):
@@ -250,23 +250,23 @@ class Utility(commands.Cog):
             await ctx.send(view=V2Panel("Aucun membre", "Je ne trouve aucun membre humain dans les données actuellement chargées."))
             return
         member = random.choice(candidates)
-        await ctx.send(view=V2Panel("Membre aléatoire", f"Le tirage désigne {member.mention}."))
+        await ctx.send(view=V2Panel("Membre aléatoire", f"Le membre sélectionné au hasard est {member.mention}."))
 
     @commands.command(name="memberid")
     @commands.guild_only()
     async def memberid(self, ctx: commands.Context, member: discord.Member):
-        await ctx.send(view=V2Panel("Identifiant utilisateur", f"{member.mention} : `{member.id}`"))
+        await ctx.send(view=V2Panel("Identifiant utilisateur", f"L’identifiant Discord de {member.mention} est `{member.id}`."))
 
     @commands.command(name="roleid")
     @commands.guild_only()
     async def roleid(self, ctx: commands.Context, role: discord.Role):
-        await ctx.send(view=V2Panel("Identifiant du rôle", f"{role.mention} : `{role.id}`"))
+        await ctx.send(view=V2Panel("Identifiant du rôle", f"L’identifiant Discord du rôle {role.mention} est `{role.id}`."))
 
     @commands.command(name="channelid")
     @commands.guild_only()
     async def channelid(self, ctx: commands.Context, channel: discord.TextChannel | None = None):
         target = channel or ctx.channel
-        await ctx.send(view=V2Panel("Identifiant du salon", f"{target.mention} : `{target.id}`"))
+        await ctx.send(view=V2Panel("Identifiant du salon", f"L’identifiant Discord du salon {target.mention} est `{target.id}`."))
 
 
     @commands.command(name="servercreated")
@@ -278,13 +278,13 @@ class Utility(commands.Cog):
     @commands.guild_only()
     async def onlinecount(self, ctx: commands.Context):
         online = sum(1 for m in ctx.guild.members if m.status != discord.Status.offline)
-        await ctx.send(view=V2Panel("Membres en ligne", f"**{online}** membre(s) en ligne ou absent(s) dans le cache."))
+        await ctx.send(view=V2Panel("Membres en ligne", f"Le bot a actuellement **{online}** membre(s) en ligne ou absent(s) dans les données chargées."))
 
     @commands.command(name="botcount")
     @commands.guild_only()
     async def botcount(self, ctx: commands.Context):
         count = sum(1 for m in ctx.guild.members if m.bot)
-        await ctx.send(view=V2Panel("Nombre de bots", f"**{count}** bot(s) en cache sur ce serveur."))
+        await ctx.send(view=V2Panel("Nombre de bots", f"**{count}** bot(s) sont actuellement présents dans les données chargées pour ce serveur."))
 
     @commands.command(name="topmembers")
     @commands.guild_only()
@@ -292,7 +292,7 @@ class Utility(commands.Cog):
         members = sorted((m for m in ctx.guild.members if not m.bot),
                          key=lambda m: (len(m.roles), m.joined_at or m.created_at), reverse=True)[:10]
         body = "\\n".join(f"{i}. {m.mention} · {len(m.roles)-1} rôle(s)" for i, m in enumerate(members, 1))
-        await ctx.send(view=V2Panel("Membres avec le plus de rôles", body or "Aucun membre n’est actuellement disponible dans les données chargées par le bot."))
+        await ctx.send(view=V2Panel("Membres avec le plus de rôles", body or "Aucun membre n’est disponible dans les données actuellement chargées par le bot."))
 
 
     @commands.command(name="serverowner")
