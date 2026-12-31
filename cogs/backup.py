@@ -52,7 +52,7 @@ class BackupPanel(discord.ui.LayoutView):
         self.selected = False
 
         container = discord.ui.Container()
-        container.add_item(discord.ui.TextDisplay("**Importer**"))
+        container.add_item(discord.ui.TextDisplay("**Importer une sauvegarde**\nSélectionne un fichier JSON créé par le bot pour consulter son contenu avant de lancer la restauration."))
         container.add_item(discord.ui.Separator())
         intro = (
             "1 fichier enregistré sur le bot peut être importé ici.\n"
@@ -193,7 +193,7 @@ class BackupDeleteConfirmPanel(discord.ui.LayoutView):
         super().__init__(timeout=60)
         self.cog, self.ctx = cog, ctx
         container = discord.ui.Container()
-        container.add_item(discord.ui.TextDisplay("**Supprimer définitivement la sauvegarde centrale ?**\\nCette action est irréversible et la sauvegarde ne pourra plus être chargée."))
+        container.add_item(discord.ui.TextDisplay("**Supprimer définitivement cette sauvegarde ?**\\nLe fichier sera effacé et ne pourra plus être utilisé pour restaurer un serveur. Cette action est irréversible."))
         row = discord.ui.ActionRow()
         confirm = discord.ui.Button(label="Supprimer définitivement", style=discord.ButtonStyle.danger)
         cancel = discord.ui.Button(label="Annuler", style=discord.ButtonStyle.secondary)
@@ -525,7 +525,7 @@ class Backup(commands.Cog):
             ) as cur:
                 row = await cur.fetchone()
             if not row:
-                await ctx.send(view=V2Panel("Aucune sauvegarde", "Aucune sauvegarde centrale n'est disponible. Lance +backup sur le serveur source d'abord."))
+                await ctx.send(view=V2Panel("Aucune sauvegarde", "Je ne trouve aucune sauvegarde centrale. Commence par lancer `+backup` sur le serveur qui contient les rôles et les salons à copier."))
                 return
             try:
                 data = json.loads(row["backup_json"])
