@@ -488,7 +488,7 @@ class AntiRaidPanelCog(commands.Cog):
         if target is None:
             users = ", ".join(f"<@{uid}>" for uid in cfg["whitelist_users"]) or "Aucun membre"
             roles = ", ".join(f"<@&{rid}>" for rid in cfg["whitelist_roles"]) or "Aucun rôle"
-            return await ctx.send(view=V2Panel("Whitelist anti-raid", f"Membres : {users}\nRôles : {roles}"))
+            return await ctx.send(view=V2Panel("Whitelist anti-raid", f"**Membres exemptés :** {users}\n**Rôles exemptés :** {roles}\n\nCes membres et rôles sont ignorés par les protections lorsque le mode respecte la whitelist."))
         ident = target.strip("<@!&>")
         if not ident.isdigit():
             return await ctx.send(view=V2Panel("Format invalide", "Indique le membre ou le rôle avec une mention Discord ou son identifiant. Les noms seuls ne sont pas acceptés ici."))
@@ -500,7 +500,7 @@ class AntiRaidPanelCog(commands.Cog):
             if ident not in cfg["whitelist_users"]:
                 cfg["whitelist_users"].append(ident)
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Whitelist mise à jour", f"Élément {ident} ajouté."))
+        await ctx.send(view=V2Panel("Whitelist mise à jour", f"{ident} a été ajouté à la liste des exemptions. Les protections le laisseront passer lorsque le mode ON est actif."))
 
     @commands.command(name="unwl")
     @commands.guild_only()
@@ -515,7 +515,7 @@ class AntiRaidPanelCog(commands.Cog):
         cfg["whitelist_users"] = [x for x in cfg["whitelist_users"] if x != ident]
         cfg["whitelist_roles"] = [x for x in cfg["whitelist_roles"] if x != ident]
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Whitelist mise à jour", f"Élément {ident} retiré."))
+        await ctx.send(view=V2Panel("Whitelist mise à jour", f"{ident} a été retiré de la liste des exemptions. Les protections pourront désormais s’appliquer à cet élément."))
 
     @commands.command(name="punition")
     @commands.guild_only()
@@ -527,7 +527,7 @@ class AntiRaidPanelCog(commands.Cog):
         cfg = await self.get_config(ctx.guild.id)
         cfg["punishments"][scope] = action
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Punition enregistrée", f"{scope} : {action}"))
+        await ctx.send(view=V2Panel("Punition enregistrée", f"La sanction automatique pour la portée **{scope}** est maintenant **{action}**."))
 
     @commands.command(name="raidlog")
     @commands.guild_only()
@@ -537,7 +537,7 @@ class AntiRaidPanelCog(commands.Cog):
         cfg = await self.get_config(ctx.guild.id)
         cfg["raid_log_channel"] = channel.id if state == "on" and channel else None
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Alertes anti-raid", f"Salon : {channel.mention if cfg['raid_log_channel'] else 'désactivé'}"))
+        await ctx.send(view=V2Panel("Alertes anti-raid", f"Les alertes anti-raid sont envoyées dans {channel.mention if cfg['raid_log_channel'] else 'aucun salon pour le moment'}. Configure un salon pour recevoir les prochaines notifications."))
 
     @commands.command(name="raidping")
     @commands.guild_only()
@@ -547,7 +547,7 @@ class AntiRaidPanelCog(commands.Cog):
         cfg = await self.get_config(ctx.guild.id)
         cfg["raid_ping_role"] = role.id if role else None
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Rôle d'alerte", role.mention if role else "Mention désactivée."))
+        await ctx.send(view=V2Panel("Rôle d'alerte", f"Le rôle {role.mention} sera mentionné lors des alertes." if role else "Aucun rôle ne sera mentionné dans les alertes anti-raid."))
 
     @commands.command(name="antibot")
     @commands.guild_only()
@@ -558,11 +558,11 @@ class AntiRaidPanelCog(commands.Cog):
         if not await self.bot.is_owner(ctx.author):
             return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
         if mode not in {"on", "max", "off"}:
-            return await ctx.send(view=V2Panel("Utilisation", f"+{key} on|max|off"))
+            return await ctx.send(view=V2Panel("Utilisation", f"Utilise `+{key} on` pour activer cette protection, `+{key} max` pour appliquer le mode strict ou `+{key} off` pour la désactiver."))
         cfg = await self.get_config(ctx.guild.id)
         cfg["modes"][key] = mode
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Protection mise à jour", f"{key} : {mode}"))
+        await ctx.send(view=V2Panel("Protection mise à jour", f"La protection **{key}** utilise maintenant le mode **{mode}**."))
 
     @commands.command(name="antiwebhook")
     @commands.guild_only()
@@ -624,7 +624,7 @@ class AntiRaidPanelCog(commands.Cog):
         cfg = await self.get_config(ctx.guild.id)
         cfg["thresholds"][key] = [count, seconds]
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Sensibilité mise à jour", f"{key} : {count} action(s) en {seconds} seconde(s)."))
+        await ctx.send(view=V2Panel("Sensibilité mise à jour", f"Le seuil de **{key}** est maintenant de **{count} action(s) en {seconds} seconde(s)**."))
 
     @commands.command(name="antitoken")
     @commands.guild_only()
@@ -647,7 +647,7 @@ class AntiRaidPanelCog(commands.Cog):
             return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
         cfg = await self.get_config(ctx.guild.id)
         if limit == "limit" or limit is None:
-            return await ctx.send(view=V2Panel("Limite de création", f"Âge minimum actuel : {cfg['creation_limit_days']} jour(s)."))
+            return await ctx.send(view=V2Panel("Limite de création", f"Les comptes doivent avoir au moins **{cfg['creation_limit_days']} jour(s)** pour rejoindre le serveur."))
         try:
             days = 0 if limit == "off" else int(limit[:-1]) if limit.endswith("d") else -1
             if not 0 <= days <= 3650:
@@ -657,7 +657,7 @@ class AntiRaidPanelCog(commands.Cog):
         cfg["creation_limit_days"] = days
         cfg["modes"]["creation_limit"] = "on" if days else "off"
         await self.save_config(ctx.guild.id, cfg)
-        await ctx.send(view=V2Panel("Limite enregistrée", f"Âge minimum : {days} jour(s)."))
+        await ctx.send(view=V2Panel("Limite enregistrée", f"La limite est enregistrée : les comptes doivent maintenant avoir au moins **{days} jour(s)**."))
 
     @commands.command(name="blrank")
     @commands.guild_only()
