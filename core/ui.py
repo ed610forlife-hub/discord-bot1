@@ -82,7 +82,7 @@ class PermissionsPanel(ui.LayoutView):
     def __init__(self, guild: discord.Guild, role_levels: dict[int, list[int]]):
         super().__init__(timeout=180)
         container = ui.Container()
-        container.add_item(ui.TextDisplay("**Permissions**"))
+        container.add_item(ui.TextDisplay("**Niveaux d’accès**"))
         container.add_item(ui.TextDisplay("Chaque niveau correspond à un accès du bot. Les rôles affichés ici disposent du niveau indiqué."))
         for level in range(1, 10):
             container.add_item(ui.Separator())
@@ -90,10 +90,10 @@ class PermissionsPanel(ui.LayoutView):
             role_ids = role_levels.get(level, [])
             roles = [guild.get_role(role_id) for role_id in role_ids]
             role_mentions = [role.mention for role in roles if role is not None]
-            content = " , ".join(role_mentions) if role_mentions else "Aucun rôle n’a été associé à ce niveau."
+            content = " , ".join(role_mentions) if role_mentions else "Aucun rôle ne dispose actuellement de ce niveau d’accès."
             container.add_item(ui.TextDisplay(f"> {content}"))
         container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay("Règles de sanction"))
+        container.add_item(ui.TextDisplay("Niveaux et accès associés"))
         self.add_item(container)
 
 
