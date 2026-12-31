@@ -78,17 +78,17 @@ class Mute(commands.Cog):
 
     async def _check_target(self, ctx: commands.Context, member: discord.Member) -> bool:
         if member.id == ctx.guild.owner_id or member.bot:
-            await ctx.send(view=V2Panel("Action refusée", "Le propriétaire du serveur et les bots ne peuvent pas être mutés avec cette commande."))
+            await ctx.send(view=V2Panel("Action refusée", "Cette commande ne peut pas muter le propriétaire du serveur ni un bot. Choisis un membre éligible."))
             return False
         if member == ctx.author or member.top_role >= ctx.author.top_role:
             if ctx.author.id != ctx.guild.owner_id:
-                await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas muter ce membre à cause de la hiérarchie des rôles."))
+                await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas appliquer une sourdine à ce membre : son rôle est au même niveau ou au-dessus du tien."))
                 return False
         if member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Le rôle le plus élevé du bot doit être placé au-dessus de celui du membre."))
+            await ctx.send(view=V2Panel("Action refusée", "Place le rôle le plus élevé du bot au-dessus de celui du membre pour lui appliquer une sourdine."))
             return False
         if member.guild_permissions.administrator:
-            await ctx.send(view=V2Panel("Action refusée", "Un administrateur Discord contourne les permissions de salon. Il ne peut donc pas être bloqué par le rôle Muted."))
+            await ctx.send(view=V2Panel("Action refusée", "Les administrateurs Discord conservent leurs permissions de salon. Le rôle Muted ne peut donc pas les empêcher de parler."))
             return False
         return True
 
@@ -110,11 +110,11 @@ class Mute(commands.Cog):
         try:
             role = await self._ensure_role(ctx.guild)
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot doit avoir Gérer les rôles et placer son rôle au-dessus de Muted."))
+            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot doit posséder **Gérer les rôles** et son rôle doit être placé au-dessus du rôle **Muted**."))
             return
         except discord.HTTPException:
             logging.exception("Échec de configuration du rôle Muted")
-            await ctx.send(view=V2Panel("Configuration interrompue", "Discord a refusé la configuration du rôle Muted. Vérifie les permissions et réessaie."))
+            await ctx.send(view=V2Panel("Configuration interrompue", "Discord n’a pas accepté la configuration du rôle Muted. Vérifie les permissions du bot et la position du rôle, puis recommence."))
             return
         await ctx.send(view=V2Panel(
             "Rôle Muted configuré",
@@ -130,10 +130,10 @@ class Mute(commands.Cog):
             return
         role = self._mute_role(ctx.guild)
         if role is None:
-            await ctx.send(view=V2Panel("Rôle introuvable", f"Exécute d'abord {ctx.prefix}rolemute."))
+            await ctx.send(view=V2Panel("Rôle introuvable", f"Le rôle Muted n’est pas encore configuré. Lance `{ctx.prefix}rolemute` pour le créer et régler ses permissions avant de continuer."))
             return
         if role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Hiérarchie insuffisante", "Place le rôle du bot au-dessus du rôle Muted."))
+            await ctx.send(view=V2Panel("Hiérarchie insuffisante", "Déplace le rôle du bot au-dessus de **Muted** dans la hiérarchie du serveur, puis relance la commande."))
             return
         try:
             if role not in member.roles:
@@ -143,7 +143,7 @@ class Mute(commands.Cog):
             )
             await self.bot.db.connection.commit()
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot ne peut pas attribuer le rôle Muted. Vérifie sa hiérarchie."))
+            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot ne peut pas attribuer le rôle **Muted**. Vérifie qu’il possède **Gérer les rôles** et que son rôle est placé au-dessus de Muted."))
             return
         await self._record(ctx, member, "Mute permanent", reason)
         await ctx.send(view=V2Panel("Membre muté", f"{member.mention} a été muté sans limite de durée.\nMotif : {reason}"))
@@ -162,14 +162,14 @@ class Mute(commands.Cog):
         amount, unit = int(match.group(1)), match.group(2).lower()
         seconds = amount * DURATION_SECONDS[unit]
         if amount <= 0 or seconds > MAX_MUTE_SECONDS:
-            await ctx.send(view=V2Panel("Durée invalide", "La durée doit être supérieure à zéro et ne pas dépasser 365 jours."))
+            await ctx.send(view=V2Panel("Durée invalide", "La durée doit être supérieure à zéro et ne peut pas dépasser 365 jours. Exemple : `30m`, `2h` ou `7d`."))
             return
         role = self._mute_role(ctx.guild)
         if role is None:
-            await ctx.send(view=V2Panel("Rôle introuvable", f"Exécute d'abord {ctx.prefix}rolemute."))
+            await ctx.send(view=V2Panel("Rôle introuvable", f"Le rôle Muted n’est pas encore configuré. Lance `{ctx.prefix}rolemute` pour le créer et régler ses permissions avant de continuer."))
             return
         if role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Hiérarchie insuffisante", "Place le rôle du bot au-dessus du rôle Muted."))
+            await ctx.send(view=V2Panel("Hiérarchie insuffisante", "Déplace le rôle du bot au-dessus de **Muted** dans la hiérarchie du serveur, puis relance la commande."))
             return
         try:
             await member.add_roles(role, reason=f"TempMute {duration} par {ctx.author}: {reason}")
@@ -183,7 +183,7 @@ class Mute(commands.Cog):
             )
             await self.bot.db.connection.commit()
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot ne peut pas attribuer le rôle Muted. Vérifie sa hiérarchie."))
+            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot ne peut pas attribuer le rôle **Muted**. Vérifie qu’il possède **Gérer les rôles** et que son rôle est placé au-dessus de Muted."))
             return
         await self._record(ctx, member, f"TempMute ({duration})", reason)
         await ctx.send(view=V2Panel("Membre temporairement muté", f"{member.mention} a été muté pendant **{duration}**.\nMotif : {reason}"))
@@ -194,14 +194,14 @@ class Mute(commands.Cog):
     @commands.bot_has_permissions(manage_roles=True)
     async def unmute(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
         if member.top_role >= ctx.author.top_role and ctx.author.id != ctx.guild.owner_id:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas retirer la sourdine de ce membre."))
+            await ctx.send(view=V2Panel("Action refusée", "Tu n’as pas l’autorisation de retirer la sourdine de ce membre. Vérifie ton niveau d’accès et la hiérarchie des rôles."))
             return
         role = self._mute_role(ctx.guild)
         if role and role in member.roles:
             try:
                 await member.remove_roles(role, reason=f"Unmute par {ctx.author}: {reason}")
             except discord.Forbidden:
-                await ctx.send(view=V2Panel("Permissions manquantes", "Le bot ne peut pas retirer le rôle Muted."))
+                await ctx.send(view=V2Panel("Permissions manquantes", "Le bot ne peut pas retirer le rôle **Muted**. Vérifie ses permissions et sa position dans la hiérarchie."))
                 return
         await self.bot.db.connection.execute(
             "DELETE FROM temp_mutes WHERE guild_id=? AND user_id=?", (ctx.guild.id, member.id)
@@ -218,10 +218,10 @@ class Mute(commands.Cog):
         """Retire le rôle Muted à tous les membres du serveur."""
         role = self._mute_role(ctx.guild)
         if role is None:
-            await ctx.send(view=V2Panel("Rôle introuvable", "Aucun rôle Muted n'existe sur ce serveur."))
+            await ctx.send(view=V2Panel("Rôle introuvable", "Je ne trouve aucun rôle nommé **Muted** sur ce serveur. Lance la commande de configuration du rôle Muted avant d’utiliser les commandes de sourdine."))
             return
         if role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Hiérarchie insuffisante", "Place le rôle du bot au-dessus du rôle Muted."))
+            await ctx.send(view=V2Panel("Hiérarchie insuffisante", "Déplace le rôle du bot au-dessus de **Muted** dans la hiérarchie du serveur, puis relance la commande."))
             return
 
         removed = 0
@@ -239,7 +239,7 @@ class Mute(commands.Cog):
                     failed += 1
         except discord.HTTPException:
             logging.exception("Impossible de récupérer tous les membres pour unmuteall")
-            await ctx.send(view=V2Panel("Opération interrompue", "Discord n'a pas permis de récupérer la liste complète des membres. Réessaie plus tard."))
+            await ctx.send(view=V2Panel("Opération interrompue", "Discord n’a pas fourni la liste complète des membres. Vérifie les permissions et réessaie dans quelques instants."))
             return
 
         # Ne supprimer les échéances que si le rôle a bien été retiré de tous
