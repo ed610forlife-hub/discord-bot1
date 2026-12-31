@@ -34,9 +34,9 @@ class BanListView(discord.ui.LayoutView):
             if len(reason) > 160:
                 reason = reason[:157] + "..."
             lines.append(f"**{index}. {discord.utils.escape_markdown(str(entry.user))}** · `{entry.user.id}`\nMotif : {discord.utils.escape_markdown(reason)}")
-        body = "\n\n".join(lines) if lines else "Aucun utilisateur banni."
+        body = "\n\n".join(lines) if lines else "Aucun utilisateur ne figure actuellement dans la liste des bannissements."
         container = discord.ui.Container()
-        container.add_item(discord.ui.TextDisplay("**Liste des utilisateurs bannis**"))
+        container.add_item(discord.ui.TextDisplay("**Bannissements du serveur**"))
         container.add_item(discord.ui.Separator())
         container.add_item(discord.ui.TextDisplay(f"**Total : {len(self.entries)}**\n\n{body}\n\nPage {self.page + 1}/{total_pages}"))
         row = discord.ui.ActionRow()
@@ -52,7 +52,7 @@ class BanListView(discord.ui.LayoutView):
 
     async def interaction_check(self, interaction: discord.Interaction):
         if interaction.user.id != self.ctx.author.id:
-            await interaction.response.send_message("Cette liste appartient à la personne qui l'a ouverte.", ephemeral=True)
+            await interaction.response.send_message("Seule la personne qui a ouvert cette liste peut utiliser les boutons de navigation.", ephemeral=True)
             return False
         return True
 
@@ -76,13 +76,13 @@ class BanAllConfirmView(discord.ui.LayoutView):
         super().__init__(timeout=60)
         self.ctx, self.members, self.message = ctx, members, None
         container = discord.ui.Container()
-        container.add_item(discord.ui.TextDisplay("**Confirmation du bannissement massif**"))
+        container.add_item(discord.ui.TextDisplay("**Vérification avant bannissement massif**"))
         container.add_item(discord.ui.Separator())
         container.add_item(discord.ui.TextDisplay(
             f"**{len(members)}** membre(s) seront bannis.\\n\\n"
             "Le propriétaire du serveur, le Buyer, les Owners autorisés, les bots et toi-même sont protégés. "
             "Les membres hors de portée hiérarchique du bot seront ignorés.\\n"
-            "**Cette action est grave. Vérifie soigneusement avant de confirmer.**"
+            "**Cette opération est irréversible pour les membres concernés. Vérifie la liste avant de confirmer.**"
         ))
         row = discord.ui.ActionRow()
         confirm = discord.ui.Button(label="Confirmer le bannissement", style=discord.ButtonStyle.danger)
@@ -131,12 +131,12 @@ class UnbanAllConfirmView(discord.ui.LayoutView):
         self.entries = entries
         self.message = None
         container = discord.ui.Container()
-        container.add_item(discord.ui.TextDisplay("**Confirmation du débannissement massif**"))
+        container.add_item(discord.ui.TextDisplay("**Vérification avant débannissement massif**"))
         container.add_item(discord.ui.Separator())
         container.add_item(discord.ui.TextDisplay(
             f"**{len(entries)}** utilisateur(s) seront débannis de ce serveur.\n\n"
             "Cette action retirera tous les bannissements Discord de ce serveur.\n"
-            "**Vérifie soigneusement avant de confirmer.**"
+            "**Vérifie la liste avant de confirmer cette opération.**"
         ))
         row = discord.ui.ActionRow()
         confirm = discord.ui.Button(label="Confirmer tous les débannissements", style=discord.ButtonStyle.danger)
