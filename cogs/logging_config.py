@@ -109,7 +109,7 @@ class LoggingConfig(commands.Cog):
             return
         target = channel or ctx.channel
         if not isinstance(target, discord.TextChannel):
-            await ctx.send(view=V2Panel("Salon invalide", "Choisis un salon textuel."))
+            await ctx.send(view=V2Panel("Salon invalide", "Sélectionne un salon textuel Discord. Les catégories et les salons vocaux ne peuvent pas recevoir ces journaux."))
             return
         perms = target.permissions_for(ctx.guild.me)
         if not perms.view_channel or not perms.send_messages:
@@ -130,7 +130,7 @@ class LoggingConfig(commands.Cog):
                         raise ValueError("L'image dépasse 10 Mo.")
                     data = await response.read()
         if not data:
-            raise ValueError("Joins une image ou indique un lien direct.")
+            raise ValueError("Ajoute une image au message ou colle un lien direct vers le fichier image, puis relance la commande.")
         if len(data) > 10_000_000:
             raise ValueError("L'image dépasse 10 Mo.")
         return data
@@ -180,9 +180,9 @@ class LoggingConfig(commands.Cog):
         permission = permission.lower().strip()
         if permission.isdigit():
             if not 1 <= int(permission) <= 9:
-                await ctx.send(view=V2Panel("Niveau invalide", "Le niveau doit être compris entre 1 et 9.")); return
+                await ctx.send(view=V2Panel("Niveau invalide", "Le niveau de permission doit être un nombre entier compris entre 1 et 9.")); return
         elif not self.bot.get_command(permission):
-            await ctx.send(view=V2Panel("Commande inconnue", f"Aucune commande ne correspond à `{permission}`.")); return
+            await ctx.send(view=V2Panel("Commande inconnue", f"Je ne trouve pas la commande `{permission}`. Vérifie son nom avec `+helpall`, puis relance la configuration.")); return
         kind = "role" if isinstance(target, discord.Role) else "member"
         channel_id = channel.id if channel else 0
         db = self.bot.db.connection
@@ -208,7 +208,7 @@ class LoggingConfig(commands.Cog):
     @permission_level(9)
     async def set_profile_name(self, ctx, *, name: str):
         if not 2 <= len(name) <= 32:
-            await ctx.send(view=V2Panel("Nom invalide", "Le nom doit contenir entre 2 et 32 caractères.")); return
+            await ctx.send(view=V2Panel("Nom invalide", "Le nom du bot doit contenir entre 2 et 32 caractères. Modifie le texte puis réessaie.")); return
         try:
             await self.bot.user.edit(username=name)
         except discord.HTTPException as exc:
@@ -224,10 +224,10 @@ class LoggingConfig(commands.Cog):
             async with aiohttp.ClientSession() as session:
                 async with session.get(url) as response:
                     if response.status != 200 or (response.content_length and response.content_length > 8_000_000):
-                        await ctx.send(view=V2Panel("Image invalide", "Lien inaccessible ou fichier trop volumineux.")); return
+                        await ctx.send(view=V2Panel("Image invalide", "Je n’arrive pas à télécharger cette image. Vérifie que le lien est public et que le fichier respecte la limite de taille de Discord.")); return
                     data = await response.read()
         if not data:
-            await ctx.send(view=V2Panel("Image manquante", "Joins une image ou indique un lien direct.")); return
+            await ctx.send(view=V2Panel("Image manquante", "Ajoute une image au message ou colle un lien direct vers le fichier image, puis relance la commande.")); return
         try:
             await self.bot.user.edit(avatar=data)
         except discord.HTTPException as exc:
@@ -315,7 +315,7 @@ class LoggingConfig(commands.Cog):
         elif isinstance(target, (discord.VoiceChannel, discord.StageChannel)):
             kind = "voice"
         else:
-            await ctx.send(view=V2Panel("Salon non pris en charge", "Seuls les salons textuels et vocaux peuvent être exclus."))
+            await ctx.send(view=V2Panel("Salon non pris en charge", "Tu peux exclure un salon textuel ou vocal. Les catégories ne sont pas prises en charge par cette commande."))
             return
         await self.bot.db.set_log_exclusion(ctx.guild.id, target.id, kind, action == "add")
         await ctx.send(view=V2Panel("Exclusion mise à jour", f"{target.mention} {'est exclu des' if action == 'add' else 'est réintégré dans les'} logs {LOG_LABELS[kind]}."))
