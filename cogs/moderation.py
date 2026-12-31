@@ -263,7 +263,7 @@ class Moderation(commands.Cog):
                         guild.channels
                     )
                 if not isinstance(channel, supported):
-                    await ctx.send(view=V2Panel("Salon ou catégorie introuvable", "Utilise +sync, +sync all, +sync #salon ou +sync nom-de-catégorie."))
+                    await ctx.send(view=V2Panel("Salon ou catégorie introuvable", "Utilise `+sync` pour synchroniser le salon actuel, `+sync all` pour tout le serveur, `+sync #salon` pour un salon précis ou `+sync nom-de-catégorie` pour une catégorie."))
                     return
                 channels = [channel]
                 scope = channel.mention
@@ -348,27 +348,27 @@ class Moderation(commands.Cog):
                     reason = parts[1]
             except commands.MemberNotFound:
                 if ctx.message.reference is None:
-                    await ctx.send(view=V2Panel("Utilisation", f"Utilise {ctx.prefix}ban @membre [motif], ou réponds au message du membre avec {ctx.prefix}ban [motif]."))
+                    await ctx.send(view=V2Panel("Utilisation", f"Pour bannir un membre, utilise `{ctx.prefix}ban @membre [motif]`. Tu peux aussi répondre à l’un de ses messages avec `{ctx.prefix}ban [motif]`. Le motif est facultatif."))
                     return
                 reason = arguments
 
         if member is None:
             reference = ctx.message.reference
             if reference is None or reference.message_id is None:
-                await ctx.send(view=V2Panel("Membre manquant", f"Mentionne un membre ou réponds à l'un de ses messages avec {ctx.prefix}ban."))
+                await ctx.send(view=V2Panel("Membre manquant", f"Mentionne le membre à bannir, ou réponds à l’un de ses messages avec `{ctx.prefix}ban`."))
                 return
             try:
                 replied_message = reference.resolved
                 if not isinstance(replied_message, discord.Message):
                     replied_message = await ctx.channel.fetch_message(reference.message_id)
                 if replied_message.guild is None or replied_message.guild.id != ctx.guild.id:
-                    await ctx.send(view=V2Panel("Message invalide", "Le message auquel tu réponds ne vient pas de ce serveur."))
+                    await ctx.send(view=V2Panel("Message invalide", "Le message auquel tu réponds ne provient pas de ce serveur. Réponds à un message publié ici ou mentionne directement le membre."))
                     return
                 member = replied_message.author
                 if not isinstance(member, discord.Member):
                     member = ctx.guild.get_member(member.id) or await ctx.guild.fetch_member(member.id)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                await ctx.send(view=V2Panel("Membre introuvable", "Impossible de récupérer l'auteur du message auquel tu réponds."))
+                await ctx.send(view=V2Panel("Membre introuvable", "Je n’arrive pas à identifier l’auteur du message. Mentionne directement le membre à bannir, puis réessaie."))
                 return
 
         if member.bot or member == ctx.author or member.id == ctx.guild.owner_id:
@@ -505,14 +505,14 @@ class Moderation(commands.Cog):
                 return
             await self.bot.db.connection.execute("DELETE FROM trusted_users WHERE guild_id=?", (ctx.guild.id,))
             await self.bot.db.connection.commit()
-            await ctx.send(view=V2Panel("Owners supprimés", "Tous les membres Trust de ce serveur ont perdu le rang Owner."))
+            await ctx.send(view=V2Panel("Owners supprimés", "Le rang Owner a été retiré à tous les membres Trust de ce serveur. Le Buyer conserve ses accès."))
             return
         member = None
         if target:
             try:
                 member = await commands.MemberConverter().convert(ctx, target)
             except commands.MemberNotFound:
-                await ctx.send(view=V2Panel("Membre introuvable", f"Utilise {ctx.prefix}clear [membre], avec une mention, un ID ou un nom reconnu."))
+                await ctx.send(view=V2Panel("Membre introuvable", f"Pour supprimer les messages d’un membre précis, utilise `{ctx.prefix}clear @membre`. Tu peux aussi indiquer son identifiant ou son nom. Sans membre, la commande nettoie le salon."))
                 return
 
         self._clear_locks.add(ctx.channel.id)
