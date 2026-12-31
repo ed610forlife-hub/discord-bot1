@@ -204,7 +204,7 @@ class ServerEmojiSelectView(ui.LayoutView):
         container.add_item(ui.Separator())
 
         if not emojis:
-            container.add_item(ui.TextDisplay("Ce serveur ne possède aucun emoji personnalisé."))
+            container.add_item(ui.TextDisplay("Aucun emoji personnalisé n’a encore été ajouté à ce serveur."))
         else:
             row = ui.ActionRow()
             options = [
@@ -341,7 +341,7 @@ class RolePanel(ui.LayoutView):
     def render(self):
         self.clear_items()
         container = ui.Container()
-        container.add_item(ui.TextDisplay("**Centre de gestion des rôles**\nDepuis ce panneau, sélectionne un membre et un rôle pour gérer les attributions, créer ou supprimer des rôles, modifier leur couleur et consulter les informations disponibles."))
+        container.add_item(ui.TextDisplay("**Centre de gestion des rôles**\nChoisis un membre et un rôle pour gérer les attributions. Tu peux aussi créer ou supprimer des rôles, modifier leurs couleurs et consulter les informations disponibles."))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(
             f"**Membre ciblé :** {self.selected_member.mention if self.selected_member else 'Choisis un membre ci-dessus'}\n"
@@ -837,7 +837,7 @@ class RoleMenuEmojiSelectView(ui.LayoutView):
             row.add_item(emoji_select)
             box.add_item(row)
         else:
-            box.add_item(ui.TextDisplay("Ce serveur ne possède aucun emoji personnalisé."))
+            box.add_item(ui.TextDisplay("Aucun emoji personnalisé n’a encore été ajouté à ce serveur."))
 
         row = ui.ActionRow()
         previous = ui.Button(label="Précédent", style=discord.ButtonStyle.secondary, disabled=self.page == 0)
@@ -1296,15 +1296,15 @@ class RoleTools(commands.Cog):
             value=message_id.strip("<>")
             if value.startswith("https://discord.com/channels/"): value=value.rstrip("/").split("/")[-1]
             if not value.isdigit():
-                await ctx.send(view=V2Panel("ID invalide","Utilise +rolemenu ou +rolemenu ID_DU_MESSAGE.")); return
+                await ctx.send(view=V2Panel("ID invalide","Utilise `+rolemenu` pour ouvrir le menu de gestion, ou `+rolemenu ID_DU_MESSAGE` pour modifier un menu existant.")); return
             target=int(value)
             async with self.bot.db.connection.execute("SELECT config_json,guild_id FROM role_menus WHERE message_id=? AND active=1",(target,)) as cur:
                 row=await cur.fetchone()
             if row is None or int(row["guild_id"])!=ctx.guild.id:
-                await ctx.send(view=V2Panel("Menu introuvable","Aucun menu actif enregistré avec cet ID.")); return
+                await ctx.send(view=V2Panel("Menu introuvable","Je ne trouve aucun menu actif associé à cet identifiant. Vérifie l’ID du message et réessaie.")); return
             try: config=json.loads(row["config_json"])
             except (TypeError,json.JSONDecodeError):
-                await ctx.send(view=V2Panel("Configuration invalide","La configuration enregistrée est illisible.")); return
+                await ctx.send(view=V2Panel("Configuration invalide","Je n’arrive pas à lire la configuration de ce menu. Elle est peut-être incomplète ou endommagée.")); return
         panel=RoleMenuPanel(ctx,target,config)
         panel.message=await ctx.send(view=panel)
 
@@ -1315,19 +1315,19 @@ class RoleTools(commands.Cog):
         value=message_id.strip("<>")
         if value.startswith("https://discord.com/channels/"): value=value.rstrip("/").split("/")[-1]
         if not value.isdigit():
-            await ctx.send(view=V2Panel("ID invalide","Indique l'ID du message.")); return
+            await ctx.send(view=V2Panel("ID invalide","Indique l’identifiant du message qui contient le menu de rôles à gérer.")); return
         mid=int(value)
         async with self.bot.db.connection.execute("SELECT channel_id FROM role_menus WHERE message_id=? AND guild_id=?",(mid,ctx.guild.id)) as cur:
             row=await cur.fetchone()
         if row is None:
-            await ctx.send(view=V2Panel("Menu introuvable","Aucun menu enregistré avec cet ID.")); return
+            await ctx.send(view=V2Panel("Menu introuvable","Aucun menu de rôles n’est enregistré avec cet identifiant. Vérifie le message utilisé.")); return
         await self.bot.db.connection.execute("UPDATE role_menus SET active=0 WHERE message_id=?",(mid,))
         await self.bot.db.connection.commit()
         channel=self.bot.get_channel(int(row["channel_id"]))
         if channel:
             try: await (await channel.fetch_message(mid)).edit(view=None)
             except discord.HTTPException: pass
-        await ctx.send(view=V2Panel("Menu désactivé","Le menu de rôles a été désactivé."))
+        await ctx.send(view=V2Panel("Menu désactivé","Le menu de rôles est désactivé. Les membres ne peuvent plus utiliser ses options."))
 
     @commands.command(name="rolepanel")
     @commands.guild_only()
@@ -1381,7 +1381,7 @@ class RoleTools(commands.Cog):
             await ctx.send(view=V2Panel("Permission insuffisante", "Discord refuse l'attribution. Vérifie la permission **Gérer les rôles** et la position du rôle de CrowBots."))
             return
         except discord.NotFound:
-            await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle n'existe plus sur ce serveur."))
+            await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle ciblé n’existe plus sur ce serveur. Actualise les informations puis relance la commande."))
             return
         except discord.HTTPException as error:
             await ctx.send(view=V2Panel("Erreur Discord", f"Discord n'a pas pu attribuer le rôle (code HTTP {error.status}). Réessaie."))
@@ -1406,7 +1406,7 @@ class RoleTools(commands.Cog):
             await ctx.send(view=V2Panel("Permission insuffisante", "Discord refuse le retrait. Vérifie la permission **Gérer les rôles** et la position du rôle de CrowBots."))
             return
         except discord.NotFound:
-            await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle n'existe plus sur ce serveur."))
+            await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle ciblé n’existe plus sur ce serveur. Actualise les informations puis relance la commande."))
             return
         except discord.HTTPException as error:
             await ctx.send(view=V2Panel("Erreur Discord", f"Discord n'a pas pu retirer le rôle (code HTTP {error.status}). Réessaie."))
@@ -1434,7 +1434,7 @@ class RoleTools(commands.Cog):
             return
         value = color.removeprefix("#")
         if len(value) != 6 or any(c not in "0123456789abcdefABCDEF" for c in value):
-            await ctx.send(view=V2Panel("Couleur invalide", "Utilise un code hexadécimal comme `#5865F2`."))
+            await ctx.send(view=V2Panel("Couleur invalide", "Indique une couleur au format hexadécimal, composée de six caractères. Exemple : `#5865F2`."))
             return
         await role.edit(colour=discord.Colour(int(value, 16)), reason=f"Couleur modifiée par {ctx.author}")
         await ctx.send(view=V2Panel("Couleur modifiée", f"Couleur de {role.mention} mise à jour."))
@@ -1460,10 +1460,10 @@ class RoleTools(commands.Cog):
         try:
             await member.edit(nick=nickname, reason=f"Pseudo verrouillé par {ctx.author} ({ctx.author.id})")
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Action refusée", "Je ne peux pas modifier le pseudo de ce membre. Vérifie la hiérarchie des rôles et les permissions."))
+            await ctx.send(view=V2Panel("Action refusée", "Je ne peux pas modifier ce pseudo. Vérifie que le bot possède la permission Gérer les pseudos et que son rôle est assez haut dans la hiérarchie."))
             return
         except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur Discord", "Impossible de modifier ce pseudo pour le moment."))
+            await ctx.send(view=V2Panel("Erreur Discord", "Discord n’a pas accepté le changement de pseudo. Vérifie les permissions du bot et réessaie dans quelques instants."))
             return
         await self.bot.db.set_locked_nickname(ctx.guild.id, member.id, nickname)
         await ctx.send(view=V2Panel("Pseudo verrouillé", f"**{discord.utils.escape_markdown(str(member))}** doit conserver le pseudo **{discord.utils.escape_markdown(nickname)}**."))
@@ -1475,7 +1475,7 @@ class RoleTools(commands.Cog):
     async def unlockname(self, ctx: commands.Context, member: discord.Member):
         removed = await self.bot.db.remove_locked_nickname(ctx.guild.id, member.id)
         if not removed:
-            await ctx.send(view=V2Panel("Aucun verrouillage", "Ce membre n'a pas de pseudo verrouillé."))
+            await ctx.send(view=V2Panel("Aucun verrouillage", "Aucun verrouillage de pseudo n’est enregistré pour ce membre."))
             return
         await ctx.send(view=V2Panel("Pseudo déverrouillé", f"Le verrouillage du pseudo de {member.mention} a été retiré. Le membre peut de nouveau choisir son pseudo."))
 
@@ -1485,7 +1485,7 @@ class RoleTools(commands.Cog):
     async def locknamelist(self, ctx: commands.Context):
         entries = await self.bot.db.list_locked_nicknames(ctx.guild.id)
         if not entries:
-            await ctx.send(view=V2Panel("Pseudos verrouillés", "Aucun pseudo n'est actuellement verrouillé."))
+            await ctx.send(view=V2Panel("Pseudos verrouillés", "Aucun membre n’a actuellement de pseudo verrouillé sur ce serveur."))
             return
         lines = []
         for user_id, nickname in entries[:50]:
