@@ -721,7 +721,7 @@ class RoleMenuEmbedModal(ui.Modal, title="Texte de l'embed"):
         self.footer_input.default = panel.config.get("embed_footer", "")
 
     async def on_submit(self, interaction):
-        self.panel.config["embed_title"] = str(self.title_input.value).strip() or "Choisis tes rôles"
+        self.panel.config["embed_title"] = str(self.title_input.value).strip() or "Choisis les rôles qui te correspondent"
         self.panel.config["embed_text"] = str(self.text_input.value).strip()
         self.panel.config["embed_footer"] = str(self.footer_input.value).strip()
         if self.panel.message:
@@ -1010,7 +1010,7 @@ class RoleMenuPanel(ui.LayoutView):
         parts = [part for part in (self.config.get("embed_text", "").strip(), role_lines) if part]
         description = "\n\n".join(parts)
         embed=discord.Embed(
-            title=(self.config.get("embed_title") or "Choisis tes rôles")[:256],
+            title=(self.config.get("embed_title") or "Choisis les rôles qui te correspondent")[:256],
             description=description[:4096],
             colour=discord.Colour.blurple()
         )
@@ -1247,7 +1247,7 @@ class RoleTools(commands.Cog):
     async def _mass_role_command(self, ctx, arguments, action):
         values = arguments.split()
         if not values:
-            await ctx.send("Indique le rôle cible. Exemple : +massiverole @Membre @Vérifié.")
+            await ctx.send("Indique les membres, puis le rôle à attribuer. Exemple : `+massiverole @Membre @Vérifié`.")
             return
         roles = []
         for value in values:
