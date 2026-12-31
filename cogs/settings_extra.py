@@ -101,7 +101,7 @@ class SettingsExtra(commands.Cog):
             return
         await self.bot.db.set_prefix(ctx.guild.id, prefix)
         self.bot.prefix_cache[ctx.guild.id] = prefix
-        await ctx.send(view=V2Panel("Préfixe modifié", f"Les commandes de ce serveur utilisent maintenant `{prefix}`."))
+        await ctx.send(view=V2Panel("Préfixe modifié", f"Le préfixe de ce serveur est maintenant `{prefix}`. Tu peux l’utiliser immédiatement pour lancer les commandes."))
 
     @commands.command(name="mainprefix")
     async def mainprefix(self, ctx, prefix: str):
@@ -115,7 +115,7 @@ class SettingsExtra(commands.Cog):
         await db.execute("INSERT INTO bot_global_settings(key,value) VALUES('main_prefix',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (prefix,))
         await db.commit()
         self.bot.main_prefix = prefix
-        await ctx.send(view=V2Panel("Préfixe principal modifié", f"Le préfixe par défaut est maintenant `{prefix}` pour les nouveaux serveurs et les messages privés."))
+        await ctx.send(view=V2Panel("Préfixe principal modifié", f"Le préfixe principal est maintenant `{prefix}`. Il sera utilisé par défaut sur les nouveaux serveurs et dans les messages privés."))
 
     @commands.group(name="alias", invoke_without_command=True)
     async def alias(self, ctx, command_name: str | None = None):
@@ -127,7 +127,7 @@ class SettingsExtra(commands.Cog):
             return
         command = self.bot.get_command(command_name)
         if not command:
-            await ctx.send(view=V2Panel("Commande introuvable", f"Aucune commande nommée `{command_name}`."))
+            await ctx.send(view=V2Panel("Commande introuvable", f"Je ne trouve aucune commande appelée `{command_name}`. Vérifie son nom dans l’aide avant de créer un alias."))
             return
         aliases = ", ".join(f"`{x}`" for x in command.aliases) or "Aucun"
         await ctx.send(view=V2Panel(f"Alias de {command.qualified_name}", aliases))
@@ -147,7 +147,7 @@ class SettingsExtra(commands.Cog):
         db = self.bot.db.connection
         await db.execute("INSERT INTO command_aliases(command_name,alias) VALUES(?,?)", (command.qualified_name, alias))
         await db.commit()
-        await ctx.send(view=V2Panel("Alias ajouté", f"`{alias}` lance maintenant `{command.qualified_name}`."))
+        await ctx.send(view=V2Panel("Alias ajouté", f"C’est enregistré : la commande `{command.qualified_name}` peut maintenant être lancée avec l’alias `{alias}`."))
 
     @alias.command(name="del", aliases=["remove"])
     async def alias_del(self, ctx, alias: str):
@@ -161,7 +161,7 @@ class SettingsExtra(commands.Cog):
         db = self.bot.db.connection
         await db.execute("DELETE FROM command_aliases WHERE alias=?", (alias,))
         await db.commit()
-        await ctx.send(view=V2Panel("Alias supprimé", f"`{alias}` ne lance plus `{command.qualified_name}`."))
+        await ctx.send(view=V2Panel("Alias supprimé", f"L’alias `{alias}` a été retiré. Il ne lance plus la commande `{command.qualified_name}`."))
 
     @commands.command(name="theme")
     async def theme(self, ctx, colour: str):
@@ -177,7 +177,7 @@ class SettingsExtra(commands.Cog):
         db = self.bot.db.connection
         await db.execute("INSERT INTO bot_global_settings(key,value) VALUES('theme_colour',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(parsed.value),))
         await db.commit()
-        await ctx.send(view=V2Panel("Thème modifié", f"Couleur des panneaux définie sur `#{parsed.value:06x}`."))
+        await ctx.send(view=V2Panel("Thème modifié", f"La couleur des panneaux est maintenant définie sur `#{parsed.value:06x}`."))
 
     @commands.command(name="reset")
     @commands.guild_only()
