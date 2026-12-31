@@ -98,7 +98,7 @@ class Community(commands.Cog):
     async def mp(self, ctx: commands.Context, member: discord.Member, *, message: str):
         message = message.strip()
         if not message:
-            await ctx.send(view=V2Panel("Message vide", "Indique le texte à envoyer au membre."))
+            await ctx.send(view=V2Panel("Message vide", "Écris le message que le bot doit envoyer. Exemple : `+dm @membre Ton message ici`."))
             return
         try:
             await member.send(message, allowed_mentions=discord.AllowedMentions.none())
@@ -150,7 +150,7 @@ class Community(commands.Cog):
             await ctx.send(view=V2Panel("Utilisation", f"Utilisation : `{ctx.prefix}say [#salon] <message>`"))
             return
         if len(content) > 1900:
-            await ctx.send(view=V2Panel("Message trop long", "Limite : 1900 caractères."))
+            await ctx.send(view=V2Panel("Message trop long", "Ton message dépasse la limite de 1 900 caractères. Raccourcis-le puis relance la commande."))
             return
 
         try:
@@ -171,7 +171,7 @@ class Community(commands.Cog):
     @commands.guild_only()
     async def poll(self, ctx: commands.Context, *, question: str):
         if len(question) > 1500:
-            await ctx.send(view=V2Panel("Sondage trop long", "Limite : 1500 caractères."))
+            await ctx.send(view=V2Panel("Sondage trop long", "Le texte dépasse la limite de 1 500 caractères. Raccourcis-le puis réessaie."))
             return
         message = await ctx.send(view=V2Panel("Sondage", f"**{question}**\\n\\nRéagis avec 👍 ou 👎."))
         try:
@@ -184,7 +184,7 @@ class Community(commands.Cog):
     @commands.guild_only()
     async def suggest(self, ctx: commands.Context, *, idea: str):
         if len(idea) > 1500:
-            await ctx.send(view=V2Panel("Suggestion trop longue", "Limite : 1500 caractères."))
+            await ctx.send(view=V2Panel("Suggestion trop longue", "Le texte dépasse la limite de 1 500 caractères. Raccourcis-le puis réessaie."))
             return
         await ctx.send(view=V2Panel("Nouvelle suggestion", f"Proposée par {ctx.author.mention}\\n\\n{idea}"))
         try:
