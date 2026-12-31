@@ -45,7 +45,7 @@ class AutomaticChannels(commands.Cog):
     @permission_level(8)
     async def autoreact_add(self, ctx, channel: discord.TextChannel, *emojis: str):
         if not emojis:
-            await ctx.send(view=V2Panel("Utilisation","Exemple : +autoreact add #suggestions 👍 👎")); return
+            await ctx.send(view=V2Panel("Utilisation","Pour ajouter des réactions automatiques, utilise `+autoreact add #suggestions 👍 👎`. Remplace le salon et les emojis par ceux de ton choix.")); return
         existing = [str(r["emoji"]) for r in await self.rows("SELECT emoji FROM auto_reactions WHERE guild_id=? AND channel_id=?", (ctx.guild.id,channel.id))]
         valid=[]
         for raw in emojis:
@@ -57,7 +57,7 @@ class AutomaticChannels(commands.Cog):
                 await ctx.send(view=V2Panel("Emoji invalide",f"{raw} n'est pas utilisable par le bot.")); return
         merged=list(dict.fromkeys(existing+valid))
         if len(merged)>5:
-            await ctx.send(view=V2Panel("Limite atteinte","Un salon peut avoir au maximum 5 réactions.")); return
+            await ctx.send(view=V2Panel("Limite atteinte","Tu peux configurer jusqu’à 5 réactions automatiques par salon. Retire-en une avant d’en ajouter une autre.")); return
         for em in valid:
             await self.bot.db.connection.execute("INSERT OR IGNORE INTO auto_reactions VALUES (?,?,?)",(ctx.guild.id,channel.id,em))
         await self.bot.db.connection.commit()
@@ -76,7 +76,7 @@ class AutomaticChannels(commands.Cog):
     @permission_level(8)
     async def autothread(self,ctx):
         rows=await self.rows("SELECT channel_id FROM auto_threads WHERE guild_id=?",(ctx.guild.id,))
-        await ctx.send(view=V2Panel("Fils automatiques","\n".join(f"• <#{r['channel_id']}>" for r in rows) or "Aucun salon configuré."))
+        await ctx.send(view=V2Panel("Fils automatiques","\n".join(f"• <#{r['channel_id']}>" for r in rows) or "Aucun salon n’a encore été configuré pour cette fonctionnalité."))
 
     @autothread.command(name="add")
     @commands.guild_only()
@@ -85,7 +85,7 @@ class AutomaticChannels(commands.Cog):
         channel=channel or ctx.channel
         p=channel.permissions_for(ctx.guild.me)
         if not (p.create_public_threads and p.send_messages_in_threads and p.read_message_history):
-            await ctx.send(view=V2Panel("Permissions manquantes","Le bot doit créer des fils publics, lire l'historique et écrire dans les fils.")); return
+            await ctx.send(view=V2Panel("Permissions manquantes","Pour créer les fils automatiquement, le bot doit pouvoir créer des fils publics, lire l’historique des messages et envoyer des messages dans les fils.")); return
         await self.bot.db.connection.execute("INSERT OR IGNORE INTO auto_threads VALUES (?,?)",(ctx.guild.id,channel.id))
         await self.bot.db.connection.commit()
         await ctx.send(view=V2Panel("Activé",f"Un fil sera créé pour chaque nouveau message dans {channel.mention}."))
@@ -103,18 +103,18 @@ class AutomaticChannels(commands.Cog):
     @permission_level(8)
     async def autopublish(self,ctx,state:str):
         if state.lower() not in ("on","off"):
-            await ctx.send(view=V2Panel("Utilisation","+autopublish on ou +autopublish off")); return
+            await ctx.send(view=V2Panel("Utilisation","Utilise `+autopublish on` pour publier automatiquement les annonces, ou `+autopublish off` pour désactiver cette option.")); return
         enabled=state.lower()=="on"
         await self.bot.db.connection.execute("INSERT INTO auto_publish(guild_id,enabled) VALUES (?,?) ON CONFLICT(guild_id) DO UPDATE SET enabled=excluded.enabled",(ctx.guild.id,int(enabled)))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Publication automatique","Activée pour les salons d'annonces." if enabled else "Désactivée."))
+        await ctx.send(view=V2Panel("Publication automatique","La publication automatique est activée dans les salons d’annonces." if enabled else "Désactivée."))
 
     @commands.group(name="piconly",invoke_without_command=True)
     @commands.guild_only()
     @permission_level(8)
     async def piconly(self,ctx):
         rows=await self.rows("SELECT channel_id FROM picture_only_channels WHERE guild_id=?",(ctx.guild.id,))
-        await ctx.send(view=V2Panel("Salons images uniquement","\n".join(f"• <#{r['channel_id']}>" for r in rows) or "Aucun salon configuré."))
+        await ctx.send(view=V2Panel("Salons images uniquement","\n".join(f"• <#{r['channel_id']}>" for r in rows) or "Aucun salon n’a encore été configuré pour cette fonctionnalité."))
 
     @piconly.command(name="add")
     @commands.guild_only()
@@ -148,21 +148,21 @@ class AutomaticChannels(commands.Cog):
             await ctx.send(view=V2Panel("Sticky supprimé",f"Le sticky de {target.mention} a été retiré.")); return
         perms=target.permissions_for(ctx.guild.me)
         if not (perms.send_messages and perms.embed_links and perms.read_message_history and perms.manage_messages):
-            await ctx.send(view=V2Panel("Permissions manquantes","Le bot doit écrire, intégrer des liens, lire l'historique et gérer les messages.")); return
-        prompt=await ctx.send(view=V2Panel("Configurer le sticky",f"Réponds à ce message avec le texte à maintenir en bas de {target.mention}."))
+            await ctx.send(view=V2Panel("Permissions manquantes","Pour maintenir le message en bas du salon, le bot doit pouvoir envoyer des messages, intégrer des liens, lire l’historique et gérer les messages.")); return
+        prompt=await ctx.send(view=V2Panel("Configurer le sticky",f"Réponds directement à ce message avec le texte que tu veux garder en bas de {target.mention}. Le bot le republiera automatiquement lorsque le salon sera actif."))
         def check(m): return m.author.id==ctx.author.id and m.channel.id==ctx.channel.id
         try: answer=await self.bot.wait_for("message",timeout=120,check=check)
         except asyncio.TimeoutError:
             await prompt.edit(view=V2Panel("Expiré","Aucun texte reçu.")); return
         text=answer.content.strip()
         if not text or len(text)>1900:
-            await prompt.edit(view=V2Panel("Message invalide","Le texte doit contenir entre 1 et 1900 caractères.")); return
+            await prompt.edit(view=V2Panel("Message invalide","Le texte doit contenir entre 1 et 1 900 caractères. Modifie-le puis réponds de nouveau à la demande.")); return
         await self.bot.db.connection.execute("INSERT INTO sticky_channels(guild_id,channel_id,message,message_id) VALUES (?,?,?,NULL) ON CONFLICT(guild_id,channel_id) DO UPDATE SET message=excluded.message,message_id=NULL",(ctx.guild.id,target.id,text))
         await self.bot.db.connection.commit()
         try: await answer.delete()
         except discord.HTTPException: pass
         await self.post_sticky(target)
-        await prompt.edit(view=V2Panel("Sticky enregistré",f"Le message sera maintenu en bas de {target.mention}."))
+        await prompt.edit(view=V2Panel("Sticky enregistré",f"C’est enregistré. Le bot veillera à ce que ce message reste le dernier message visible dans {target.mention}."))
 
     async def post_sticky(self,channel):
         rows=await self.rows("SELECT message,message_id FROM sticky_channels WHERE guild_id=? AND channel_id=?",(channel.guild.id,channel.id))
