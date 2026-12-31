@@ -47,6 +47,8 @@ class ManagementBot(commands.Bot):
             command_prefix=dynamic_prefix, intents=intents, help_command=None,
             owner_id=OWNER_ID if OWNER_ID else None,
             allowed_mentions=discord.AllowedMentions.none(),
+            # Évite qu'une route Discord bloquée par un rate limit immobilise une commande pendant des dizaines de minutes.
+            max_ratelimit_timeout=30.0,
         )
         self.db = Database(os.getenv("DATABASE_PATH", "bot.db"))
         self.prefix_cache: dict[int, str] = {}
