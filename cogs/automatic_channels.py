@@ -88,7 +88,7 @@ class AutomaticChannels(commands.Cog):
             await ctx.send(view=V2Panel("Permissions manquantes","Pour créer les fils automatiquement, le bot doit pouvoir créer des fils publics, lire l’historique des messages et envoyer des messages dans les fils.")); return
         await self.bot.db.connection.execute("INSERT OR IGNORE INTO auto_threads VALUES (?,?)",(ctx.guild.id,channel.id))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Activé",f"Un fil sera créé pour chaque nouveau message dans {channel.mention}."))
+        await ctx.send(view=V2Panel("Activé",f"C’est activé : chaque nouveau message publié dans {channel.mention} déclenchera automatiquement la création d’un fil."))
 
     @autothread.command(name="del")
     @commands.guild_only()
@@ -96,7 +96,7 @@ class AutomaticChannels(commands.Cog):
     async def autothread_del(self,ctx,channel:discord.TextChannel):
         await self.bot.db.connection.execute("DELETE FROM auto_threads WHERE guild_id=? AND channel_id=?",(ctx.guild.id,channel.id))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Désactivé",f"Aucun nouveau fil ne sera créé dans {channel.mention}."))
+        await ctx.send(view=V2Panel("Désactivé",f"La création automatique de fils est désactivée dans {channel.mention}. Les nouveaux messages n’ouvriront plus de fil."))
 
     @commands.command(name="autopublish")
     @commands.guild_only()
@@ -123,7 +123,7 @@ class AutomaticChannels(commands.Cog):
         channel=channel or ctx.channel
         await self.bot.db.connection.execute("INSERT OR IGNORE INTO picture_only_channels VALUES (?,?)",(ctx.guild.id,channel.id))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Activé",f"Les messages sans image seront supprimés dans {channel.mention}."))
+        await ctx.send(view=V2Panel("Activé",f"Le filtre est activé dans {channel.mention}. Tout message envoyé sans image sera automatiquement supprimé."))
 
     @piconly.command(name="del")
     @commands.guild_only()
@@ -131,7 +131,7 @@ class AutomaticChannels(commands.Cog):
     async def piconly_del(self,ctx,channel:discord.TextChannel):
         await self.bot.db.connection.execute("DELETE FROM picture_only_channels WHERE guild_id=? AND channel_id=?",(ctx.guild.id,channel.id))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Désactivé",f"Le salon {channel.mention} accepte de nouveau tous les messages."))
+        await ctx.send(view=V2Panel("Désactivé",f"Le filtre d’images est désactivé dans {channel.mention}. Les membres peuvent de nouveau envoyer tous les types de messages."))
 
     @commands.command(name="sticky")
     @commands.guild_only()
