@@ -49,14 +49,14 @@ class Configuration(commands.Cog):
     @commands.guild_only()
     async def removewelcome(self, ctx: commands.Context):
         await self.bot.db.set_welcome(ctx.guild.id, None)
-        await ctx.send(view=V2Panel("Bienvenue désactivée", "Les messages de bienvenue sont désactivés."))
+        await ctx.send(view=V2Panel("Bienvenue désactivée", "Les messages de bienvenue ne sont plus envoyés. Tu peux les réactiver en configurant à nouveau le salon et le texte d’accueil."))
 
     @commands.command(name="setprefix")
     @permission_level(9)
     @commands.guild_only()
     async def setprefix(self, ctx: commands.Context, prefix: str):
         if not 1 <= len(prefix) <= 10 or any(ch.isspace() for ch in prefix):
-            await ctx.send(view=V2Panel("Préfixe invalide", "Choisis entre 1 et 10 caractères sans espace."))
+            await ctx.send(view=V2Panel("Préfixe invalide", "Le préfixe doit contenir entre 1 et 10 caractères, sans espace. Exemple : `!` ou `cb`."))
             return
         await self.bot.db.set_prefix(ctx.guild.id, prefix)
         self.bot.prefix_cache.pop(ctx.guild.id, None)
@@ -95,7 +95,7 @@ class Configuration(commands.Cog):
     @commands.guild_only()
     async def slowmode(self, ctx: commands.Context, seconds: int, channel: discord.TextChannel | None = None):
         if not 0 <= seconds <= 21600:
-            await ctx.send(view=V2Panel("Valeur invalide", "Le slowmode doit être entre 0 et 21600 secondes."))
+            await ctx.send(view=V2Panel("Valeur invalide", "Indique un délai compris entre 0 et 21 600 secondes. La valeur `0` désactive le slowmode."))
             return
         ch = channel or ctx.channel
         await ch.edit(slowmode_delay=seconds, reason=f"Slowmode réglé par {ctx.author}")
@@ -106,7 +106,7 @@ class Configuration(commands.Cog):
     @commands.guild_only()
     async def announce(self, ctx: commands.Context, channel: discord.TextChannel, *, message: str):
         if len(message) > 1900:
-            await ctx.send(view=V2Panel("Annonce trop longue", "Limite : 1900 caractères."))
+            await ctx.send(view=V2Panel("Annonce trop longue", "Ton annonce dépasse la limite de 1 900 caractères. Raccourcis le texte avant de la publier."))
             return
         await channel.send(view=V2Panel(f"Annonce · {ctx.guild.name}", message))
         await ctx.send(view=V2Panel("Annonce envoyée", f"Message envoyé dans {channel.mention}."))
@@ -117,14 +117,14 @@ class Configuration(commands.Cog):
     @commands.guild_only()
     async def settopic(self, ctx: commands.Context, channel: discord.TextChannel, *, topic: str = ""):
         await channel.edit(topic=topic[:1024] or None, reason=f"Topic modifié par {ctx.author}")
-        await ctx.send(view=V2Panel("Sujet modifié", f"Le sujet de {channel.mention} a été mis à jour."))
+        await ctx.send(view=V2Panel("Sujet modifié", f"Le sujet de {channel.mention} a été modifié. Les membres verront désormais le nouveau texte en haut du salon."))
 
     @commands.command(name="rolehoist")
     @permission_level(7)
     @commands.guild_only()
     async def rolehoist(self, ctx: commands.Context, role: discord.Role, enabled: bool):
         if not self.bot.get_cog("RoleTools")._can_manage(ctx, role):
-            await ctx.send(view=V2Panel("Action refusée", "Hiérarchie de rôles insuffisante."))
+            await ctx.send(view=V2Panel("Action refusée", "Le rôle du bot doit être placé au-dessus du rôle concerné pour modifier son affichage. Vérifie également la hiérarchie de ton propre rôle."))
             return
         await role.edit(hoist=enabled, reason=f"Modifié par {ctx.author}")
         await ctx.send(view=V2Panel("Rôle modifié", f"Affichage séparé : **{enabled}**."))
@@ -134,7 +134,7 @@ class Configuration(commands.Cog):
     @commands.guild_only()
     async def servericon(self, ctx: commands.Context):
         if not ctx.guild.icon:
-            await ctx.send(view=V2Panel("Icône du serveur", "Ce serveur n'a pas d'icône."))
+            await ctx.send(view=V2Panel("Icône du serveur", "Ce serveur n’a pas d’icône définie pour le moment."))
             return
         await ctx.send(view=V2Panel("Icône du serveur", f"[Ouvrir l'icône]({ctx.guild.icon.url})"))
 
@@ -143,7 +143,7 @@ class Configuration(commands.Cog):
     @commands.guild_only()
     async def serverbanner(self, ctx: commands.Context):
         if not ctx.guild.banner:
-            await ctx.send(view=V2Panel("Bannière du serveur", "Ce serveur n'a pas de bannière."))
+            await ctx.send(view=V2Panel("Bannière du serveur", "Ce serveur n’a pas de bannière définie pour le moment."))
             return
         await ctx.send(view=V2Panel("Bannière du serveur", f"[Ouvrir la bannière]({ctx.guild.banner.url})"))
 
@@ -160,7 +160,7 @@ class Configuration(commands.Cog):
     async def listchannels(self, ctx: commands.Context):
         lines = [f"**{cat.name}**" for cat in ctx.guild.categories]
         lines += [f"• {ch.mention}" for ch in ctx.guild.text_channels if ch.category is None]
-        await ctx.send(view=V2Panel("Liste des salons", "\\n".join(lines[:70]) or "Aucun salon."))
+        await ctx.send(view=V2Panel("Liste des salons", "\\n".join(lines[:70]) or "Aucun salon textuel n’a été trouvé sur ce serveur."))
 
     @commands.command(name="setnsfw")
     @permission_level(8)
