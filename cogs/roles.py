@@ -197,9 +197,9 @@ class ServerEmojiSelectView(ui.LayoutView):
         self.page = min(self.page, total_pages - 1)
         selected = self.panel.guild.get_emoji(self.selected_emoji_id) if self.selected_emoji_id else None
         container.add_item(ui.TextDisplay(
-            f"**Choisir une icône pour {self.panel.selected_role.mention}**\n"
-            f"Emojis du serveur · Page {self.page + 1}/{total_pages}\n"
-            f"**Sélection :** {selected if selected else 'Aucun emoji sélectionné'}"
+            f"**Sélectionner une icône pour {self.panel.selected_role.mention}**\n"
+            f"Emojis disponibles sur le serveur · Page {self.page + 1} sur {total_pages}\n"
+            f"**Emoji choisi :** {selected if selected else 'Aucun emoji sélectionné pour le moment'}"
         ))
         container.add_item(ui.Separator())
 
@@ -791,10 +791,10 @@ class RoleMenuEmojiSelectView(ui.LayoutView):
         selected = self.panel.guild.get_emoji(self.selected_emoji_id) if self.selected_emoji_id else None
         role = self.panel.guild.get_role(self.selected_role_id) if self.selected_role_id else None
         box.add_item(ui.TextDisplay(
-            "**Choisir un emoji du serveur**\n"
-            f"Rôle : {role.mention if role else 'Non sélectionné'}\n"
-            f"Emoji : {selected if selected else 'Non sélectionné'}\n"
-            f"Page {self.page + 1}/{pages}"
+            "**Choisir l’emoji du rôle**\n"
+            f"Rôle concerné : {role.mention if role else 'Sélectionne un rôle'}\n"
+            f"Icône actuelle : {selected if selected else 'Aucun emoji sélectionné'}\n"
+            f"Page {self.page + 1} sur {pages}"
         ))
         box.add_item(ui.Separator())
 
@@ -897,7 +897,7 @@ class RoleMenuPanel(ui.LayoutView):
     def render(self):
         self.clear_items()
         box = ui.Container()
-        lines = ["**Configuration du menu de rôles**",
+        lines = ["**Récapitulatif du menu de rôles**",
                  f"Style : {self.config['style']} | Plusieurs : {'oui' if self.config['multiple'] else 'non'} | Action : {self.config['mode']}",
                  f"Rôles requis : {len(self.config.get('required_roles', []))} | Interdits : {len(self.config.get('forbidden_roles', []))}",
                  "", "**Options :**"]
@@ -905,7 +905,7 @@ class RoleMenuPanel(ui.LayoutView):
             role = self.guild.get_role(int(item["role_id"]))
             lines.append(f"• {item.get('emoji') or '▫️'} {role.mention if role else 'rôle supprimé'} — {discord.utils.escape_markdown(item.get('label',''))}")
         if not self.config["options"]:
-            lines.append("Aucun rôle ajouté.")
+            lines.append("Aucun rôle n’a encore été ajouté à ce menu. Utilise le bouton ci-dessous pour créer la première option.")
         box.add_item(ui.TextDisplay("\n".join(lines)))
         box.add_item(ui.Separator())
         row = ui.ActionRow()
