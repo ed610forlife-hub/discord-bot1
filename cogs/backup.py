@@ -178,14 +178,14 @@ class BackupConfirmPanel(discord.ui.LayoutView):
         if interaction.user.id != self.ctx.author.id:
             await interaction.response.send_message("Ce panneau ne t'appartient pas.", ephemeral=True)
             return
-        await interaction.response.edit_message(view=V2Panel("Restauration en cours", "La reconstruction du serveur vient de commencer."))
+        await interaction.response.edit_message(view=V2Panel("Restauration en cours", "La restauration a démarré. Les rôles, catégories et salons vont être recréés à partir de cette sauvegarde."))
         await self.cog._replace_server(self.ctx, self.data)
 
     async def cancel(self, interaction):
         if interaction.user.id != self.ctx.author.id:
             await interaction.response.send_message("Ce panneau ne t'appartient pas.", ephemeral=True)
             return
-        await interaction.response.edit_message(view=V2Panel("Chargement annulé", "Aucun changement n'a été effectué."))
+        await interaction.response.edit_message(view=V2Panel("Chargement annulé", "La restauration a été annulée avant toute modification. Ton serveur reste inchangé."))
 
 
 class BackupDeleteConfirmPanel(discord.ui.LayoutView):
@@ -210,13 +210,13 @@ class BackupDeleteConfirmPanel(discord.ui.LayoutView):
             return
         await self.cog.bot.db.connection.execute("DELETE FROM guild_backups WHERE guild_id=0")
         await self.cog.bot.db.connection.commit()
-        await interaction.response.edit_message(view=V2Panel("Sauvegarde supprimée", "La sauvegarde centrale a été supprimée définitivement."))
+        await interaction.response.edit_message(view=V2Panel("Sauvegarde supprimée", "La sauvegarde centrale a été supprimée. Cette suppression est définitive et le fichier ne pourra plus être restauré."))
 
     async def cancel(self, interaction):
         if interaction.user.id != self.ctx.author.id:
             await interaction.response.send_message("Ce panneau ne t'appartient pas.", ephemeral=True)
             return
-        await interaction.response.edit_message(view=V2Panel("Suppression annulée", "La sauvegarde a été conservée."))
+        await interaction.response.edit_message(view=V2Panel("Suppression annulée", "La suppression a été annulée. Ta sauvegarde est toujours disponible."))
 
 
 class Backup(commands.Cog):
@@ -506,14 +506,14 @@ class Backup(commands.Cog):
             ) as cur:
                 row = await cur.fetchone()
             if not row:
-                await ctx.send(view=V2Panel("Aucune sauvegarde", "Aucune sauvegarde centrale n'est disponible. Utilise +backup pour en créer une."))
+                await ctx.send(view=V2Panel("Aucune sauvegarde", "Je ne trouve aucune sauvegarde centrale. Lance `+backup` sur le serveur source pour en créer une avant de tenter une restauration."))
                 return
             try:
                 data = json.loads(row["backup_json"])
                 if data.get("format") not in (1, 2) or not isinstance(data.get("roles"), list):
                     raise ValueError("Format invalide")
             except (ValueError, TypeError, json.JSONDecodeError):
-                await ctx.send(view=V2Panel("Sauvegarde invalide", "La sauvegarde centrale est illisible."))
+                await ctx.send(view=V2Panel("Sauvegarde invalide", "Je n’arrive pas à lire la sauvegarde centrale. Le fichier est peut-être incomplet ou endommagé."))
                 return
             await ctx.send(view=BackupPanel(self, ctx, data))
             return
@@ -532,7 +532,7 @@ class Backup(commands.Cog):
                 if data.get("format") not in (1, 2) or not isinstance(data.get("roles"), list):
                     raise ValueError("Format invalide")
             except (ValueError, TypeError, json.JSONDecodeError):
-                await ctx.send(view=V2Panel("Sauvegarde invalide", "La dernière sauvegarde centrale est illisible ou ne correspond pas au format attendu."))
+                await ctx.send(view=V2Panel("Sauvegarde invalide", "La dernière sauvegarde ne peut pas être utilisée. Vérifie qu’il s’agit bien d’un fichier JSON créé par le système de sauvegarde du bot."))
                 return
             if confirmation.lower() != "confirm":
                 await ctx.send(view=V2Panel(
@@ -546,7 +546,7 @@ class Backup(commands.Cog):
             await self._replace_server(ctx, data)
             return
 
-        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise +backup pour créer une sauvegarde et +backup list pour ouvrir le panel de gestion (charger, renommer, supprimer)."))
+        await ctx.send(view=V2Panel("Commande incorrecte", "Utilise `+backup` pour créer une sauvegarde. Pour afficher les sauvegardes disponibles et les gérer, lance `+backup list`."))
 
     @commands.command(name="reversehierarchy", aliases=["inverthierarchy", "reverse_roles"])
     @permission_level(9)
@@ -555,7 +555,7 @@ class Backup(commands.Cog):
         guild = ctx.guild
         bot_member = guild.me
         if bot_member is None or not bot_member.guild_permissions.manage_roles:
-            await ctx.send(view=V2Panel("Permission manquante", "Le bot doit avoir la permission **Gérer les rôles**."))
+            await ctx.send(view=V2Panel("Permission manquante", "Le bot a besoin de la permission **Gérer les rôles** pour modifier l’ordre des rôles. Vérifie ses permissions dans les paramètres du serveur."))
             return
 
         # Ne déplacer que les rôles non gérés situés sous le rôle le plus élevé du bot.
@@ -565,7 +565,7 @@ class Backup(commands.Cog):
         ]
         movable.sort(key=lambda role: role.position)
         if len(movable) < 2:
-            await ctx.send(view=V2Panel("Hiérarchie inchangée", "Il faut au moins deux rôles que le bot peut gérer pour inverser leur ordre."))
+            await ctx.send(view=V2Panel("Hiérarchie inchangée", "Il faut au moins deux rôles modifiables par le bot pour inverser la hiérarchie. Les rôles gérés par des intégrations et ceux placés au-dessus du bot sont ignorés."))
             return
 
         positions = sorted(role.position for role in movable)
@@ -577,7 +577,7 @@ class Backup(commands.Cog):
         try:
             await guild.edit_role_positions(positions=mapping, reason=f"Inversion de la hiérarchie par {ctx.author}")
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Action refusée", "Discord a refusé la modification. Vérifie la position du rôle du bot et sa permission **Gérer les rôles**."))
+            await ctx.send(view=V2Panel("Action refusée", "Discord a refusé le changement d’ordre. Place le rôle du bot au-dessus des rôles à déplacer et vérifie qu’il possède **Gérer les rôles**."))
             return
         except discord.HTTPException as error:
             await ctx.send(view=V2Panel("Erreur Discord", f"L'inversion de la hiérarchie a échoué : {error}"))
@@ -594,14 +594,14 @@ class Backup(commands.Cog):
     @commands.guild_only()
     async def backuprestore(self, ctx: commands.Context, attachment: discord.Attachment):
         if not attachment.filename.lower().endswith(".json") or attachment.size > 2_000_000:
-            await ctx.send(view=V2Panel("Fichier refusé", "Fournis un fichier JSON de moins de 2 Mo."))
+            await ctx.send(view=V2Panel("Fichier refusé", "Joins un fichier au format JSON dont la taille ne dépasse pas 2 Mo, puis relance l’importation."))
             return
         try:
             data = json.loads((await attachment.read()).decode("utf-8"))
             if data.get("format") not in (1, 2) or not isinstance(data.get("roles"), list):
                 raise ValueError("Format non reconnu")
         except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError):
-            await ctx.send(view=V2Panel("Sauvegarde invalide", "Le fichier ne correspond pas au format de sauvegarde attendu."))
+            await ctx.send(view=V2Panel("Sauvegarde invalide", "Ce fichier ne semble pas être une sauvegarde valide du bot. Sélectionne un JSON exporté avec `+backup`."))
             return
         await self._restore_data(ctx, data)
 
