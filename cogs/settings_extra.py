@@ -97,7 +97,7 @@ class SettingsExtra(commands.Cog):
             await ctx.send(view=V2Panel("Accès refusé", "Cette commande nécessite le rang Buyer ou Owner."))
             return
         if not 1 <= len(prefix) <= 10 or any(ch.isspace() for ch in prefix):
-            await ctx.send(view=V2Panel("Préfixe invalide", "Choisis entre 1 et 10 caractères, sans espace."))
+            await ctx.send(view=V2Panel("Préfixe invalide", "Le préfixe doit contenir entre 1 et 10 caractères et ne doit pas contenir d’espace. Exemple : `!` ou `cb`."))
             return
         await self.bot.db.set_prefix(ctx.guild.id, prefix)
         self.bot.prefix_cache[ctx.guild.id] = prefix
@@ -109,7 +109,7 @@ class SettingsExtra(commands.Cog):
             await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer."))
             return
         if not 1 <= len(prefix) <= 10 or any(ch.isspace() for ch in prefix):
-            await ctx.send(view=V2Panel("Préfixe invalide", "Choisis entre 1 et 10 caractères, sans espace."))
+            await ctx.send(view=V2Panel("Préfixe invalide", "Le préfixe doit contenir entre 1 et 10 caractères et ne doit pas contenir d’espace. Exemple : `!` ou `cb`."))
             return
         db = self.bot.db.connection
         await db.execute("INSERT INTO bot_global_settings(key,value) VALUES('main_prefix',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (prefix,))
@@ -123,7 +123,7 @@ class SettingsExtra(commands.Cog):
             await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer."))
             return
         if not command_name:
-            await ctx.send(view=V2Panel("Alias", "Utilise `+alias <commande>`, `+alias add <commande> <nom>` ou `+alias del <nom>`."))
+            await ctx.send(view=V2Panel("Alias", "Utilise `+alias` pour consulter les alias, `+alias add <commande> <nom>` pour en créer un, ou `+alias del <nom>` pour en supprimer un."))
             return
         command = self.bot.get_command(command_name)
         if not command:
@@ -139,9 +139,9 @@ class SettingsExtra(commands.Cog):
         command = self.bot.get_command(command_name)
         alias = alias.lower().strip()
         if not command or not alias or len(alias) > 32 or " " in alias or alias in self.bot.all_commands:
-            await ctx.send(view=V2Panel("Alias invalide", "Commande inconnue, alias déjà utilisé ou format invalide.")); return
+            await ctx.send(view=V2Panel("Alias invalide", "Vérifie le nom de la commande et celui de l’alias. L’alias doit être libre et la commande cible doit exister.")); return
         if len(command.aliases) >= 25:
-            await ctx.send(view=V2Panel("Limite atteinte", "Une commande peut avoir au maximum 25 alias.")); return
+            await ctx.send(view=V2Panel("Limite atteinte", "Tu as atteint la limite de 25 alias pour cette commande. Supprime un alias existant avant d’en ajouter un autre.")); return
         command.aliases.append(alias)
         self.bot.all_commands[alias] = command
         db = self.bot.db.connection
@@ -155,7 +155,7 @@ class SettingsExtra(commands.Cog):
             await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer.")); return
         command = self.bot.all_commands.get(alias)
         if not command or alias == command.name or alias not in command.aliases:
-            await ctx.send(view=V2Panel("Alias introuvable", "Cet alias ne peut pas être supprimé.")); return
+            await ctx.send(view=V2Panel("Alias introuvable", "Je ne trouve pas cet alias parmi ceux de la commande. Vérifie son orthographe avec `+alias`.")); return
         command.aliases.remove(alias)
         self.bot.all_commands.pop(alias, None)
         db = self.bot.db.connection
@@ -172,7 +172,7 @@ class SettingsExtra(commands.Cog):
         try:
             parsed = discord.Colour.from_str(value)
         except (ValueError, TypeError):
-            await ctx.send(view=V2Panel("Couleur invalide", "Utilise un nom reconnu ou un code hexadécimal comme `#5865f2`.")); return
+            await ctx.send(view=V2Panel("Couleur invalide", "Indique un nom de couleur reconnu ou un code hexadécimal à six caractères, par exemple `#5865F2`.")); return
         V2Panel.theme_colour = parsed
         db = self.bot.db.connection
         await db.execute("INSERT INTO bot_global_settings(key,value) VALUES('theme_colour',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(parsed.value),))
@@ -185,7 +185,7 @@ class SettingsExtra(commands.Cog):
         if not await self.bot.is_owner(ctx.author):
             await ctx.send(view=V2Panel("Accès refusé", "La réinitialisation est réservée au Buyer.")); return
         if scope.lower() != "server":
-            await ctx.send(view=V2Panel("Utilisation", "Utilise `+reset server` pour réinitialiser les réglages de ce serveur.")); return
+            await ctx.send(view=V2Panel("Utilisation", "Pour remettre à zéro les réglages de ce serveur, utilise `+reset server`. Une confirmation sera demandée avant l’opération.")); return
         await ctx.send("Cette action est irréversible. Elle effacera les permissions, journaux, protections et configurations de ce serveur. Confirmer ?", view=ConfirmReset(self, ctx, ctx.guild.id))
 
     @commands.command(name="resetall")
