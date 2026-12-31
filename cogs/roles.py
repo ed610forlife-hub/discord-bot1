@@ -260,7 +260,7 @@ class ServerEmojiSelectView(ui.LayoutView):
                     "Impossible de télécharger l'emoji %s (%s): %s", emoji.id, emoji.name, error
                 )
                 await interaction.edit_original_response(
-                    view=V2Panel("Erreur", f"Téléchargement de l'emoji impossible ({type(error).__name__}).")
+                    view=V2Panel("Erreur", f"Je n’ai pas réussi à télécharger cet emoji ({type(error).__name__}). Vérifie que le bot peut accéder à l’emoji et réessaie.")
                 )
                 return
             try:
@@ -273,7 +273,7 @@ class ServerEmojiSelectView(ui.LayoutView):
                 logging.getLogger(__name__).exception("Échec modification icône rôle %s", role.id)
                 detail = f"Discord a refusé l'icône (HTTP {error.status})." if isinstance(error, discord.HTTPException) else f"Erreur de paramètre : {error}"
                 await interaction.edit_original_response(
-                    view=V2Panel("Impossible de modifier l'icône", f"{detail} Vérifie que le serveur possède ROLE_ICONS et que le bot peut gérer ce rôle.")
+                    view=V2Panel("Impossible de modifier l'icône", f"{detail} Vérifie que les icônes de rôle sont activées sur le serveur et que le bot peut gérer le rôle sélectionné.")
                 )
                 return
             await interaction.edit_original_response(
@@ -300,7 +300,7 @@ class ServerEmojiSelectView(ui.LayoutView):
                 await role.edit(display_icon=None, reason=f"Icône retirée par {interaction.user}")
             except discord.HTTPException as error:
                 await interaction.edit_original_response(
-                    view=V2Panel("Erreur", f"Discord a refusé la suppression de l'icône (HTTP {error.status}).")
+                    view=V2Panel("Erreur", f"Discord n’a pas accepté la suppression de l’icône (erreur HTTP {error.status}). Vérifie les permissions du bot, puis réessaie.")
                 )
                 return
             await interaction.edit_original_response(view=V2Panel("Icône retirée", f"L'icône de {role.mention} a été supprimée."))
@@ -436,10 +436,10 @@ class RolePanel(ui.LayoutView):
             try:
                 if self.action == "add":
                     await member.add_roles(role, reason=f"Ajouté par {interaction.user}")
-                    message = f"{role.mention} ajouté à {member.mention}."
+                    message = f"Le rôle {role.mention} a été attribué à {member.mention}."
                 else:
                     await member.remove_roles(role, reason=f"Retiré par {interaction.user}")
-                    message = f"{role.mention} retiré à {member.mention}."
+                    message = f"Le rôle {role.mention} a été retiré à {member.mention}."
                 await interaction.response.send_message(view=V2Panel("Opération effectuée", message), ephemeral=True)
             except discord.Forbidden:
                 await interaction.response.send_message("Discord a refusé cette opération. Vérifie les permissions du bot.", ephemeral=True)
@@ -1378,15 +1378,15 @@ class RoleTools(commands.Cog):
         try:
             await member.add_roles(role, reason=f"Ajouté par {ctx.author}")
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permission insuffisante", "Discord refuse l'attribution. Vérifie la permission **Gérer les rôles** et la position du rôle de CrowBots."))
+            await ctx.send(view=V2Panel("Permission insuffisante", "Discord a refusé l’attribution. Vérifie que le bot possède **Gérer les rôles** et que son rôle est placé au-dessus du rôle à attribuer."))
             return
         except discord.NotFound:
             await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle ciblé n’existe plus sur ce serveur. Actualise les informations puis relance la commande."))
             return
         except discord.HTTPException as error:
-            await ctx.send(view=V2Panel("Erreur Discord", f"Discord n'a pas pu attribuer le rôle (code HTTP {error.status}). Réessaie."))
+            await ctx.send(view=V2Panel("Erreur Discord", f"Discord n’a pas pu attribuer le rôle (erreur HTTP {error.status}). Vérifie les permissions et la hiérarchie, puis réessaie."))
             return
-        await ctx.send(view=V2Panel("Rôle ajouté", f"{role.mention} ajouté à {member.mention}."))
+        await ctx.send(view=V2Panel("Rôle ajouté", f"Le rôle {role.mention} a été attribué à {member.mention}."))
 
     @commands.command(name="delrole", aliases=["removerole", "role-remove"])
     @permission_level(5)
@@ -1403,15 +1403,15 @@ class RoleTools(commands.Cog):
         try:
             await member.remove_roles(role, reason=f"Retiré par {ctx.author}")
         except discord.Forbidden:
-            await ctx.send(view=V2Panel("Permission insuffisante", "Discord refuse le retrait. Vérifie la permission **Gérer les rôles** et la position du rôle de CrowBots."))
+            await ctx.send(view=V2Panel("Permission insuffisante", "Discord a refusé le retrait. Vérifie que le bot possède **Gérer les rôles** et que son rôle est placé au-dessus du rôle ciblé."))
             return
         except discord.NotFound:
             await ctx.send(view=V2Panel("Élément introuvable", "Le membre ou le rôle ciblé n’existe plus sur ce serveur. Actualise les informations puis relance la commande."))
             return
         except discord.HTTPException as error:
-            await ctx.send(view=V2Panel("Erreur Discord", f"Discord n'a pas pu retirer le rôle (code HTTP {error.status}). Réessaie."))
+            await ctx.send(view=V2Panel("Erreur Discord", f"Discord n’a pas pu retirer le rôle (erreur HTTP {error.status}). Vérifie les permissions et la hiérarchie, puis réessaie."))
             return
-        await ctx.send(view=V2Panel("Rôle retiré", f"{role.mention} retiré à {member.mention}."))
+        await ctx.send(view=V2Panel("Rôle retiré", f"Le rôle {role.mention} a été retiré à {member.mention}."))
 
 
     @commands.command(name="deleterole")
@@ -1437,7 +1437,7 @@ class RoleTools(commands.Cog):
             await ctx.send(view=V2Panel("Couleur invalide", "Indique une couleur au format hexadécimal, composée de six caractères. Exemple : `#5865F2`."))
             return
         await role.edit(colour=discord.Colour(int(value, 16)), reason=f"Couleur modifiée par {ctx.author}")
-        await ctx.send(view=V2Panel("Couleur modifiée", f"Couleur de {role.mention} mise à jour."))
+        await ctx.send(view=V2Panel("Couleur modifiée", f"La couleur du rôle {role.mention} a bien été modifiée."))
 
     @commands.command(name="rolelist")
     @permission_level(2)
@@ -1477,7 +1477,7 @@ class RoleTools(commands.Cog):
         if not removed:
             await ctx.send(view=V2Panel("Aucun verrouillage", "Aucun verrouillage de pseudo n’est enregistré pour ce membre."))
             return
-        await ctx.send(view=V2Panel("Pseudo déverrouillé", f"Le verrouillage du pseudo de {member.mention} a été retiré. Le membre peut de nouveau choisir son pseudo."))
+        await ctx.send(view=V2Panel("Pseudo déverrouillé", f"Le verrouillage du pseudo de {member.mention} a été retiré. Ce membre peut maintenant choisir un nouveau pseudo."))
 
     @commands.command(name="locknamelist")
     @commands.guild_only()
