@@ -54,7 +54,7 @@ class ProfileSettings(commands.Cog):
     @commands.group(name="profile", invoke_without_command=True)
     @permission_level(9)
     async def set_group(self, ctx: commands.Context):
-        await ctx.send(view=V2Panel("Personnalisation", "Utilise `+set profil`, `+set name <nom>` ou `+set pic`. Pour le profil serveur : `+set server profil`, `+set server name <nom>`."))
+        await ctx.send(view=V2Panel("Personnalisation", "Pour consulter le profil global, utilise `+set profil`. Pour changer le nom ou l’avatar, utilise `+set name <nom>` ou `+set pic`. Pour le profil sur ce serveur, utilise `+set server profil` ou `+set server name <nom>`."))
 
     @set_group.command(name="profil")
     @permission_level(9)
@@ -74,9 +74,9 @@ class ProfileSettings(commands.Cog):
         try:
             await self.bot.user.edit(username=name)
         except discord.HTTPException as e:
-            await ctx.send(view=V2Panel("Modification refusée", f"Discord a refusé le changement : {e}"))
+            await ctx.send(view=V2Panel("Modification refusée", f"Discord n’a pas accepté le changement de nom : {e}. Vérifie les limites de caractères et réessaie."))
             return
-        await ctx.send(view=V2Panel("Nom modifié", f"Le bot s'appelle maintenant **{name}**."))
+        await ctx.send(view=V2Panel("Nom modifié", f"C’est fait, le nom du bot est maintenant **{name}**."))
 
     @set_group.command(name="pic")
     @permission_level(9)
@@ -96,7 +96,7 @@ class ProfileSettings(commands.Cog):
         try:
             await self.bot.user.edit(avatar=data)
         except discord.HTTPException as e:
-            await ctx.send(view=V2Panel("Avatar non modifié", f"Discord a refusé l'image : {e}"))
+            await ctx.send(view=V2Panel("Avatar non modifié", f"Discord n’a pas accepté cette image : {e}. Vérifie le format et la taille du fichier."))
             return
         await ctx.send(view=V2Panel("Avatar modifié", "C’est fait, le nouvel avatar du bot est maintenant enregistré."))
 
@@ -119,9 +119,9 @@ class ProfileSettings(commands.Cog):
         try:
             await ctx.guild.me.edit(nick=name[:32], reason=f"Profil du bot modifié par {ctx.author}")
         except discord.HTTPException as e:
-            await ctx.send(view=V2Panel("Surnom non modifié", f"Discord a refusé la modification : {e}"))
+            await ctx.send(view=V2Panel("Surnom non modifié", f"Discord n’a pas accepté ce surnom : {e}. Vérifie les permissions du bot et réessaie."))
             return
-        await ctx.send(view=V2Panel("Surnom modifié", f"Le bot apparaît maintenant sous **{name[:32]}** sur ce serveur."))
+        await ctx.send(view=V2Panel("Surnom modifié", f"Sur ce serveur, le bot apparaît maintenant sous le nom **{name[:32]}**."))
 
     @commands.command(name="playto")
     @permission_level(9)
@@ -158,7 +158,7 @@ class ProfileSettings(commands.Cog):
         self._rotation_index = 1
         activity = (discord.Game(name=parts[0]) if kind == discord.ActivityType.playing else discord.CustomActivity(name=parts[0]) if kind == discord.ActivityType.custom else discord.Activity(type=kind, name=parts[0]))
         await self.bot.change_presence(activity=activity)
-        await ctx.send(view=V2Panel("Activité modifiée", f"Activité définie : **{parts[0]}**." + (f"\n{len(parts)} activités enregistrées." if len(parts) > 1 else "")))
+        await ctx.send(view=V2Panel("Activité modifiée", f"L’activité du bot est maintenant définie sur **{parts[0]}**." + (f"\n{len(parts)} activités enregistrées." if len(parts) > 1 else "")))
 
     @commands.command(name="removeactivity", aliases=["remove_activity"])
     @permission_level(9)
@@ -186,7 +186,7 @@ class ProfileSettings(commands.Cog):
 
     async def _status(self, ctx, status):
         await self.bot.change_presence(status=status)
-        await ctx.send(view=V2Panel("Statut modifié", f"Le statut du bot est maintenant **{status.name}**."))
+        await ctx.send(view=V2Panel("Statut modifié", f"Le statut Discord du bot est maintenant **{status.name}**."))
 
     @commands.command(name="settings")
     @commands.guild_only()
