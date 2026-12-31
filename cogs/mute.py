@@ -157,7 +157,7 @@ class Mute(commands.Cog):
             return
         match = DURATION_RE.fullmatch(duration.lower())
         if not match:
-            await ctx.send(view=V2Panel("Durée invalide", f"Utilise un nombre suivi de s, m, h, d ou j. Exemple : {ctx.prefix}tempmute @membre 30m."))
+            await ctx.send(view=V2Panel("Durée invalide", f"Indique une durée après le membre. Utilise `s` pour les secondes, `m` pour les minutes, `h` pour les heures ou `d` pour les jours. Exemple : `{ctx.prefix}tempmute @membre 30m`."))
             return
         amount, unit = int(match.group(1)), match.group(2).lower()
         seconds = amount * DURATION_SECONDS[unit]
@@ -208,7 +208,7 @@ class Mute(commands.Cog):
         )
         await self.bot.db.connection.commit()
         await send_modlog(self.bot, ctx.guild, "Sourdine retirée", f"Membre : {member.mention}\nModérateur : {ctx.author.mention}\nMotif : {reason}")
-        await ctx.send(view=V2Panel("Sourdine retirée", f"Le rôle Muted a été retiré à {member.mention}."))
+        await ctx.send(view=V2Panel("Sourdine retirée", f"La sourdine de {member.mention} a été levée : le rôle **Muted** lui a été retiré."))
 
     @commands.command(name="unmuteall")
     @permission_level(8)
