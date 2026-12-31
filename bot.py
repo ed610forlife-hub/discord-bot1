@@ -121,11 +121,14 @@ class ManagementBot(commands.Bot):
                 usage = f"{ctx.clean_prefix}{command.qualified_name}"
                 if command.signature:
                     usage += f" {command.signature}"
-                help_text = command.help or command.brief or "Suis le format ci-dessous et remplace les exemples par les bonnes valeurs."
+                from cogs.management import HELP_DESCRIPTIONS
+                root_name = command.qualified_name.split()[0]
+                help_text = command.help or command.brief or HELP_DESCRIPTIONS.get(command.qualified_name) or HELP_DESCRIPTIONS.get(root_name) or "Cette commande attend des paramètres précis. Suis la syntaxe ci-dessous et remplace chaque exemple par une mention, un nom ou un identifiant valide."
                 body = (
                     f"**À quoi sert cette commande ?**\n{help_text}\n\n"
                     f"**Comment l'utiliser**\n`{usage}`\n\n"
-                    "Vérifie les mentions, les identifiants, les durées et l'ordre des paramètres, puis relance la commande."
+                    "**Exemple** : reprends la syntaxe ci-dessus en remplaçant les éléments entre crochets par tes propres valeurs.\n\n"
+                    "Pour une durée, utilise par exemple `30m`, `2h` ou `7d`. Pour un membre, un rôle ou un salon, utilise une mention ou un identifiant si le nom ne suffit pas."
                 )
             else:
                 body = "Un des éléments indiqués n'a pas été reconnu. Vérifie les informations et réessaie."
