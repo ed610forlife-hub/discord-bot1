@@ -138,21 +138,21 @@ class GiveawaySetupView(ui.View):
     @ui.button(label="Modifier les paramètres", emoji="✏️", style=discord.ButtonStyle.secondary, row=0)
     async def edit_settings(self, interaction: discord.Interaction, button: ui.Button):
         if interaction.user.id != self.ctx.author.id:
-            await interaction.response.send_message("Seule la personne qui a lancé la configuration peut la modifier.", ephemeral=True)
+            await interaction.response.send_message("Cette configuration appartient à la personne qui a lancé la commande. Seul son auteur peut modifier les réglages.", ephemeral=True)
             return
         await interaction.response.send_modal(GiveawayConfigModal(self))
 
     @ui.button(label="Conditions de participation", emoji="🛠️", style=discord.ButtonStyle.secondary, row=1)
     async def edit_conditions(self, interaction: discord.Interaction, button: ui.Button):
         if interaction.user.id != self.ctx.author.id:
-            await interaction.response.send_message("Cette configuration ne t'appartient pas.", ephemeral=True)
+            await interaction.response.send_message("Tu ne peux modifier que la configuration de tirage que tu as ouverte.", ephemeral=True)
             return
         await interaction.response.send_modal(GiveawayConditionsModal(self))
 
     @ui.button(label="Passer en mode bouton", style=discord.ButtonStyle.secondary, row=1)
     async def toggle_mode(self, interaction: discord.Interaction, button: ui.Button):
         if interaction.user.id != self.ctx.author.id:
-            await interaction.response.send_message("Cette configuration ne t'appartient pas.", ephemeral=True)
+            await interaction.response.send_message("Tu ne peux modifier que la configuration de tirage que tu as ouverte.", ephemeral=True)
             return
         self.button_mode = not self.button_mode
         button.label = "Passer en mode réaction" if self.button_mode else "Passer en mode bouton"
@@ -161,14 +161,14 @@ class GiveawaySetupView(ui.View):
     @ui.button(label="Valider", style=discord.ButtonStyle.success, row=0)
     async def confirm(self, interaction: discord.Interaction, button: ui.Button):
         if interaction.user.id != self.ctx.author.id:
-            await interaction.response.send_message("Cette configuration ne t'appartient pas.", ephemeral=True)
+            await interaction.response.send_message("Tu ne peux modifier que la configuration de tirage que tu as ouverte.", ephemeral=True)
             return
         if self.prize == "À définir":
-            await interaction.response.send_message("Configure d'abord le gain avec ✏️.", ephemeral=True)
+            await interaction.response.send_message("Définis d’abord le lot à gagner avec le bouton ✏️, puis valide la configuration.", ephemeral=True)
             return
         channel = interaction.guild.get_channel(self.channel_id)
         if not isinstance(channel, discord.TextChannel):
-            await interaction.response.send_message("Le salon est introuvable.", ephemeral=True)
+            await interaction.response.send_message("Je ne retrouve pas le salon de publication. Vérifie qu’il existe toujours et que le bot peut y accéder.", ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True)
         end_at = discord.utils.utcnow() + timedelta(seconds=self.duration_seconds)
@@ -234,7 +234,7 @@ class GiveawayJoinView(ui.View):
     async def join(self, interaction: discord.Interaction, button: ui.Button):
         row = await self.cog.get_giveaway(interaction.message.id)
         if row is None:
-            await interaction.response.send_message("Ce giveaway n'est plus actif.", ephemeral=True)
+            await interaction.response.send_message("Ce tirage est terminé ou les participations sont déjà closes.", ephemeral=True)
             return
         if interaction.user.id not in set(json.loads(row["entries"])):
             ok, reason = await self.cog.check_conditions(interaction.guild, interaction.user.id, row["conditions"], False)
@@ -271,7 +271,7 @@ class GiveawayChooseView(ui.View):
     @ui.button(label="Conditions", emoji="🛠️", style=discord.ButtonStyle.secondary)
     async def conditions_button(self, interaction, button):
         if interaction.user.id != self.ctx.author.id:
-            await interaction.response.send_message("Cette configuration ne t'appartient pas.", ephemeral=True)
+            await interaction.response.send_message("Tu ne peux modifier que la configuration de tirage que tu as ouverte.", ephemeral=True)
             return
         await interaction.response.send_modal(GiveawayChooseConditionsModal(self))
 
@@ -280,7 +280,7 @@ class GiveawayChooseView(ui.View):
         if interaction.user.id != self.ctx.author.id:
             await interaction.response.send_message("Seule la personne ayant lancé le tirage peut valider.", ephemeral=True)
             return
-        await interaction.response.send_message("Envoie l'ID du message contenant les réactions dans ce salon.", ephemeral=True)
+        await interaction.response.send_message("Envoie l’identifiant du message dont tu veux compter les réactions. Ce message doit se trouver dans le salon actuel.", ephemeral=True)
         self.stop()
         def check(message):
             return message.author.id == self.ctx.author.id and message.channel.id == self.ctx.channel.id and message.content.isdigit()
