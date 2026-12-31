@@ -483,7 +483,7 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.guild_only()
     async def whitelist(self, ctx, target: str = None):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         cfg = await self.get_config(ctx.guild.id)
         if target is None:
             users = ", ".join(f"<@{uid}>" for uid in cfg["whitelist_users"]) or "Aucun membre"
@@ -506,11 +506,11 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.guild_only()
     async def unwhitelist(self, ctx, target: str):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         cfg = await self.get_config(ctx.guild.id)
         ident = target.strip("<@!&>")
         if not ident.isdigit():
-            return await ctx.send(view=V2Panel("Format invalide", "Utilise une mention ou un ID."))
+            return await ctx.send(view=V2Panel("Format invalide", "Indique le membre ou le rôle avec une mention Discord ou son identifiant. Le nom seul ne permet pas de l’identifier sans ambiguïté."))
         ident = int(ident)
         cfg["whitelist_users"] = [x for x in cfg["whitelist_users"] if x != ident]
         cfg["whitelist_roles"] = [x for x in cfg["whitelist_roles"] if x != ident]
@@ -521,7 +521,7 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.guild_only()
     async def punishment(self, ctx, scope: str = "all", action: str = None):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         if action not in {"kick", "ban", "derank"} or scope not in {"all", *PROTECTIONS}:
             return await ctx.send(view=V2Panel("Utilisation", "Utilise `+punition all kick`, `+punition antiban ban` ou `+punition all derank`. Indique la portée, puis l’action à appliquer."))
         cfg = await self.get_config(ctx.guild.id)
@@ -533,7 +533,7 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.guild_only()
     async def raidlog(self, ctx, state: str = None, channel: discord.TextChannel = None):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         cfg = await self.get_config(ctx.guild.id)
         cfg["raid_log_channel"] = channel.id if state == "on" and channel else None
         await self.save_config(ctx.guild.id, cfg)
@@ -543,7 +543,7 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.guild_only()
     async def raidping(self, ctx, role: discord.Role = None):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         cfg = await self.get_config(ctx.guild.id)
         cfg["raid_ping_role"] = role.id if role else None
         await self.save_config(ctx.guild.id, cfg)
@@ -556,7 +556,7 @@ class AntiRaidPanelCog(commands.Cog):
 
     async def set_mode_command(self, ctx, key, mode):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         if mode not in {"on", "max", "off"}:
             return await ctx.send(view=V2Panel("Utilisation", f"Utilise `+{key} on` pour activer cette protection, `+{key} max` pour appliquer le mode strict ou `+{key} off` pour la désactiver."))
         cfg = await self.get_config(ctx.guild.id)
@@ -612,7 +612,7 @@ class AntiRaidPanelCog(commands.Cog):
 
     async def set_threshold_command(self, ctx, key, value):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         try:
             count, duration = value.split("/", 1)
             count = int(count)
@@ -633,7 +633,7 @@ class AntiRaidPanelCog(commands.Cog):
             return await self.set_mode_command(ctx, "antitoken", value)
         if value == "lock":
             if not await self.bot.is_owner(ctx.author):
-                return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+                return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
             cfg = await self.get_config(ctx.guild.id)
             cfg["token_lock"] = True
             await self.save_config(ctx.guild.id, cfg)
@@ -644,7 +644,7 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.guild_only()
     async def creation(self, ctx, limit: str = None):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         cfg = await self.get_config(ctx.guild.id)
         if limit == "limit" or limit is None:
             return await ctx.send(view=V2Panel("Limite de création", f"Les comptes doivent avoir au moins **{cfg['creation_limit_days']} jour(s)** pour rejoindre le serveur."))
@@ -663,7 +663,7 @@ class AntiRaidPanelCog(commands.Cog):
     @commands.guild_only()
     async def blrank(self, ctx, action: str = None, member: discord.Member = None):
         if not await self.bot.is_owner(ctx.author):
-            return await ctx.send(view=V2Panel("Accès refusé", "Commande réservée au propriétaire du bot."))
+            return await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au propriétaire du bot. Les autres comptes ne peuvent pas modifier ce réglage."))
         cfg = await self.get_config(ctx.guild.id)
         if action in {"on", "off", "max"}:
             cfg["modes"]["blrank"] = action
