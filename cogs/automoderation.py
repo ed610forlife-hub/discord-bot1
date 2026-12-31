@@ -427,7 +427,7 @@ class Automoderation(commands.Cog):
         if mode=="reset": await self.bot.db.connection.execute("DELETE FROM automod_channel_overrides WHERE guild_id=? AND channel_id=? AND protection=?",(ctx.guild.id,target.id,kind))
         else: await self.bot.db.connection.execute("INSERT INTO automod_channel_overrides(guild_id,channel_id,protection,mode) VALUES(?,?,?,?) ON CONFLICT(guild_id,channel_id,protection) DO UPDATE SET mode=excluded.mode",(ctx.guild.id,target.id,kind,mode))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Exception de salon",f"{kind} : {mode} dans {target.mention}."))
+        await ctx.send(view=V2Panel("Exception de salon",f"L’exception **{kind}** est maintenant réglée sur **{mode}** dans {target.mention}."))
 
     @commands.command(name="spam")
     @permission_level(3)
@@ -452,7 +452,7 @@ class Automoderation(commands.Cog):
         if kind not in valid or amount is None or not 0<=amount<=100: await ctx.send(view=V2Panel("Utilisation","Exemple : `+strikes spam 2 new` attribue 2 strikes à un nouveau cas de spam. Remplace les valeurs selon la règle à modifier.")); return
         suffix="new" if member_type in ("new","recent") else "old"
         await self.put(ctx.guild.id,f"strike_{kind}_{suffix}",amount)
-        await ctx.send(view=V2Panel("Strikes modifiés",f"{kind} donne {amount} strike(s)."))
+        await ctx.send(view=V2Panel("Strikes modifiés",f"La règle **{kind}** attribuera maintenant **{amount} strike(s)** à chaque infraction détectée."))
 
     @commands.command(name="ancien")
     @permission_level(3)
@@ -461,7 +461,7 @@ class Automoderation(commands.Cog):
         try: n=seconds(duration)
         except ValueError as e: await ctx.send(view=V2Panel("Durée invalide",str(e))); return
         await self.put(ctx.guild.id,"established_after",n)
-        await ctx.send(view=V2Panel("Ancienneté",f"Seuil : {duration}."))
+        await ctx.send(view=V2Panel("Ancienneté",f"Les comptes doivent maintenant avoir au moins **{duration}** d’ancienneté pour éviter le filtre des nouveaux comptes."))
 
 
     @commands.group(name="punish", aliases=["punishment", "punishments"], invoke_without_command=True)
@@ -509,7 +509,7 @@ class Automoderation(commands.Cog):
             return
         await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE id=?", (rows[number - 1]["id"],))
         await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Sanction supprimée", f"Sanction {number} supprimée."))
+        await ctx.send(view=V2Panel("Sanction supprimée", f"La règle de sanction numéro **{number}** a été supprimée. Elle ne sera plus appliquée automatiquement."))
 
     @commands.command(name="punishmentsetup", aliases=["punishmentssetup"])
     @permission_level(3)
