@@ -331,7 +331,7 @@ class SupportRoles(commands.Cog):
     @commands.guild_only()
     async def soutien(self, ctx):
         if not ctx.guild.me.guild_permissions.manage_roles:
-            await ctx.send(view=V2Panel("Permission manquante", "Je dois disposer de la permission **Gérer les rôles**."))
+            await ctx.send(view=V2Panel("Permission manquante", "Pour attribuer les rôles de soutien, le bot doit disposer de la permission **Gérer les rôles** et être placé au-dessus des rôles concernés."))
             return
         panel = SupportPanel(ctx, self)
         await panel.refresh()
