@@ -196,7 +196,7 @@ HELP_DESCRIPTIONS = {
     "mainprefix": "Change le préfixe principal du bot.",
     "setprefix": "Change le préfixe utilisé pour les commandes sur ce serveur.",
     "bl": "Bannit un membre et l'ajoute à la blacklist du serveur.",
-    "unbl": "Retire un utilisateur de la blacklist en le débannissant.",
+    "unbl": "Retire un utilisateur de la blacklist globale. Utilise `+unbl all` pour vider entièrement la blacklist et débannir les utilisateurs concernés.",
     "blist": "Affiche les utilisateurs actuellement bannis et leur motif.",
     "protect off": "Désactive la détection des arrivées massives.",
     "perms": "Affiche la grille des niveaux de permissions et les commandes accessibles.",
