@@ -328,7 +328,7 @@ class Moderation(commands.Cog):
             return
         await self._notify_dm(member, ctx.guild, "banni", reason)
         try:
-            await member.ban(reason=f"{ctx.author} : {reason}", delete_message_seconds=0)
+            await member.ban(reason=f"{ctx.author} : {reason}", delete_message_seconds=604800)
         except (discord.Forbidden, discord.HTTPException):
             await ctx.send(view=V2Panel("Bannissement impossible", "Discord a refusé le bannissement. Vérifie les permissions et la hiérarchie du bot."))
             return
