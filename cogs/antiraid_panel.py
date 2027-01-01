@@ -498,7 +498,7 @@ class AntiRaidPanelCog(commands.Cog):
             return
         cfg = await self.get_config(ctx.guild.id)
         panel = AntiRaidPanel(self, ctx.guild, ctx.author.id, cfg)
-        message = await ctx.send(embed=panel.panel_embed(), view=panel)
+        message = await ctx.send(view=panel)
         panel.message = message
 
     @commands.Cog.listener()
