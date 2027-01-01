@@ -71,59 +71,6 @@ class BanListView(discord.ui.LayoutView):
 
 
 
-class BanAllConfirmView(discord.ui.LayoutView):
-    def __init__(self, ctx: commands.Context, members: list[discord.Member]):
-        super().__init__(timeout=60)
-        self.ctx, self.members, self.message = ctx, members, None
-        container = discord.ui.Container()
-        container.add_item(discord.ui.TextDisplay("**Vérification avant bannissement massif**"))
-        container.add_item(discord.ui.Separator())
-        container.add_item(discord.ui.TextDisplay(
-            f"**{len(members)}** membre(s) seront bannis.\\n\\n"
-            "Le propriétaire du serveur, le Buyer, les Owners autorisés, les bots et toi-même sont protégés. "
-            "Les membres hors de portée hiérarchique du bot seront ignorés.\\n"
-            "**Cette opération est irréversible pour les membres concernés. Vérifie la liste avant de confirmer.**"
-        ))
-        row = discord.ui.ActionRow()
-        confirm = discord.ui.Button(label="Confirmer le bannissement", style=discord.ButtonStyle.danger)
-        cancel = discord.ui.Button(label="Annuler", style=discord.ButtonStyle.secondary)
-        confirm.callback, cancel.callback = self._confirm, self._cancel
-        row.add_item(confirm)
-        row.add_item(cancel)
-        container.add_item(row)
-        self.add_item(container)
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        if interaction.user.id != self.ctx.author.id:
-            await interaction.response.send_message("Seule la personne ayant lancé la commande peut confirmer.", ephemeral=True)
-            return False
-        return True
-
-    async def _confirm(self, interaction: discord.Interaction):
-        await interaction.response.defer()
-        success = failed = 0
-        for member in self.members:
-            try:
-                await self.ctx.guild.ban(member, reason=f"Banall confirmé par {self.ctx.author} ({self.ctx.author.id})", delete_message_seconds=0)
-                success += 1
-            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                failed += 1
-        await interaction.edit_original_response(view=V2Panel(
-            "Bannissement massif terminé",
-            f"**{success}** membre(s) banni(s), **{failed}** échec(s)."
-        ))
-
-    async def _cancel(self, interaction: discord.Interaction):
-        await interaction.response.edit_message(view=V2Panel("Bannissement massif annulé", "L’opération est terminée sans bannissement. Aucun membre n’a été sanctionné."))
-
-    async def on_timeout(self):
-        if self.message:
-            try:
-                await self.message.edit(view=V2Panel("Confirmation expirée", "L’opération est terminée sans bannissement. Aucun membre n’a été sanctionné."))
-            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                pass
-
-
 class UnbanAllConfirmView(discord.ui.LayoutView):
     def __init__(self, ctx: commands.Context, entries: list):
         super().__init__(timeout=60)
@@ -417,36 +364,6 @@ class Moderation(commands.Cog):
         await send_modlog(self.bot, ctx.guild, "Débannissement", f"Utilisateur : {user} (`{user.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
         await ctx.send(view=V2Panel("Débannissement effectué", f"Le bannissement de {user} a été levé. Il peut de nouveau rejoindre le serveur."))
 
-    @commands.command(name="banall")
-    @commands.guild_only()
-    @commands.bot_has_permissions(ban_members=True)
-    async def banall(self, ctx: commands.Context):
-        """Bannit les membres du serveur après confirmation."""
-        is_buyer = await self.bot.is_owner(ctx.author)
-        is_owner = await self.bot.db.is_trusted(ctx.guild.id, ctx.author.id)
-        if not (is_buyer or is_owner):
-            await ctx.send(view=V2Panel("Accès refusé", "Cette commande est réservée au Buyer et aux Owners du bot."))
-            return
-        try:
-            members = [member async for member in ctx.guild.fetch_members(limit=None)]
-        except (discord.Forbidden, discord.HTTPException):
-            await ctx.send(view=V2Panel("Erreur", "Je ne peux pas charger la liste complète des membres. Active l’intent **Server Members** dans le portail développeur Discord et vérifie les permissions du bot."))
-            return
-        targets = []
-        for member in members:
-            if member.id in {ctx.guild.owner_id, ctx.author.id, self.bot.user.id} or member.bot:
-                continue
-            if await self.bot.is_owner(member) or await self.bot.db.is_trusted(ctx.guild.id, member.id):
-                continue
-            if member.top_role >= ctx.guild.me.top_role:
-                continue
-            targets.append(member)
-        if not targets:
-            await ctx.send(view=V2Panel("Aucun membre à bannir", "Aucun membre ne peut être banni avec les réglages actuels. Les autres membres sont protégés ou placés trop haut dans la hiérarchie du bot."))
-            return
-        view = BanAllConfirmView(ctx, targets)
-        view.message = await ctx.send(view=view)
-
     @commands.command(name="unbanall")
     @commands.guild_only()
     @commands.bot_has_permissions(ban_members=True)
@@ -607,30 +524,6 @@ class Moderation(commands.Cog):
         await member.edit(nick=nickname, reason=f"Pseudo modifié par {ctx.author}")
         await ctx.send(view=V2Panel("Pseudo modifié", f"Le pseudo de {member.mention} est maintenant **{nickname or member.name}**."))
 
-
-    @commands.command(name="softban")
-    @permission_level(7)
-    @commands.guild_only()
-    @commands.bot_has_permissions(ban_members=True)
-    async def softban(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
-        if member == ctx.author or member.top_role >= ctx.author.top_role or member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Le rôle du bot doit être placé au-dessus du membre ciblé pour effectuer cette action."))
-            return
-        await member.ban(reason=f"Softban par {ctx.author} : {reason}", delete_message_seconds=86400)
-        await ctx.guild.unban(member, reason=f"Softban : {reason}")
-        await self._record(ctx, member, "Softban", reason)
-        await ctx.send(view=V2Panel("Softban effectué", f"{member} a été banni puis débanni. Ses messages des dernières 24 heures ont été supprimés."))
-
-    @commands.command(name="hackban")
-    @permission_level(8)
-    @commands.guild_only()
-    @commands.bot_has_permissions(ban_members=True)
-    async def hackban(self, ctx: commands.Context, user_id: int, *, reason: str = "Aucun motif fourni"):
-        user = await self.bot.fetch_user(user_id)
-        await self._notify_dm(user, ctx.guild, "va être banni", reason)
-        await ctx.guild.ban(user, reason=f"Hackban par {ctx.author} : {reason}", delete_message_seconds=0)
-        await send_modlog(self.bot, ctx.guild, "Hackban", f"Utilisateur : {user} (`{user.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
-        await ctx.send(view=V2Panel("Hackban effectué", f"{user} (`{user.id}`) a été banni."))
 
     @commands.command(name="deafen")
     @permission_level(7)
