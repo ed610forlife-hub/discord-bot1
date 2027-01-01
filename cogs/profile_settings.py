@@ -99,10 +99,13 @@ class ProfileSettings(commands.Cog):
     @permission_level(9)
     async def profile_panel(self, ctx: commands.Context):
         user = self.bot.user
-        await ctx.send(view=V2Panel("Profil du bot",
-            f"**Nom :** {user.name}\n**Avatar :** [Ouvrir]({user.display_avatar.url})\n\n"
-            "Discord autorise la modification du nom et de l'avatar du bot. "
-            "Les champs bannière et bio ne sont pas modifiables par l'API des bots."))
+        await ctx.send(view=V2Panel(
+            "Profil du bot",
+            f"**Nom :** {user.name}\n"
+            f"**Avatar :** [Ouvrir]({user.display_avatar.url})\n\n"
+            "Tu peux modifier le nom avec `+set name <nom>` et l'avatar avec `+set pic`. "
+            "Les bots Discord ne peuvent pas modifier leur bannière ni leur bio via l'API."
+        ))
 
     @set_group.command(name="name")
     @permission_level(9)
