@@ -102,20 +102,35 @@ class AdvancedProtection(commands.Cog):
             (user.id, ctx.author.id, reason)
         )
         await self.bot.db.connection.commit()
+        failed_guilds = []
         for guild in self.bot.guilds:
             if guild.owner_id == user.id or await self.bot.db.is_trusted(guild.id, user.id):
                 continue
-            member = guild.get_member(user.id)
             me = guild.me
-            if member is None or me is None or not me.guild_permissions.ban_members or member.top_role >= me.top_role:
+            if me is None or not me.guild_permissions.ban_members:
+                failed_guilds.append(guild.name)
+                logging.warning("Permission Ban Members absente pour appliquer la blacklist globale sur %s", guild.id)
                 continue
             try:
-                await guild.ban(member, reason=reason, delete_message_seconds=0)
+                # Ban by user ID, not only from the member cache: the member cache
+                # may be incomplete, and ban does not require role hierarchy checks.
+                await guild.ban(user, reason=reason, delete_message_seconds=0)
+            except discord.NotFound:
+                # The user is not in this guild; no ban is needed here.
+                continue
             except (discord.Forbidden, discord.HTTPException):
-                logging.warning("Impossible d’appliquer la blacklist globale à %s sur %s", user.id, guild.id)
-        await ctx.send(view=V2Panel("Blacklist globale activée",
-            f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) est blacklisté sur tous les serveurs du bot. Il sera automatiquement banni s’il rejoint un serveur où le bot peut le bannir.\n"
-            f"Motif : {discord.utils.escape_markdown(reason)}"))
+                failed_guilds.append(guild.name)
+                logging.warning("Impossible d’appliquer la blacklist globale à %s sur %s", user.id, guild.id, exc_info=True)
+        body = (
+            f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) est blacklisté globalement. "
+            "Il sera automatiquement banni s’il rejoint un serveur où le bot peut le bannir.\n"
+            f"Motif : {discord.utils.escape_markdown(reason)}"
+        )
+        if ctx.guild.name in failed_guilds:
+            body += "\n\n⚠️ Je n’ai pas pu le bannir sur ce serveur. Vérifie que le bot possède la permission **Bannir des membres**."
+        elif failed_guilds:
+            body += f"\n\n⚠️ Le bannissement a échoué sur {len(failed_guilds)} autre(s) serveur(s). Vérifie les permissions du bot."
+        await ctx.send(view=V2Panel("Blacklist globale activée", body))
 
     @commands.command(name="unbl", usage="all | @membre [raison]")
     @commands.guild_only()
