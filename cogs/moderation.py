@@ -393,9 +393,28 @@ class Moderation(commands.Cog):
     @commands.guild_only()
     @commands.bot_has_permissions(ban_members=True)
     async def unban(self, ctx: commands.Context, user_id: int, *, reason: str = "Aucun motif fourni"):
-        user = await self.bot.fetch_user(user_id)
-        await self._notify_dm(user, ctx.guild, "va être débanni", reason)
-        await ctx.guild.unban(user, reason=f"{ctx.author} : {reason}")
+        try:
+            user = await self.bot.fetch_user(user_id)
+        except discord.NotFound:
+            await ctx.send(view=V2Panel("Utilisateur introuvable", "Je n’ai trouvé aucun utilisateur correspondant à cet identifiant."))
+            return
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.send(view=V2Panel("Débannissement impossible", "Discord n’a pas permis de récupérer cet utilisateur. Réessaie dans quelques instants."))
+            return
+
+        try:
+            await ctx.guild.unban(user, reason=f"{ctx.author} : {reason}")
+        except discord.NotFound:
+            await ctx.send(view=V2Panel("Utilisateur non banni", f"{discord.utils.escape_markdown(str(user))} n’est pas actuellement banni de ce serveur."))
+            return
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Permissions manquantes", "Je n’ai pas la permission de débannir cet utilisateur."))
+            return
+        except discord.HTTPException:
+            logging.exception("Échec Discord pendant +unban (guild=%s, user=%s)", ctx.guild.id, user.id)
+            await ctx.send(view=V2Panel("Débannissement impossible", "Discord a refusé le débannissement. Réessaie dans quelques instants."))
+            return
+
         await send_modlog(self.bot, ctx.guild, "Débannissement", f"Utilisateur : {user} (`{user.id}`)\nModérateur : {ctx.author.mention}\nMotif : {reason}")
         await ctx.send(view=V2Panel("Débannissement effectué", f"Le bannissement de {user} a été levé. Il peut de nouveau rejoindre le serveur."))
 
