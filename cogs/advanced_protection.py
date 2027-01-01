@@ -148,7 +148,6 @@ class AdvancedProtection(commands.Cog):
             body = "\n".join(lines)
         await ctx.send(view=V2Panel(f"Blacklist du serveur ({len(entries)})", body))
 
-    @commands.group(name="protect", invoke_without_command=True)
     @commands.guild_only()
     @permission_level(8)
     async def protect(self, ctx: commands.Context):
