@@ -149,30 +149,6 @@ class AdvancedProtection(commands.Cog):
         await ctx.send(view=V2Panel(f"Blacklist du serveur ({len(entries)})", body))
 
     @commands.guild_only()
-    @permission_level(8)
-    async def protect(self, ctx: commands.Context):
-        await ctx.send(view=V2Panel("Protection", "Pour gérer l’anti-raid, utilise `&protect on` pour l’activer, `&protect off` pour le désactiver ou `&protect info` pour consulter son état. Si le seuil d’arrivées est dépassé, les nouveaux membres concernés reçoivent un timeout temporaire."))
-
-    @protect.command(name="on")
-    @permission_level(8)
-    async def protect_on(self, ctx: commands.Context):
-        await self.bot.db.set_antiraid(ctx.guild.id, True)
-        await ctx.send(view=V2Panel("Anti-raid activé", "La détection est active : lorsque 8 personnes rejoignent le serveur en 20 secondes, les nouveaux arrivants de cette période reçoivent un timeout de 10 minutes."))
-
-    @protect.command(name="off")
-    @permission_level(8)
-    async def protect_off(self, ctx: commands.Context):
-        await self.bot.db.set_antiraid(ctx.guild.id, False)
-        await ctx.send(view=V2Panel("Anti-raid désactivé", "La surveillance des arrivées est arrêtée. Les nouveaux membres ne seront plus soumis à cette détection automatique."))
-
-    @protect.command(name="info")
-    @permission_level(8)
-    async def protect_info(self, ctx: commands.Context):
-        cfg = await self.bot.db.get_protection_settings(ctx.guild.id)
-        state = "activé" if cfg["anti_raid_enabled"] else "désactivé"
-        await ctx.send(view=V2Panel("État des protections",
-            f"Anti-raid : **{state}**\nSeuil : **{cfg['raid_limit']} arrivées**\nFenêtre : **{cfg['raid_window']} secondes**\nAnti-nuke : **alertes uniquement** (aucune sanction automatique)."))
-
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
         cfg = await self.bot.db.get_protection_settings(member.guild.id)
