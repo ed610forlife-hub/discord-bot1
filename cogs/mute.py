@@ -197,18 +197,24 @@ class Mute(commands.Cog):
             await ctx.send(view=V2Panel("Action refusée", "Tu n’as pas l’autorisation de retirer la sourdine de ce membre. Vérifie ton niveau d’accès et la hiérarchie des rôles."))
             return
         role = self._mute_role(ctx.guild)
-        if role and role in member.roles:
-            try:
-                await member.remove_roles(role, reason=f"Unmute par {ctx.author}: {reason}")
-            except discord.Forbidden:
-                await ctx.send(view=V2Panel("Permissions manquantes", "Le bot ne peut pas retirer le rôle **Muted**. Vérifie ses permissions et sa position dans la hiérarchie."))
-                return
+        if role is None or role not in member.roles:
+            await self.bot.db.connection.execute(
+                "DELETE FROM temp_mutes WHERE guild_id=? AND user_id=?", (ctx.guild.id, member.id)
+            )
+            await self.bot.db.connection.commit()
+            await ctx.send(view=V2Panel("Membre non muté", f"{member.mention} n'est pas mute."))
+            return
+        try:
+            await member.remove_roles(role, reason=f"Unmute par {ctx.author}: {reason}")
+        except discord.Forbidden:
+            await ctx.send(view=V2Panel("Permissions manquantes", "Le bot ne peut pas retirer le rôle **Muted**. Vérifie ses permissions et sa position dans la hiérarchie."))
+            return
         await self.bot.db.connection.execute(
             "DELETE FROM temp_mutes WHERE guild_id=? AND user_id=?", (ctx.guild.id, member.id)
         )
         await self.bot.db.connection.commit()
         await send_modlog(self.bot, ctx.guild, "Sourdine retirée", f"Membre : {member.mention}\nModérateur : {ctx.author.mention}\nMotif : {reason}")
-        await ctx.send(view=V2Panel("Sourdine retirée", f"La sourdine de {member.mention} a été levée : le rôle **Muted** lui a été retiré."))
+        await ctx.send(view=V2Panel("Mute retiré", f"Le mute de {member.mention} a été enlevé."))
 
     @commands.command(name="unmuteall")
     @permission_level(8)
@@ -268,9 +274,15 @@ class Mute(commands.Cog):
             self.bot, ctx.guild, "Sourdine générale retirée",
             f"Modérateur : {ctx.author.mention}\nMembres démutes : {removed}\nÉchecs : {failed}"
         )
+        if failed:
+            message = f"Le démute de **{removed}** membre(s) a été effectué. Impossible de retirer le mute de **{failed}** membre(s)."
+        elif removed:
+            message = "Tous les membres ont été unmute."
+        else:
+            message = "Aucun membre n'était mute."
         await ctx.send(view=V2Panel(
             "Unmuteall terminé",
-            f"**{removed}** membre(s) démute(s).\nÉchecs : **{failed}**."
+            message
         ), allowed_mentions=discord.AllowedMentions.none())
 
     @commands.Cog.listener()
