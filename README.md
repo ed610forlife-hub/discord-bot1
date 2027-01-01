@@ -1,4 +1,4 @@
-# Bot Discord — base de gestion inspirée de CrowBots
+# Bot Discord — base de gestion inspirée de AngelBots
 
 Bot Python modulaire utilisant discord.py 2.6+ et les Components V2.
 
