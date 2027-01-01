@@ -102,26 +102,20 @@ class AdvancedProtection(commands.Cog):
             (user.id, ctx.author.id, reason)
         )
         await self.bot.db.connection.commit()
-        success = failed = skipped = 0
         for guild in self.bot.guilds:
             if guild.owner_id == user.id or await self.bot.db.is_trusted(guild.id, user.id):
-                skipped += 1
                 continue
             member = guild.get_member(user.id)
             me = guild.me
-            if member is None:
-                continue
-            if me is None or not me.guild_permissions.ban_members or member.top_role >= me.top_role:
-                skipped += 1
+            if member is None or me is None or not me.guild_permissions.ban_members or member.top_role >= me.top_role:
                 continue
             try:
                 await guild.ban(member, reason=reason, delete_message_seconds=0)
-                success += 1
             except (discord.Forbidden, discord.HTTPException):
-                failed += 1
+                logging.warning("Impossible d’appliquer la blacklist globale à %s sur %s", user.id, guild.id)
         await ctx.send(view=V2Panel("Blacklist globale activée",
-            f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) est blacklisté sur tous les serveurs du bot. Il sera automatiquement banni s’il rejoint un serveur où le bot peut le bannir.\n\n"
-            f"Bannissements effectués : **{success}** · Ignorés : **{skipped}** · Échecs : **{failed}**\nMotif : {discord.utils.escape_markdown(reason)}"))
+            f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) est blacklisté sur tous les serveurs du bot. Il sera automatiquement banni s’il rejoint un serveur où le bot peut le bannir.\n"
+            f"Motif : {discord.utils.escape_markdown(reason)}"))
 
     @commands.command(name="unbl")
     @commands.guild_only()
