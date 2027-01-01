@@ -472,52 +472,6 @@ class Automoderation(commands.Cog):
         await view.refresh()
         view.message = await ctx.send(view=view)
 
-    @punish.command(name="add")
-    @permission_level(3)
-    async def punish_add(self, ctx, threshold: int, window, action, duration="0s"):
-        await self._add_punishment(ctx, threshold, window, action, duration)
-
-    async def _add_punishment(self, ctx, threshold, window, action, duration):
-        if not 1 <= threshold <= 1000 or action not in ("mute", "tempmute", "kick", "ban", "tempban"):
-            await ctx.send(view=V2Panel("Paramètres invalides", "Choisis une action parmi `mute`, `tempmute`, `kick`, `ban` ou `tempban`. Une durée est nécessaire pour les sanctions temporaires."))
-            return False
-        try:
-            win = seconds(window)
-            dur = seconds(duration) if action in ("tempmute", "tempban") else 0
-        except ValueError as exc:
-            await ctx.send(view=V2Panel("Durée invalide", str(exc)))
-            return False
-        async with self.bot.db.connection.execute("SELECT COUNT(*) n FROM automod_punishments WHERE guild_id=?", (ctx.guild.id,)) as cur:
-            count = int((await cur.fetchone())["n"])
-        if count >= 5:
-            await ctx.send(view=V2Panel("Limite atteinte", "Tu as atteint la limite de 5 règles de sanction. Supprime une règle existante avant d’en ajouter une nouvelle."))
-            return False
-        await self.bot.db.connection.execute(
-            "INSERT INTO automod_punishments(guild_id,threshold,window_seconds,action,duration_seconds) VALUES(?,?,?,?,?)",
-            (ctx.guild.id, threshold, win, action, dur),
-        )
-        await self.bot.db.connection.commit()
-        return True
-
-    @punish.command(name="del")
-    @permission_level(3)
-    async def punish_del(self, ctx, number: int):
-        async with self.bot.db.connection.execute("SELECT id FROM automod_punishments WHERE guild_id=? ORDER BY threshold", (ctx.guild.id,)) as cur:
-            rows = await cur.fetchall()
-        if not 1 <= number <= len(rows):
-            await ctx.send(view=V2Panel("Numéro invalide", "Je ne trouve pas cette règle de sanction. Vérifie son numéro dans la liste des règles configurées."))
-            return
-        await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE id=?", (rows[number - 1]["id"],))
-        await self.bot.db.connection.commit()
-        await ctx.send(view=V2Panel("Sanction supprimée", f"La règle de sanction numéro **{number}** a été supprimée. Elle ne sera plus appliquée automatiquement."))
-
-    @commands.command(name="punishmentsetup", aliases=["punishmentssetup"])
-    @permission_level(3)
-    @commands.guild_only()
-    async def punishmentsetup(self, ctx):
-        await self._preset_punishments(ctx)
-        await ctx.send(view=V2Panel("Sanctions configurées", "Les règles prédéfinies sont en place : 2 strikes en 2 heures entraînent un mute de 20 minutes, et 2 strikes en 10 minutes entraînent un bannissement d’un jour."))
-
     async def _preset_punishments(self, ctx):
         await self.bot.db.connection.execute("DELETE FROM automod_punishments WHERE guild_id=?", (ctx.guild.id,))
         for row in ((2, 7200, "tempmute", 1200), (2, 600, "tempban", 86400)):
@@ -527,11 +481,6 @@ class Automoderation(commands.Cog):
             )
         await self.bot.db.connection.commit()
 
-    @punish.command(name="setup")
-    @permission_level(3)
-    async def punish_setup(self, ctx):
-        await self._preset_punishments(ctx)
-        await ctx.send(view=V2Panel("Sanctions configurées", "Les règles prédéfinies sont en place : 2 strikes en 2 heures entraînent un mute de 20 minutes, et 2 strikes en 10 minutes entraînent un bannissement d’un jour."))
 
 async def setup(bot):
     await bot.add_cog(Automoderation(bot))
