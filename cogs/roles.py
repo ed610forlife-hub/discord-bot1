@@ -910,20 +910,34 @@ class RoleMenuPanel(ui.LayoutView):
         box.add_item(ui.TextDisplay("\n".join(lines)))
         box.add_item(ui.Separator())
 
-        channels = [ch for ch in self.guild.text_channels if ch.permissions_for(self.guild.me).send_messages][:25]
+        channels = [
+            ch for ch in self.guild.text_channels
+            if ch.permissions_for(self.guild.me).view_channel and ch.permissions_for(self.guild.me).send_messages
+        ]
+        channels.sort(key=lambda ch: (ch.category.position if ch.category else -1, ch.position))
+        current_channel = self.guild.get_channel(int(self.config.get("channel_id", self.ctx.channel.id)))
+        channel_pages = max(1, (len(channels) + 24) // 25)
+        self.channel_page = max(0, min(getattr(self, "channel_page", 0), channel_pages - 1))
+        page_channels = channels[self.channel_page * 25:(self.channel_page + 1) * 25]
+        box.add_item(ui.TextDisplay(
+            "**Destination du menu**\n"
+            f"Salon sélectionné : {current_channel.mention if isinstance(current_channel, discord.TextChannel) else 'Aucun salon'}\n"
+            f"Page {self.channel_page + 1}/{channel_pages} · {len(channels)} salons accessibles"
+        ))
         channel_select = ui.Select(
-            placeholder="Salon où publier le menu",
+            placeholder="Choisis le salon de publication",
             options=[
                 discord.SelectOption(
                     label=f"#{ch.name}"[:100],
                     value=str(ch.id),
-                    default=int(self.config.get("channel_id", self.ctx.channel.id)) == ch.id
+                    description=(ch.category.name[:100] if ch.category else "Sans catégorie"),
+                    default=current_channel is not None and current_channel.id == ch.id
                 )
-                for ch in channels
+                for ch in page_channels
             ],
             min_values=1,
             max_values=1,
-            disabled=not channels
+            disabled=not page_channels
         )
         async def channel_cb(i):
             self.config["channel_id"] = int(channel_select.values[0])
@@ -932,6 +946,22 @@ class RoleMenuPanel(ui.LayoutView):
         channel_select.callback = channel_cb
         row = ui.ActionRow()
         row.add_item(channel_select)
+        box.add_item(row)
+        row = ui.ActionRow()
+        previous_channel_page = ui.Button(label="Salons précédents", style=discord.ButtonStyle.secondary, disabled=self.channel_page == 0)
+        next_channel_page = ui.Button(label="Autres salons", style=discord.ButtonStyle.secondary, disabled=self.channel_page >= channel_pages - 1)
+        async def previous_channel_cb(i):
+            self.channel_page = max(0, self.channel_page - 1)
+            self.render()
+            await i.response.edit_message(view=self)
+        async def next_channel_cb(i):
+            self.channel_page = min(channel_pages - 1, self.channel_page + 1)
+            self.render()
+            await i.response.edit_message(view=self)
+        previous_channel_page.callback = previous_channel_cb
+        next_channel_page.callback = next_channel_cb
+        row.add_item(previous_channel_page)
+        row.add_item(next_channel_page)
         box.add_item(row)
 
         row = ui.ActionRow()
@@ -1031,8 +1061,11 @@ class RoleMenuPanel(ui.LayoutView):
             await interaction.followup.send("Le salon choisi est introuvable ou n'est pas un salon textuel.", ephemeral=True)
             return
         permissions = channel.permissions_for(self.guild.me)
-        if not permissions.send_messages:
-            await interaction.followup.send("Je n'ai pas la permission d'envoyer des messages dans ce salon.", ephemeral=True)
+        if not permissions.view_channel or not permissions.send_messages:
+            await interaction.followup.send(
+                f"Je ne peux pas publier dans {channel.mention}. Vérifie que je possède **Voir le salon** et **Envoyer des messages**.",
+                ephemeral=True
+            )
             return
         message=None
         if self.target_id:
