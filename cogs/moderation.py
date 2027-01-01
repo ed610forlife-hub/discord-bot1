@@ -100,6 +100,38 @@ class Moderation(commands.Cog):
         except (discord.Forbidden, discord.HTTPException) as error:
             logging.warning("Échec du MP de sanction à %s : %s", user.id, error)
 
+    @commands.command(name="renew", help="Supprime puis recrée le salon à l’identique, à la même position.")
+    @permission_level(7)
+    @commands.guild_only()
+    @commands.bot_has_permissions(manage_channels=True)
+    async def renew(self, ctx: commands.Context):
+        channel = ctx.channel
+        old_position = channel.position
+        reason = f"Salon renew demandé par {ctx.author} ({ctx.author.id})"
+        try:
+            # clone() conserve le type, les permissions, la catégorie et les réglages du salon.
+            replacement = await channel.clone(reason=reason)
+        except (discord.Forbidden, discord.HTTPException, TypeError) as error:
+            await ctx.send(view=V2Panel("Renew impossible", f"Je n’ai pas pu recréer ce salon : {error}"))
+            return
+
+        try:
+            await channel.delete(reason=reason)
+        except (discord.Forbidden, discord.HTTPException) as error:
+            try:
+                await replacement.delete(reason="Annulation du renew : suppression de l’ancien salon impossible")
+            except (discord.Forbidden, discord.HTTPException):
+                pass
+            await ctx.send(view=V2Panel("Renew impossible", f"L’ancien salon n’a pas pu être supprimé : {error}"))
+            return
+
+        try:
+            await replacement.edit(position=old_position, reason=reason)
+        except (discord.Forbidden, discord.HTTPException):
+            pass
+
+        await replacement.send("Le salon a bien été renew.")
+
     @commands.command(name="sync")
     @commands.guild_only()
     @permission_level(7)
