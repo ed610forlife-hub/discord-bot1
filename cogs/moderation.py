@@ -318,18 +318,51 @@ class Moderation(commands.Cog):
         count = await self.bot.db.clear_infractions(ctx.guild.id, member.id)
         await ctx.send(view=V2Panel("Historique mis à jour", f"Le dossier de {member.mention} a été mis à jour : **{count} sanction(s)** ont été désactivées."))
 
-    @commands.command(name="kick")
+    @commands.command(name="kick", usage="@membre [raison]")
     @permission_level(4)
     @commands.guild_only()
     @commands.bot_has_permissions(kick_members=True)
-    async def kick(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
+    async def kick(self, ctx: commands.Context, *, arguments: str = ""):
+        arguments = arguments.strip()
+        member = None
+        reason = "Aucun motif fourni"
+        if ctx.message.reference is not None:
+            reference = ctx.message.reference
+            replied = reference.resolved
+            if isinstance(replied, discord.Message):
+                target = replied.author
+            else:
+                try:
+                    replied_message = await ctx.channel.fetch_message(reference.message_id)
+                    target = replied_message.author
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    target = None
+            if target is not None:
+                member = ctx.guild.get_member(target.id)
+                if arguments:
+                    reason = arguments
+        elif arguments:
+            member_token, separator, supplied_reason = arguments.partition(" ")
+            try:
+                member = await commands.MemberConverter().convert(ctx, member_token)
+            except commands.MemberNotFound:
+                member = None
+            if separator and supplied_reason.strip():
+                reason = supplied_reason.strip()
+        if member is None:
+            await ctx.send(view=V2Panel("Membre introuvable", f"Utilisation : `{ctx.clean_prefix}kick @membre [raison]` ou réponds au message du membre avec `{ctx.clean_prefix}kick [raison]`."))
+            return
         if member == ctx.author or member.top_role >= ctx.author.top_role:
             await ctx.send(view=V2Panel("Action refusée", "Tu n’as pas le droit d’expulser ce membre. Vérifie la hiérarchie des rôles et tes permissions."))
             return
         await self._notify_dm(member, ctx.guild, "expulsé", reason)
-        await member.kick(reason=f"{ctx.author} : {reason}")
+        try:
+            await member.kick(reason=f"{ctx.author} : {reason}")
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.send(view=V2Panel("Expulsion impossible", "Discord a refusé l’expulsion. Vérifie les permissions et la hiérarchie du bot."))
+            return
         await self._record(ctx, member, "Expulsion", reason)
-        await ctx.send(view=V2Panel("Membre expulsé", f"{member} a été expulsé.\nMotif : {reason}"))
+        await ctx.send(view=V2Panel("Membre expulsé", f"{member} a été expulsé.\\nMotif : {reason}"))
 
     @commands.command(name="ban")
     @permission_level(7)
