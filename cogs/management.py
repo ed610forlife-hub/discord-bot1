@@ -239,6 +239,11 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
     for command in bot.walk_commands():
         if command.hidden:
             continue
+        # Masque uniquement la commande parent +set ; ses sous-commandes restent listées.
+        if isinstance(command, commands.Group) and (
+            command.qualified_name == "profile" or "set" in command.aliases or command.name == "set"
+        ):
+            continue
         root_name = command.qualified_name.split(" ")[0]
         required = required_level(command.qualified_name)
         if required == 1 and command.qualified_name != root_name:
@@ -265,6 +270,10 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
     seen = set()
     for command in bot.walk_commands():
         if command.hidden or command.qualified_name in seen:
+            continue
+        if isinstance(command, commands.Group) and (
+            command.qualified_name == "profile" or "set" in command.aliases or command.name == "set"
+        ):
             continue
         name = command.qualified_name
         # Le groupe parent sert uniquement à afficher l'aide d'utilisation ;
