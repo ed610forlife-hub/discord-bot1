@@ -73,10 +73,10 @@ class AdvancedProtection(commands.Cog):
         removed = await self.bot.db.untrust_user(ctx.guild.id, member.id)
         await ctx.send(view=V2Panel("Owner retiré" if removed else "Introuvable", f"Le rang Owner de {member.mention} a été retiré."))
 
-    @commands.command(name="bl")
+    @commands.command(name="bl", usage="@id [raison]")
     @commands.guild_only()
     @permission_level(8)
-    async def blacklist(self, ctx: commands.Context, user: discord.User | None = None, *, reason: str = "Blacklist globale par AngelBot"):
+    async def blacklist(self, ctx: commands.Context, user: discord.User | None = None, *, reason: str | None = None):
         """Blacklist un utilisateur sur tous les serveurs du bot."""
         if user is None:
             reference = ctx.message.reference
@@ -96,6 +96,7 @@ class AdvancedProtection(commands.Cog):
         if await self.bot.is_owner(user):
             await ctx.send(view=V2Panel("Action refusée", "Le Buyer ne peut pas être ajouté à la blacklist."))
             return
+        reason = reason.strip() if reason and reason.strip() else f"BL par {ctx.author} ({ctx.author.id})"
         await self.bot.db.connection.execute(
             "INSERT OR REPLACE INTO global_bot_blacklist(user_id, added_by, reason) VALUES(?,?,?)",
             (user.id, ctx.author.id, reason)
@@ -114,7 +115,7 @@ class AdvancedProtection(commands.Cog):
                 skipped += 1
                 continue
             try:
-                await guild.ban(member, reason=f"Blacklist globale par {ctx.author} ({ctx.author.id}) : {reason}", delete_message_seconds=0)
+                await guild.ban(member, reason=reason, delete_message_seconds=0)
                 success += 1
             except (discord.Forbidden, discord.HTTPException):
                 failed += 1
