@@ -117,27 +117,57 @@ class AdvancedProtection(commands.Cog):
             f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) est blacklisté sur tous les serveurs du bot. Il sera automatiquement banni s’il rejoint un serveur où le bot peut le bannir.\n"
             f"Motif : {discord.utils.escape_markdown(reason)}"))
 
-    @commands.command(name="unbl")
+    @commands.command(name="unbl", usage="all | @membre [raison]")
     @commands.guild_only()
     @permission_level(8)
-    async def unblacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist globale levée par AngelBot"):
-        async with self.bot.db.connection.execute("SELECT 1 FROM global_bot_blacklist WHERE user_id=?", (user.id,)) as cur:
+    async def unblacklist(self, ctx: commands.Context, user: str, *, reason: str = "Blacklist globale levée par AngelBot"):
+        if user.lower() == "all":
+            async with self.bot.db.connection.execute("SELECT user_id FROM global_bot_blacklist") as cur:
+                rows = await cur.fetchall()
+            user_ids = [int(row["user_id"]) for row in rows]
+            await self.bot.db.connection.execute("DELETE FROM global_bot_blacklist")
+            await self.bot.db.connection.commit()
+            unbanned = failed = 0
+            for user_id in user_ids:
+                target = discord.Object(id=user_id)
+                for guild in self.bot.guilds:
+                    if not guild.me or not guild.me.guild_permissions.ban_members:
+                        continue
+                    try:
+                        await guild.unban(target, reason=f"Blacklist globale vidée par {ctx.author}")
+                        unbanned += 1
+                    except discord.NotFound:
+                        pass
+                    except (discord.Forbidden, discord.HTTPException):
+                        failed += 1
+            message = "La blacklist globale a été vidée. Tous les membres ont été retirés de la blacklist."
+            if failed:
+                message += f"\nÉchecs de débannissement : **{failed}**."
+            await ctx.send(view=V2Panel("Blacklist globale vidée", message))
+            return
+
+        try:
+            target_user = await commands.UserConverter().convert(ctx, user)
+        except commands.BadArgument:
+            await ctx.send(view=V2Panel("Utilisateur introuvable", "Mentionne un membre, indique son identifiant ou utilise `+unbl all` pour vider toute la blacklist globale."))
+            return
+        async with self.bot.db.connection.execute("SELECT 1 FROM global_bot_blacklist WHERE user_id=?", (target_user.id,)) as cur:
             exists = await cur.fetchone()
-        await self.bot.db.connection.execute("DELETE FROM global_bot_blacklist WHERE user_id=?", (user.id,))
+        await self.bot.db.connection.execute("DELETE FROM global_bot_blacklist WHERE user_id=?", (target_user.id,))
         await self.bot.db.connection.commit()
         unbanned = failed = 0
         for guild in self.bot.guilds:
             if not guild.me or not guild.me.guild_permissions.ban_members:
                 continue
             try:
-                await guild.unban(user, reason=f"Blacklist globale levée par {ctx.author} : {reason}")
+                await guild.unban(target_user, reason=f"Blacklist globale levée par {ctx.author} : {reason}")
                 unbanned += 1
             except discord.NotFound:
                 pass
             except (discord.Forbidden, discord.HTTPException):
                 failed += 1
         await ctx.send(view=V2Panel("Blacklist globale levée" if exists else "Utilisateur absent de la blacklist",
-            f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) ne sera plus automatiquement banni. Débannissements effectués : **{unbanned}** · Échecs : **{failed}**."))
+            f"**{discord.utils.escape_markdown(str(target_user))}** (`{target_user.id}`) ne sera plus automatiquement banni. Débannissements effectués : **{unbanned}** · Échecs : **{failed}**."))
 
     @commands.command(name="blist")
     @commands.guild_only()
