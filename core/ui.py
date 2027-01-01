@@ -101,7 +101,7 @@ class HelpPanel(ui.LayoutView):
     """Navigation d'aide par catégorie."""
 
     def __init__(self, ctx: commands.Context, categories: list[tuple[str, list[str]]], permission_mode: bool = False):
-        super().__init__(timeout=180)
+        super().__init__(timeout=300)
         self.ctx = ctx
         self.categories = categories or [("Aucune commande", ["Aucune commande accessible."])]
         self.index = 0
@@ -110,25 +110,65 @@ class HelpPanel(ui.LayoutView):
 
     def _render(self):
         title, lines = self.categories[self.index]
-        container = ui.Container()
-        body = "\n\n".join(lines)
-        if self.permission_mode:
-            intro = "Tu peux renseigner un nom, une mention ou un identifiant. Si un nom contient des espaces et qu’un autre paramètre vient après, place le nom entre guillemets. Exemple : `\\\"Jean Pierre\\\" spam`. Le dernier paramètre peut être écrit sans guillemets."
-            content = f"**Liste des commandes par permissions**\n\n*{intro}*\n\n**{title}**\n\n{body}\n\nPage **{self.index + 1}/{len(self.categories)}**"
-        else:
-            content = f"**Guide des commandes**\n\n**{title}**\n\n{body}\n\nCatégorie **{self.index + 1}/{len(self.categories)}**"
-        if len(content) > 3900:
-            content = content[:3880].rsplit("\n\n", 1)[0] + "\n\n… certaines commandes sont masquées pour respecter la limite Discord."
-        container.add_item(ui.TextDisplay(content))
-        row = ui.ActionRow()
-        previous = ui.Button(label="◀", style=discord.ButtonStyle.secondary, disabled=self.index == 0)
-        next_button = ui.Button(label="▶", style=discord.ButtonStyle.secondary, disabled=self.index >= len(self.categories) - 1)
-        previous.callback = self._previous
-        next_button.callback = self._next
-        row.add_item(previous)
-        row.add_item(next_button)
-        container.add_item(row)
         self.clear_items()
+        container = ui.Container()
+        heading = "CENTRE DES PERMISSIONS" if self.permission_mode else "CENTRE D’AIDE"
+        subtitle = (
+            "Commandes classées selon ton niveau d’accès."
+            if self.permission_mode
+            else "Retrouve les commandes disponibles et leur syntaxe."
+        )
+        container.add_item(ui.TextDisplay(
+            f"## {heading}\n*{subtitle}*\nPréfixe actuel : `{self.ctx.prefix}`"
+        ))
+        container.add_item(ui.Separator())
+
+        if self.permission_mode:
+            container.add_item(ui.TextDisplay(
+                "*Pour les noms contenant des espaces, utilise des guillemets. "
+                "Exemple : `\"Jean Pierre\" spam`.*"
+            ))
+            container.add_item(ui.Separator())
+
+        container.add_item(ui.TextDisplay(
+            f"### {title}\nCatégorie {self.index + 1}/{len(self.categories)} · {len(lines)} commande(s)"
+        ))
+        body = "\n\n".join(lines)
+        if len(body) > 3600:
+            body = body[:3560].rsplit("\n\n", 1)[0] + "\n\n*Liste raccourcie pour respecter la limite Discord.*"
+        container.add_item(ui.TextDisplay(body or "Aucune commande dans cette catégorie."))
+        container.add_item(ui.Separator())
+
+        options = [
+            discord.SelectOption(label=category[:100], value=str(index), default=index == self.index)
+            for index, (category, _) in enumerate(self.categories[:25])
+        ]
+        category_select = ui.Select(
+            placeholder="Accéder directement à une catégorie",
+            options=options,
+            min_values=1,
+            max_values=1,
+        )
+        async def category_callback(interaction: discord.Interaction):
+            if interaction.user.id != self.ctx.author.id:
+                await interaction.response.send_message("Cette navigation appartient à la personne qui a demandé l'aide.", ephemeral=True)
+                return
+            self.index = int(category_select.values[0])
+            self._render()
+            await interaction.response.edit_message(view=self)
+        category_select.callback = category_callback
+        select_row = ui.ActionRow()
+        select_row.add_item(category_select)
+        container.add_item(select_row)
+
+        nav_row = ui.ActionRow()
+        previous = ui.Button(label="Précédent", style=discord.ButtonStyle.secondary, disabled=self.index == 0)
+        following = ui.Button(label="Suivant", style=discord.ButtonStyle.primary, disabled=self.index >= len(self.categories) - 1)
+        previous.callback = self._previous
+        following.callback = self._next
+        nav_row.add_item(previous)
+        nav_row.add_item(following)
+        container.add_item(nav_row)
         self.add_item(container)
 
     async def _move(self, interaction: discord.Interaction, delta: int):
