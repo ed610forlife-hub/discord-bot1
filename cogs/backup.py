@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import asyncio
 import discord
 from discord.ext import commands
 
@@ -322,6 +323,44 @@ class Backup(commands.Cog):
         ])
         deleted_channels = sum(result is not None for result in deleted_results)
 
+        # Salon privé de suivi, créé après le nettoyage pour ne pas être supprimé
+        # avec les anciens salons. Seul l'auteur et le bot peuvent le voir.
+        progress_channel = None
+        try:
+            overwrites = {
+                guild.default_role: discord.PermissionOverwrite(view_channel=False),
+                ctx.author: discord.PermissionOverwrite(view_channel=True, send_messages=False, read_message_history=True),
+                guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
+            }
+            progress_channel = await guild.create_text_channel(
+                "restauration-en-cours",
+                overwrites=overwrites,
+                reason=reason,
+            )
+        except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
+            warnings.append(f"Salon de suivi : {error}")
+
+        progress_message = None
+        async def update_progress(stage: str, detail: str):
+            nonlocal progress_message
+            if progress_channel is None:
+                return
+            body = (
+                f"**Restauration de sauvegarde**\n"
+                f"Étape : **{discord.utils.escape_markdown(stage)}**\n"
+                f"{discord.utils.escape_markdown(detail)}\n\n"
+                "Ce salon est privé : seul l'auteur de la restauration et le bot peuvent le voir."
+            )
+            try:
+                if progress_message is None:
+                    progress_message = await progress_channel.send(body)
+                else:
+                    await progress_message.edit(content=body)
+            except (discord.HTTPException, discord.Forbidden, discord.NotFound):
+                pass
+
+        await update_progress("Suppression", f"{deleted_channels}/{len(channels_to_delete)} anciens salons traités.")
+
         roles_to_delete = [
             role for role in sorted(guild.roles, key=lambda r: r.position, reverse=True)
             if not role.is_default() and not role.managed and role < guild.me.top_role
@@ -331,6 +370,7 @@ class Backup(commands.Cog):
             for role in roles_to_delete
         ])
         deleted_roles = sum(result is not None for result in deleted_role_results)
+        await update_progress("Rôles", f"{deleted_roles}/{len(roles_to_delete)} anciens rôles supprimés. Création des rôles de la sauvegarde en cours.")
 
         # Créer les rôles dans l'ordre source, du plus bas au plus haut.
         # Les créations simultanées laissaient Discord attribuer des positions imprévisibles.
@@ -362,6 +402,8 @@ class Backup(commands.Cog):
             except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
                 warnings.append(f"Création du rôle {name} : {error}")
 
+        await update_progress("Rôles recréés", f"{roles_created}/{len(saved_roles)} rôles recréés. Création des catégories en cours.")
+
         # Appliquer toutes les positions après la création, en une seule requête.
         if role_positions:
             try:
@@ -389,6 +431,7 @@ class Backup(commands.Cog):
             for item in data.get("categories", [])
         ])
         categories_created = sum(category is not None for category in category_results)
+        await update_progress("Catégories", f"{categories_created}/{len(data.get('categories', []))} catégories recréées. Création des salons en cours.")
 
         created_channels = []
         async def create_text(item):
@@ -433,6 +476,7 @@ class Backup(commands.Cog):
         )
         channel_results = await __import__("asyncio").gather(*channel_jobs)
         channels_created = sum(channel is not None for channel in channel_results)
+        await update_progress("Salons", f"{channels_created}/{len(channel_jobs)} salons recréés. Restauration des positions et paramètres en cours.")
 
         # Remettre les positions des catégories et salons après leur création.
         position_jobs = []
@@ -480,7 +524,9 @@ class Backup(commands.Cog):
                 message += f"\\n… et {remaining} autre(s)."
         else:
             message += "\\n\\n**Aucun échec détecté pendant la restauration.**"
-        if destination:
+        if progress_channel:
+            await update_progress("Terminée", message)
+        if destination and destination.id != getattr(progress_channel, "id", None):
             await destination.send(view=V2Panel("Restauration terminée", message))
 
     @commands.command(name="backup")
