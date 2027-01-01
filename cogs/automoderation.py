@@ -266,8 +266,8 @@ class Automoderation(commands.Cog):
         if not msg.guild or msg.author.bot or not isinstance(msg.author,discord.Member): return
         gid=msg.guild.id; cid=msg.channel.id; content=msg.content
 
-        # Le filtre Badword examine aussi les messages du staff et des Owners.
-        if await self.get(gid,"badwords","off")=="on":
+        # Seuls les Owners sont exemptés du filtre Badword.
+        if not await self.bot.is_owner(msg.author) and await self.get(gid,"badwords","off")=="on":
             async with self.bot.db.connection.execute(
                 "SELECT word FROM automod_words WHERE guild_id=?", (gid,)
             ) as cur:
