@@ -184,6 +184,12 @@ class Database:
             "INSERT OR IGNORE INTO permission_role_bindings(guild_id, level, role_id) "
             "SELECT guild_id, level, role_id FROM permission_roles"
         )
+        # Les Owners sont globaux : les anciens Owners de chaque serveur
+        # sont conservés et reçoivent le rang Owner sur tous les serveurs.
+        await self.connection.execute(
+            "INSERT OR IGNORE INTO trusted_users(guild_id,user_id,added_by) "
+            "SELECT 0,user_id,MIN(added_by) FROM trusted_users GROUP BY user_id"
+        )
         await self.connection.commit()
 
     async def set_locked_nickname(self, guild_id: int, user_id: int, nickname: str) -> None:
@@ -349,35 +355,39 @@ class Database:
                                       "anti_spam_enabled": 0, "anti_spam_limit": 6, "anti_spam_window": 8}
 
     async def is_trusted(self, guild_id: int, user_id: int) -> bool:
+        """Vérifie le rang Owner global, indépendamment du serveur."""
         assert self.connection is not None
         async with self.connection.execute(
-            "SELECT 1 FROM trusted_users WHERE guild_id=? AND user_id=?", (guild_id, user_id)
-        ) as cursor:
-            return await cursor.fetchone() is not None
+            "SELECT 1 FROM trusted_users WHERE user_id=? LIMIT 1", (user_id,)
+        ) as cur:
+            return await cur.fetchone() is not None
 
     async def trust_user(self, guild_id: int, user_id: int, added_by: int) -> None:
+        """Accorde le rang Owner globalement, sur tous les serveurs du bot."""
         assert self.connection is not None
         await self.connection.execute(
-            "INSERT OR REPLACE INTO trusted_users(guild_id,user_id,added_by) VALUES (?,?,?)",
-            (guild_id, user_id, added_by),
+            "INSERT OR REPLACE INTO trusted_users(guild_id,user_id,added_by) VALUES (0,?,?)",
+            (user_id, added_by),
         )
         await self.connection.commit()
 
     async def untrust_user(self, guild_id: int, user_id: int) -> bool:
+        """Retire le rang Owner globalement."""
         assert self.connection is not None
         cur = await self.connection.execute(
-            "DELETE FROM trusted_users WHERE guild_id=? AND user_id=?", (guild_id, user_id)
+            "DELETE FROM trusted_users WHERE user_id=?", (user_id,)
         )
         await self.connection.commit()
         return cur.rowcount > 0
 
     async def list_trusted(self, guild_id: int) -> list[int]:
+        """Retourne la liste globale des Owners du bot."""
         assert self.connection is not None
         async with self.connection.execute(
-            "SELECT user_id FROM trusted_users WHERE guild_id=? ORDER BY created_at", (guild_id,)
+            "SELECT DISTINCT user_id FROM trusted_users ORDER BY user_id"
         ) as cur:
             rows = await cur.fetchall()
-        return [int(r["user_id"]) for r in rows]
+        return [int(row["user_id"]) for row in rows]
 
     async def blacklist_user(self, guild_id: int, user_id: int, added_by: int, reason: str) -> None:
         assert self.connection is not None
