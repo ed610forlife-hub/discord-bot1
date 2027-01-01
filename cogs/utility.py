@@ -104,7 +104,6 @@ class Utility(commands.Cog):
     async def ping(self, ctx: commands.Context):
         await ctx.send(view=V2Panel("Latence", f"Temps de réponse de la connexion Discord : **{round(self.bot.latency * 1000)} ms**."))
 
-    @commands.command(name="botinfo")
     async def botinfo(self, ctx: commands.Context):
         await ctx.send(view=V2Panel("Informations du bot",
             f"**Nom :** {self.bot.user}\n**Serveurs :** {len(self.bot.guilds)}\n"
@@ -256,20 +255,17 @@ class Utility(commands.Cog):
             summary.append("**Échecs :**\n" + "\n".join(errors[:10]))
         await ctx.send(view=V2Panel("Création d'emojis", "\n".join(summary) or "Aucun emoji n’a été créé. Vérifie les images, les noms et le nombre d’emplacements disponibles sur le serveur."))
 
-    @commands.command(name="emojilist")
     @commands.guild_only()
     async def emojilist(self, ctx: commands.Context):
         emojis = [str(e) for e in ctx.guild.emojis]
         body = " ".join(emojis[:80]) or "Aucun emoji personnalisé."
         await ctx.send(view=V2Panel(f"Emojis du serveur · {len(emojis)}", body))
 
-    @commands.command(name="emojiinfo")
     @commands.guild_only()
     async def emojiinfo(self, ctx: commands.Context, emoji: discord.Emoji):
         await ctx.send(view=V2Panel("Informations emoji",
             f"**Nom :** {emoji.name}\\n**ID :** `{emoji.id}`\\n**Animé :** {emoji.animated}\\n**Géré :** {emoji.managed}"))
 
-    @commands.command(name="randommember")
     @commands.guild_only()
     async def randommember(self, ctx: commands.Context):
         import random
@@ -285,7 +281,6 @@ class Utility(commands.Cog):
     async def memberid(self, ctx: commands.Context, member: discord.Member):
         await ctx.send(view=V2Panel("Identifiant utilisateur", f"L’identifiant Discord de {member.mention} est `{member.id}`."))
 
-    @commands.command(name="roleid")
     @commands.guild_only()
     async def roleid(self, ctx: commands.Context, role: discord.Role):
         await ctx.send(view=V2Panel("Identifiant du rôle", f"L’identifiant Discord du rôle {role.mention} est `{role.id}`."))
@@ -302,7 +297,6 @@ class Utility(commands.Cog):
     async def servercreated(self, ctx: commands.Context):
         await ctx.send(view=V2Panel("Date de création", discord.utils.format_dt(ctx.guild.created_at, "F")))
 
-    @commands.command(name="onlinecount")
     @commands.guild_only()
     async def onlinecount(self, ctx: commands.Context):
         online = sum(1 for m in ctx.guild.members if m.status != discord.Status.offline)
@@ -323,7 +317,6 @@ class Utility(commands.Cog):
         await ctx.send(view=V2Panel("Membres avec le plus de rôles", body or "Aucun membre n’est disponible dans les données actuellement chargées par le bot."))
 
 
-    @commands.command(name="serverowner")
     @commands.guild_only()
     async def serverowner(self, ctx: commands.Context):
         owner = ctx.guild.get_member(ctx.guild.owner_id)
