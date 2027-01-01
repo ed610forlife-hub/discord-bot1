@@ -230,7 +230,7 @@ class GiveawayJoinView(ui.View):
         self.join.emoji = discord.PartialEmoji.from_str(emoji)
 
     @ui.button(style=discord.ButtonStyle.primary,
-               custom_id="crowbots:giveaway:join")
+               custom_id="angelbots:giveaway:join")
     async def join(self, interaction: discord.Interaction, button: ui.Button):
         row = await self.cog.get_giveaway(interaction.message.id)
         if row is None:
