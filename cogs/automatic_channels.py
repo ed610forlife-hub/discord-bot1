@@ -58,7 +58,7 @@ class AutomaticChannels(commands.Cog):
     @commands.guild_only()
     @permission_level(8)
     async def autoreact(self, ctx):
-        rows = await self.rows("SELECT channel_id,emoji FROM auto_reactions WHERE guild_id=? ORDER BY channel_id", (ctx.guild.id,))
+        rows = await self.rows("SELECT channel_id,emoji FROM auto_reactions WHERE guild_id=? ORDER BY channel_id,rowid", (ctx.guild.id,))
         grouped = defaultdict(list)
         for r in rows: grouped[int(r["channel_id"])].append(str(r["emoji"]))
         body = "\n".join(f"<#{cid}> : {' '.join(es)}" for cid,es in grouped.items()) or "Aucune réaction configurée."
@@ -70,7 +70,7 @@ class AutomaticChannels(commands.Cog):
     async def autoreact_add(self, ctx, channel: discord.TextChannel, *emojis: str):
         if not emojis:
             await ctx.send(view=V2Panel("Utilisation","Pour ajouter des réactions automatiques, utilise `+autoreact add #suggestions 👍 👎`. Remplace le salon et les emojis par ceux de ton choix.")); return
-        existing = [str(r["emoji"]) for r in await self.rows("SELECT emoji FROM auto_reactions WHERE guild_id=? AND channel_id=?", (ctx.guild.id,channel.id))]
+        existing = [str(r["emoji"]) for r in await self.rows("SELECT emoji FROM auto_reactions WHERE guild_id=? AND channel_id=? ORDER BY rowid", (ctx.guild.id,channel.id))]
         valid=[]
         for raw in emojis:
             try:
