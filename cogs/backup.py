@@ -591,20 +591,3 @@ class Backup(commands.Cog):
 
     @commands.command(name="backuprestore")
     @permission_level(9)
-    @commands.guild_only()
-    async def backuprestore(self, ctx: commands.Context, attachment: discord.Attachment):
-        if not attachment.filename.lower().endswith(".json") or attachment.size > 2_000_000:
-            await ctx.send(view=V2Panel("Fichier refusé", "Joins un fichier au format JSON dont la taille ne dépasse pas 2 Mo, puis relance l’importation."))
-            return
-        try:
-            data = json.loads((await attachment.read()).decode("utf-8"))
-            if data.get("format") not in (1, 2) or not isinstance(data.get("roles"), list):
-                raise ValueError("Format non reconnu")
-        except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError):
-            await ctx.send(view=V2Panel("Sauvegarde invalide", "Ce fichier ne semble pas être une sauvegarde valide du bot. Sélectionne un JSON exporté avec `+backup`."))
-            return
-        await self._restore_data(ctx, data)
-
-
-async def setup(bot: commands.Bot):
-    await bot.add_cog(Backup(bot))
