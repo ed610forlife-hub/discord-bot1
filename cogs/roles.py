@@ -1045,11 +1045,15 @@ class RoleMenuPanel(ui.LayoutView):
         except discord.HTTPException: pass
 
 
-class RoleMenuPersistentView(ui.View):
+class RoleMenuPersistentView(ui.LayoutView):
     def __init__(self,message_id,config):
         super().__init__(timeout=None)
         self.config=config
         options=config.get("options",[])
+        container = ui.Container()
+        container.add_item(ui.TextDisplay(f"**{discord.utils.escape_markdown((config.get('embed_title') or 'Sélectionne les rôles que tu souhaites obtenir')[:256])}**"))
+        if config.get("embed_text"):
+            container.add_item(ui.TextDisplay(config["embed_text"][:1500]))
         if config.get("style")=="select":
             choices=[]
             for item in options[:25]:
@@ -1060,10 +1064,14 @@ class RoleMenuPersistentView(ui.View):
                 choices.append(discord.SelectOption(label=(item.get("label") or "Rôle")[:100],value=str(item["role_id"]),description=(item.get("description") or "")[:100] or None,**kwargs))
             select=ui.Select(placeholder="Choisis tes rôles",min_values=1,max_values=max(1,len(choices)) if config.get("multiple",True) else 1,options=choices,custom_id=f"rolemenu:{message_id}:select")
             select.callback=self.select_callback
-            self.add_item(select)
+            row = ui.ActionRow()
+            row.add_item(select)
+            container.add_item(row)
         else:
             # Discord limits a View to 25 components; reserve one for the clear button.
-            for item in options[:24]:
+            for offset in range(0, min(len(options), 24), 5):
+                row = ui.ActionRow()
+                for item in options[offset:offset + 5]:
                 kwargs={"label":(item.get("label") or "")[:80] or None,"style":discord.ButtonStyle.primary,"custom_id":f"rolemenu:{message_id}:{item['role_id']}"}
                 if item.get("emoji"):
                     try: kwargs["emoji"]=discord.PartialEmoji.from_str(item["emoji"])
@@ -1071,8 +1079,9 @@ class RoleMenuPersistentView(ui.View):
                 button=ui.Button(**kwargs)
                 async def cb(interaction, role_id=int(item["role_id"])):
                     await self.apply(interaction,[role_id])
-                button.callback=cb
-                self.add_item(button)
+                    button.callback=cb
+                    row.add_item(button)
+                container.add_item(row)
 
         clear=ui.Button(
             label="Retirer tous les rôles",
@@ -1080,7 +1089,10 @@ class RoleMenuPersistentView(ui.View):
             custom_id=f"rolemenu:{message_id}:clear"
         )
         clear.callback=self.clear_all_callback
-        self.add_item(clear)
+        clear_row = ui.ActionRow()
+        clear_row.add_item(clear)
+        container.add_item(clear_row)
+        self.add_item(container)
 
     async def select_callback(self,interaction):
         await self.apply(interaction,[int(x) for x in interaction.data.get("values",[])])
