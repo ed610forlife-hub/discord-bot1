@@ -77,7 +77,7 @@ class AdvancedProtection(commands.Cog):
     @commands.guild_only()
     @permission_level(8)
     @commands.bot_has_permissions(ban_members=True)
-    async def blacklist(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Blacklist par CrowBots"):
+    async def blacklist(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Blacklist par AngelBots"):
         """Bannit un membre du serveur."""
         if await self._is_owner(member):
             await ctx.send(view=V2Panel("Action refusée", "Cette personne est protégée : le propriétaire du serveur et le propriétaire du bot ne peuvent pas être bannis par cette commande."))
@@ -106,7 +106,7 @@ class AdvancedProtection(commands.Cog):
     @commands.guild_only()
     @permission_level(8)
     @commands.bot_has_permissions(ban_members=True)
-    async def unblacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist levée par CrowBots"):
+    async def unblacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist levée par AngelBots"):
         """Débannit un utilisateur du serveur."""
         await self._notify_dm(user, ctx.guild, "va être débanni et retiré de la blacklist", reason)
         try:
