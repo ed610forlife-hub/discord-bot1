@@ -44,8 +44,25 @@ class ProfileSettings(commands.Cog):
                 if kind is not None and isinstance(items, list) and all(
                     isinstance(item, str) and 0 < len(item) <= 128 for item in items
                 ):
-                    self.bot._crow_activity_type = kind
-                    self.bot._crow_activity_rotation = items
+                    # Retire the old server/user-count activity without affecting other activities.
+                    items = [
+                        item for item in items
+                        if item.strip().casefold() != "u.help | 5 serveurs | 372 utilisateurs.".casefold()
+                    ]
+                    if items:
+                        self.bot._crow_activity_type = kind
+                        self.bot._crow_activity_rotation = items
+                        await db.execute(
+                            "UPDATE bot_global_settings SET value=? WHERE key='activity_rotation'",
+                            (json.dumps(items, ensure_ascii=False),)
+                        )
+                    else:
+                        self.bot._crow_activity_rotation = []
+                        await self.bot.change_presence(activity=None)
+                        await db.execute(
+                            "DELETE FROM bot_global_settings WHERE key IN ('activity_type', 'activity_rotation')"
+                        )
+                    await db.commit()
             except (TypeError, ValueError):
                 pass
 
