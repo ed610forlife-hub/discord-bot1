@@ -130,7 +130,7 @@ class AdvancedProtection(commands.Cog):
             body += "\n\n⚠️ Je n’ai pas pu le bannir sur ce serveur. Vérifie que le bot possède la permission **Bannir des membres**."
         elif failed_guilds:
             body += f"\n\n⚠️ Le bannissement a échoué sur {len(failed_guilds)} autre(s) serveur(s). Vérifie les permissions du bot."
-        await ctx.send(view=V2Panel("Blacklist globale activée", body))
+        await ctx.send(view=V2Panel("Blacklist activée", body))
 
     @commands.command(name="unbl", usage="all | @membre [raison]")
     @commands.guild_only()
