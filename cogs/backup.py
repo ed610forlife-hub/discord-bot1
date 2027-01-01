@@ -599,3 +599,6 @@ class Backup(commands.Cog):
             "Les rôles d'intégration et ceux placés au-dessus du bot n'ont pas été modifiés."
         ))
 
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Backup(bot))
