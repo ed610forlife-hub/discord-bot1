@@ -308,13 +308,22 @@ class Backup(commands.Cog):
 
         async def limited(label, operation):
             async with semaphore:
-                try:
-                    result = await operation()
-                    return result if result is not None else True
-                except Exception as error:
-                    # Une opération isolée ne doit jamais interrompre toute la restauration.
-                    warnings.append(f"{label} : {type(error).__name__} - {error}")
-                    return None
+                for attempt in range(3):
+                    try:
+                        result = await operation()
+                        return result if result is not None else True
+                    except discord.errors.RateLimited as error:
+                        # discord.py peut lever RateLimited au lieu d'attendre lui-même
+                        # lorsque Discord impose une longue pause. On attend puis on retente.
+                        retry_after = max(1, float(getattr(error, "retry_after", 1)))
+                        warnings.append(f"{label} : limitation Discord, nouvelle tentative dans {int(retry_after)} s.")
+                        await update_progress("Pause imposée par Discord", f"{label} : attente de {int(retry_after)} secondes avant de reprendre.")
+                        await asyncio.sleep(retry_after + 1)
+                    except Exception as error:
+                        warnings.append(f"{label} : {type(error).__name__} - {error}")
+                        return None
+                warnings.append(f"{label} : abandonné après 3 tentatives à cause des limites Discord.")
+                return None
 
         # Suppression en parallèle : les éléments déjà absents ou non supprimables sont ignorés.
         channels_to_delete = list(guild.channels)
@@ -391,8 +400,9 @@ class Backup(commands.Cog):
             name = str(item.get("name", ""))[:100]
             if not name:
                 continue
-            try:
-                role = await guild.create_role(
+            role = await limited(
+                f"Création du rôle {name}",
+                lambda item=item, name=name: guild.create_role(
                     name=name,
                     permissions=discord.Permissions(int(item.get("permissions", 0))),
                     colour=discord.Colour(int(item.get("colour", 0))),
@@ -400,11 +410,14 @@ class Backup(commands.Cog):
                     mentionable=bool(item.get("mentionable", False)),
                     reason=reason,
                 )
+            )
+            if role is not None and role is not True:
                 roles_created += 1
                 role_map[name] = role
                 role_positions[role] = roles_created
-            except Exception as error:
-                warnings.append(f"Création du rôle {name} : {type(error).__name__} - {error}")
+            elif role is True:
+                # create_role retourne toujours un objet Role ; True signale un résultat vide inattendu.
+                warnings.append(f"Création du rôle {name} : réponse Discord vide.")
 
         await update_progress("Rôles recréés", f"{roles_created}/{len(saved_roles)} rôles recréés. Création des catégories en cours.")
 
