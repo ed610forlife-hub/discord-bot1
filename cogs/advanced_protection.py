@@ -248,6 +248,11 @@ class AdvancedProtection(commands.Cog):
                     continue
                 if (discord.utils.utcnow() - entry.created_at).total_seconds() > 15:
                     continue
+                # Ignore explicitement les actions effectuées par Angel Bot lui-même.
+                # Elles apparaissent dans les journaux d'audit Discord comme des actions
+                # sensibles, mais ne doivent jamais déclencher une alerte anti-nuke.
+                if self.bot.user is not None and entry.user_id == self.bot.user.id:
+                    return
                 actor = guild.get_member(entry.user_id) if entry.user_id else None
                 if actor is None and entry.user_id:
                     try:
