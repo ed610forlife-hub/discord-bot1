@@ -76,8 +76,23 @@ class AdvancedProtection(commands.Cog):
     @commands.command(name="bl")
     @commands.guild_only()
     @permission_level(8)
-    async def blacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist globale par AngelBot"):
+    async def blacklist(self, ctx: commands.Context, user: discord.User | None = None, *, reason: str = "Blacklist globale par AngelBot"):
         """Blacklist un utilisateur sur tous les serveurs du bot."""
+        if user is None:
+            reference = ctx.message.reference
+            if reference is not None:
+                replied = reference.resolved
+                if isinstance(replied, discord.Message):
+                    user = replied.author
+                else:
+                    try:
+                        replied = await ctx.channel.fetch_message(reference.message_id)
+                        user = replied.author
+                    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                        user = None
+            if user is None:
+                await ctx.send(view=V2Panel("Membre introuvable", "Mentionne un membre ou réponds à son message pour le blacklister."))
+                return
         if await self.bot.is_owner(user):
             await ctx.send(view=V2Panel("Action refusée", "Le Buyer ne peut pas être ajouté à la blacklist."))
             return
