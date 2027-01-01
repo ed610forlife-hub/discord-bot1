@@ -307,12 +307,47 @@ class Moderation(commands.Cog):
         await self._record(ctx, member, "Expulsion", reason)
         await ctx.send(view=V2Panel("Membre expulsé", f"{member} a été expulsé.\\nMotif : {reason}"))
 
-    @commands.command(name="ban")
+    @commands.command(name="ban", usage="@membre [raison] ou [raison] en réponse à un message")
     @permission_level(7)
     @commands.guild_only()
     @commands.bot_has_permissions(ban_members=True)
-    async def ban(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Aucun motif fourni"):
-        """Bannit un membre du serveur."""
+    async def ban(self, ctx: commands.Context, *, arguments: str = ""):
+        """Bannit un membre, également en répondant à l'un de ses messages."""
+        arguments = arguments.strip()
+        member = None
+        reason = "Aucun motif fourni"
+
+        # Comme +kick, une réponse cible automatiquement l'auteur du message cité.
+        if ctx.message.reference is not None:
+            reference = ctx.message.reference
+            replied = reference.resolved
+            if isinstance(replied, discord.Message):
+                target = replied.author
+            else:
+                try:
+                    replied_message = await ctx.channel.fetch_message(reference.message_id)
+                    target = replied_message.author
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    target = None
+            if target is not None:
+                member = ctx.guild.get_member(target.id)
+            if arguments:
+                reason = arguments
+        elif arguments:
+            member_token, separator, supplied_reason = arguments.partition(" ")
+            try:
+                member = await commands.MemberConverter().convert(ctx, member_token)
+            except commands.MemberNotFound:
+                member = None
+            if separator and supplied_reason.strip():
+                reason = supplied_reason.strip()
+
+        if member is None:
+            await ctx.send(view=V2Panel(
+                "Membre introuvable",
+                f"Utilisation : `{ctx.clean_prefix}ban @membre [raison]` ou réponds au message du membre avec `{ctx.clean_prefix}ban [raison]`."
+            ))
+            return
         if member.bot or member == ctx.author or member.id == ctx.guild.owner_id:
             await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas bannir ce membre. Vérifie ton niveau d’accès et la hiérarchie des rôles."))
             return
@@ -322,6 +357,7 @@ class Moderation(commands.Cog):
         if member.top_role >= ctx.guild.me.top_role:
             await ctx.send(view=V2Panel("Action refusée", "Le rôle le plus élevé du bot doit être placé au-dessus de celui de ce membre pour autoriser le bannissement."))
             return
+
         await self._notify_dm(member, ctx.guild, "banni", reason)
         try:
             await member.ban(reason=f"{ctx.author} : {reason}", delete_message_seconds=604800)
@@ -329,7 +365,10 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Bannissement impossible", "Discord a refusé le bannissement. Vérifie les permissions et la hiérarchie du bot."))
             return
         await self._record(ctx, member, "Bannissement", reason)
-        await ctx.send(view=V2Panel("Membre banni", f"{discord.utils.escape_markdown(str(member))} a été banni.\nMotif : {discord.utils.escape_markdown(reason)}"))
+        await ctx.send(view=V2Panel(
+            "Membre banni",
+            f"{discord.utils.escape_markdown(str(member))} a été banni.\\nMotif : {discord.utils.escape_markdown(reason)}"
+        ))
 
     @commands.command(name="banlist")
     @permission_level(7)
