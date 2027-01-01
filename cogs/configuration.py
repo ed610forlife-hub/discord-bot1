@@ -12,7 +12,6 @@ class Configuration(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @commands.command(name="serverinfo", aliases=["server", "guildinfo"])
     @permission_level(1)
     @commands.guild_only()
     async def serverinfo(self, ctx: commands.Context):
@@ -62,7 +61,6 @@ class Configuration(commands.Cog):
         self.bot.prefix_cache.pop(ctx.guild.id, None)
         await ctx.send(view=V2Panel("Préfixe modifié", f"C’est enregistré. Les commandes de ce serveur utilisent maintenant `{prefix}`."))
 
-    @commands.command(name="roleinfo")
     @permission_level(1)
     @commands.guild_only()
     async def roleinfo(self, ctx: commands.Context, role: discord.Role):
@@ -101,7 +99,6 @@ class Configuration(commands.Cog):
         await ch.edit(slowmode_delay=seconds, reason=f"Slowmode réglé par {ctx.author}")
         await ctx.send(view=V2Panel("Slowmode modifié", f"Le délai entre deux messages dans {ch.mention} est maintenant de **{seconds} seconde(s)**."))
 
-    @commands.command(name="announce", aliases=["annonce"])
     @permission_level(5)
     @commands.guild_only()
     async def announce(self, ctx: commands.Context, channel: discord.TextChannel, *, message: str):
@@ -112,14 +109,12 @@ class Configuration(commands.Cog):
         await ctx.send(view=V2Panel("Annonce envoyée", f"Ton annonce a bien été publiée dans {channel.mention}."))
 
 
-    @commands.command(name="settopic")
     @permission_level(7)
     @commands.guild_only()
     async def settopic(self, ctx: commands.Context, channel: discord.TextChannel, *, topic: str = ""):
         await channel.edit(topic=topic[:1024] or None, reason=f"Topic modifié par {ctx.author}")
         await ctx.send(view=V2Panel("Sujet modifié", f"Le sujet de {channel.mention} a été modifié. Les membres verront désormais le nouveau texte en haut du salon."))
 
-    @commands.command(name="rolehoist")
     @permission_level(7)
     @commands.guild_only()
     async def rolehoist(self, ctx: commands.Context, role: discord.Role, enabled: bool):
@@ -148,13 +143,11 @@ class Configuration(commands.Cog):
         await ctx.send(view=V2Panel("Bannière du serveur", f"[Ouvrir la bannière]({ctx.guild.banner.url})"))
 
 
-    @commands.command(name="rolecount")
     @permission_level(1)
     @commands.guild_only()
     async def rolecount(self, ctx: commands.Context):
         await ctx.send(view=V2Panel("Nombre de rôles", f"Ce serveur possède **{len(ctx.guild.roles)-1}** rôle(s) hors @everyone."))
 
-    @commands.command(name="listchannels")
     @permission_level(2)
     @commands.guild_only()
     async def listchannels(self, ctx: commands.Context):
@@ -169,7 +162,6 @@ class Configuration(commands.Cog):
         await channel.edit(nsfw=enabled, reason=f"NSFW modifié par {ctx.author}")
         await ctx.send(view=V2Panel("Paramètre NSFW modifié", f"Le mode NSFW est maintenant **{'activé' if enabled else 'désactivé'}** dans {channel.mention}."))
 
-    @commands.command(name="memberage")
     @permission_level(2)
     @commands.guild_only()
     async def memberage(self, ctx: commands.Context, member: discord.Member):
