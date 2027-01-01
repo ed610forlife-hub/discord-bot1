@@ -243,7 +243,7 @@ class Automoderation(commands.Cog):
                 if action in ("mute","tempmute"): await member.timeout(discord.utils.utcnow()+timedelta(seconds=dur or 2419200),reason=reason)
                 elif action=="kick": await member.kick(reason=reason)
                 elif action in ("ban","tempban"):
-                    await member.ban(reason=reason,delete_message_seconds=0)
+                    await member.ban(reason=reason,delete_message_seconds=604800)
                     if action == "tempban" and dur > 0:
                         async def unban_later(guild_id, user_id, delay):
                             await asyncio.sleep(delay)
