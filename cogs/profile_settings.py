@@ -101,7 +101,7 @@ class ProfileSettings(commands.Cog):
                 return await msg.attachments[0].read()
         return None
 
-    @commands.group(name="set", aliases=["profile"], invoke_without_command=True)
+    @commands.group(name="profile", invoke_without_command=True)
     @permission_level(9)
     async def set_group(self, ctx: commands.Context):
         await ctx.send(view=V2Panel("Personnalisation", "Pour consulter le profil global, utilise `+set profil`. Pour changer le nom ou l’avatar, utilise `+set name <nom>` ou `+set pic`. Pour le profil sur ce serveur, utilise `+set server profil` ou `+set server name <nom>`."))
