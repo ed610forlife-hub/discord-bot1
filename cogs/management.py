@@ -42,6 +42,7 @@ HELP_DESCRIPTIONS = {
     "unmute": "Retire le rôle Muted d'un membre.",
     "giveaway": "Crée un giveaway avec les paramètres définis.",
     "clear": "Supprime jusqu’aux 1 000 messages les plus récents. Syntaxe : clear [membre]. Le membre est facultatif.",
+    "renew": "Supprime puis recrée le salon à l’identique, à la même position.",
     "nick": "Modifie le surnom d'un membre.",
     "softban": "Bannit puis débannit un membre pour nettoyer ses messages récents.",
     "hackban": "Bannit un utilisateur à partir de son identifiant.",
