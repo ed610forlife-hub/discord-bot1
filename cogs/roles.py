@@ -1506,18 +1506,7 @@ async def setup(bot: commands.Bot):
                 continue
             view=RoleMenuPersistentView(message_id,config)
             bot.add_view(view,message_id=message_id)
-            # Update the existing message in place so already-published menus gain
-            # the clear-all control without requiring users to recreate them.
-            channel=bot.get_channel(int(row["channel_id"]))
-            if channel is None:
-                try:
-                    channel=await bot.fetch_channel(int(row["channel_id"]))
-                except (discord.NotFound,discord.Forbidden,discord.HTTPException):
-                    continue
-            try:
-                message=await channel.fetch_message(message_id)
-                await message.edit(view=view)
-            except (discord.NotFound,discord.Forbidden,discord.HTTPException):
-                logger.warning("Impossible de mettre à jour le menu existant %s",message_id,exc_info=True)
+            # Keep existing published messages untouched at startup.
+            # Editing a legacy embed with a Components V2 view is rejected by Discord.
         except (TypeError,ValueError,KeyError,json.JSONDecodeError):
             logger.exception("Impossible de restaurer le menu %s",row["message_id"])
