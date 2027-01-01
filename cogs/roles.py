@@ -1072,13 +1072,13 @@ class RoleMenuPersistentView(ui.LayoutView):
             for offset in range(0, min(len(options), 24), 5):
                 row = ui.ActionRow()
                 for item in options[offset:offset + 5]:
-                kwargs={"label":(item.get("label") or "")[:80] or None,"style":discord.ButtonStyle.primary,"custom_id":f"rolemenu:{message_id}:{item['role_id']}"}
-                if item.get("emoji"):
-                    try: kwargs["emoji"]=discord.PartialEmoji.from_str(item["emoji"])
-                    except (ValueError,TypeError): kwargs["emoji"]=item["emoji"]
-                button=ui.Button(**kwargs)
-                async def cb(interaction, role_id=int(item["role_id"])):
-                    await self.apply(interaction,[role_id])
+                    kwargs={"label":(item.get("label") or "")[:80] or None,"style":discord.ButtonStyle.primary,"custom_id":f"rolemenu:{message_id}:{item['role_id']}"}
+                    if item.get("emoji"):
+                        try: kwargs["emoji"]=discord.PartialEmoji.from_str(item["emoji"])
+                        except (ValueError,TypeError): kwargs["emoji"]=item["emoji"]
+                    button=ui.Button(**kwargs)
+                    async def cb(interaction, role_id=int(item["role_id"])):
+                        await self.apply(interaction,[role_id])
                     button.callback=cb
                     row.add_item(button)
                 container.add_item(row)
