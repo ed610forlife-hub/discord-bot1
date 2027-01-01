@@ -108,29 +108,51 @@ class Moderation(commands.Cog):
         channel = ctx.channel
         old_position = channel.position
         reason = f"Salon renew demandé par {ctx.author} ({ctx.author.id})"
+
         try:
-            # clone() conserve le type, les permissions, la catégorie et les réglages du salon.
+            # Le clone reprend le type, les permissions, la catégorie et les réglages du salon.
             replacement = await channel.clone(reason=reason)
-        except (discord.Forbidden, discord.HTTPException, TypeError) as error:
-            await ctx.send(view=V2Panel("Renew impossible", f"Je n’ai pas pu recréer ce salon : {error}"))
+        except Exception:
+            logging.exception("Échec du clonage du salon pour +renew (salon=%s)", channel.id)
+            await ctx.send(view=V2Panel(
+                "Renew impossible",
+                "Je n’ai pas réussi à recréer ce salon. Vérifie que mon rôle possède la permission **Gérer les salons**."
+            ))
             return
 
         try:
             await channel.delete(reason=reason)
-        except (discord.Forbidden, discord.HTTPException) as error:
+        except Exception:
+            logging.exception("Échec de suppression de l’ancien salon pour +renew (salon=%s)", channel.id)
             try:
                 await replacement.delete(reason="Annulation du renew : suppression de l’ancien salon impossible")
-            except (discord.Forbidden, discord.HTTPException):
-                pass
-            await ctx.send(view=V2Panel("Renew impossible", f"L’ancien salon n’a pas pu être supprimé : {error}"))
+            except Exception:
+                logging.exception("Impossible de supprimer le salon clone après l’échec du renew (salon=%s)", replacement.id)
+            try:
+                await ctx.send(view=V2Panel(
+                    "Renew impossible",
+                    "Je n’ai pas pu supprimer l’ancien salon. Il a été conservé et le renouvellement a été annulé."
+                ))
+            except Exception:
+                logging.exception("Impossible d’envoyer le message d’échec de +renew")
             return
 
         try:
             await replacement.edit(position=old_position, reason=reason)
-        except (discord.Forbidden, discord.HTTPException):
-            pass
+        except Exception:
+            logging.exception("Impossible de rétablir la position du salon après +renew (salon=%s)", replacement.id)
 
-        await replacement.send("Le salon a bien été renew.")
+        try:
+            await replacement.send("Le salon a bien été renew.")
+        except Exception:
+            logging.exception("Salon renew créé, mais confirmation impossible à envoyer (salon=%s)", replacement.id)
+            try:
+                await ctx.author.send(
+                    f"Le salon **{replacement.name}** du serveur **{ctx.guild.name}** a bien été renew, "
+                    "mais je n’ai pas pu y envoyer le message de confirmation. Vérifie mes permissions d’envoi."
+                )
+            except Exception:
+                logging.exception("Impossible d’envoyer la confirmation de +renew en message privé")
 
     @commands.command(name="sync")
     @commands.guild_only()
