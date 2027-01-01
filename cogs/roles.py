@@ -1119,8 +1119,21 @@ class RoleMenuPersistentView(ui.LayoutView):
         options=config.get("options",[])
         container = ui.Container()
         container.add_item(ui.TextDisplay(f"**{discord.utils.escape_markdown((config.get('embed_title') or 'Sélectionne les rôles que tu souhaites obtenir')[:256])}**"))
-        if config.get("embed_text"):
-            container.add_item(ui.TextDisplay(config["embed_text"][:1500]))
+        role_lines = "\n".join(
+            f"{(item.get('emoji') + ' ') if item.get('emoji') else ''}**{discord.utils.escape_markdown(item.get('label') or 'Rôle')}**"
+            + (f" — {discord.utils.escape_markdown(item['description'])}" if item.get("description") else "")
+            for item in options
+        )
+        description_parts = [
+            config.get("embed_text", "").strip(),
+            role_lines,
+        ]
+        description = "\n\n".join(part for part in description_parts if part)
+        if description:
+            container.add_item(ui.TextDisplay(description[:4000]))
+        if config.get("embed_footer"):
+            container.add_item(ui.Separator())
+            container.add_item(ui.TextDisplay(f"*{discord.utils.escape_markdown(config['embed_footer'][:500])}*"))
         if config.get("style")=="select":
             choices=[]
             for item in options[:25]:
