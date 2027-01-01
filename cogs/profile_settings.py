@@ -28,35 +28,46 @@ class ProfileSettings(commands.Cog):
             "CREATE TABLE IF NOT EXISTS bot_global_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
         )
         async with db.execute(
+            "SELECT value FROM bot_global_settings WHERE key='activity_type'"
+        ) as cur:
+            type_row = await cur.fetchone()
+        async with db.execute(
             "SELECT value FROM bot_global_settings WHERE key='activity_rotation'"
         ) as cur:
             rotation_row = await cur.fetchone()
 
+        items = []
         if rotation_row:
             try:
-                items = json.loads(rotation_row["value"])
-                if isinstance(items, list):
+                stored = json.loads(rotation_row["value"])
+                if isinstance(stored, list):
                     items = [
-                        item for item in items
-                        if not (
-                            isinstance(item, str)
-                            and item.strip().casefold() == "u.help | 5 serveurs | 372 utilisateurs.".casefold()
-                        )
+                        item for item in stored
+                        if isinstance(item, str)
+                        and 0 < len(item) <= 128
+                        and item.strip().casefold() != "u.help | 5 serveurs | 372 utilisateurs.".casefold()
                     ]
-                    if items:
-                        await db.execute(
-                            "UPDATE bot_global_settings SET value=? WHERE key='activity_rotation'",
-                            (json.dumps(items, ensure_ascii=False),)
-                        )
-                    else:
-                        await db.execute(
-                            "DELETE FROM bot_global_settings WHERE key IN ('activity_type', 'activity_rotation')"
-                        )
-                        self.bot._crow_activity_rotation = []
-                        await self.bot.change_presence(activity=None)
-                    await db.commit()
             except (TypeError, ValueError, json.JSONDecodeError):
-                pass
+                items = []
+
+        kind_name = type_row["value"] if type_row else "playto"
+        kind = self.activities.get(kind_name, discord.ActivityType.playing)
+        self.bot._crow_activity_type = kind
+        self.bot._crow_activity_rotation = items
+
+        if items:
+            await db.execute(
+                "INSERT INTO bot_global_settings(key,value) VALUES('activity_rotation',?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (json.dumps(items, ensure_ascii=False),)
+            )
+        else:
+            await db.execute(
+                "DELETE FROM bot_global_settings WHERE key IN ('activity_type', 'activity_rotation')"
+            )
+            self.bot._crow_activity_rotation = []
+            await self.bot.change_presence(activity=None)
+        await db.commit()
 
     def cog_unload(self):
         self.rotate_activity.cancel()
