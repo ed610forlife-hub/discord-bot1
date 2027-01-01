@@ -304,24 +304,28 @@ class Backup(commands.Cog):
         guild = ctx.guild
         reason = f"Restauration de sauvegarde par {ctx.author}"
         warnings = []
-        semaphore = __import__("asyncio").Semaphore(4)
+        semaphore = asyncio.Semaphore(4)
 
         async def limited(label, operation):
             async with semaphore:
                 try:
                     result = await operation()
                     return result if result is not None else True
-                except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
-                    warnings.append(f"{label} : {error}")
+                except Exception as error:
+                    # Une opération isolée ne doit jamais interrompre toute la restauration.
+                    warnings.append(f"{label} : {type(error).__name__} - {error}")
                     return None
 
-        # Suppression en parallèle, avec une limite pour éviter de saturer l'API Discord.
+        # Suppression en parallèle : les éléments déjà absents ou non supprimables sont ignorés.
         channels_to_delete = list(guild.channels)
-        deleted_results = await __import__("asyncio").gather(*[
+        deleted_results = await asyncio.gather(*[
             limited(f"Suppression du salon {channel.name}", lambda channel=channel: channel.delete(reason=reason))
             for channel in channels_to_delete
-        ])
-        deleted_channels = sum(result is not None for result in deleted_results)
+        ], return_exceptions=True)
+        deleted_channels = sum(result is not None and not isinstance(result, BaseException) for result in deleted_results)
+        for result in deleted_results:
+            if isinstance(result, BaseException):
+                warnings.append(f"Suppression d'un salon : {type(result).__name__} - {result}")
 
         # Salon privé de suivi, créé après le nettoyage pour ne pas être supprimé
         # avec les anciens salons. Seul l'auteur et le bot peuvent le voir.
@@ -337,8 +341,8 @@ class Backup(commands.Cog):
                 overwrites=overwrites,
                 reason=reason,
             )
-        except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
-            warnings.append(f"Salon de suivi : {error}")
+        except Exception as error:
+            warnings.append(f"Salon de suivi : {type(error).__name__} - {error}")
 
         progress_message = None
         async def update_progress(stage: str, detail: str):
@@ -356,24 +360,26 @@ class Backup(commands.Cog):
                     progress_message = await progress_channel.send(body)
                 else:
                     await progress_message.edit(content=body)
-            except (discord.HTTPException, discord.Forbidden, discord.NotFound):
+            except Exception:
+                # Le suivi ne doit pas bloquer la restauration.
                 pass
 
         await update_progress("Suppression", f"{deleted_channels}/{len(channels_to_delete)} anciens salons traités.")
 
         roles_to_delete = [
             role for role in sorted(guild.roles, key=lambda r: r.position, reverse=True)
-            if not role.is_default() and not role.managed and role < guild.me.top_role
+            if not role.is_default() and not role.managed and guild.me is not None and role < guild.me.top_role
         ]
-        deleted_role_results = await __import__("asyncio").gather(*[
+        deleted_role_results = await asyncio.gather(*[
             limited(f"Suppression du rôle {role.name}", lambda role=role: role.delete(reason=reason))
             for role in roles_to_delete
-        ])
-        deleted_roles = sum(result is not None for result in deleted_role_results)
+        ], return_exceptions=True)
+        deleted_roles = sum(result is not None and not isinstance(result, BaseException) for result in deleted_role_results)
+        for result in deleted_role_results:
+            if isinstance(result, BaseException):
+                warnings.append(f"Suppression d'un rôle : {type(result).__name__} - {result}")
         await update_progress("Rôles", f"{deleted_roles}/{len(roles_to_delete)} anciens rôles supprimés. Création des rôles de la sauvegarde en cours.")
 
-        # Créer les rôles dans l'ordre source, du plus bas au plus haut.
-        # Les créations simultanées laissaient Discord attribuer des positions imprévisibles.
         role_map = {}
         role_positions = {}
         roles_created = 0
@@ -396,20 +402,17 @@ class Backup(commands.Cog):
                 )
                 roles_created += 1
                 role_map[name] = role
-                # Positions compactées pour conserver l'ordre relatif, même si
-                # le serveur cible possède des rôles d'intégration non supprimables.
                 role_positions[role] = roles_created
-            except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
-                warnings.append(f"Création du rôle {name} : {error}")
+            except Exception as error:
+                warnings.append(f"Création du rôle {name} : {type(error).__name__} - {error}")
 
         await update_progress("Rôles recréés", f"{roles_created}/{len(saved_roles)} rôles recréés. Création des catégories en cours.")
 
-        # Appliquer toutes les positions après la création, en une seule requête.
         if role_positions:
             try:
                 await guild.edit_role_positions(positions=role_positions, reason=reason)
-            except (discord.HTTPException, discord.Forbidden, discord.NotFound) as error:
-                warnings.append(f"Ordre des rôles : {error}")
+            except Exception as error:
+                warnings.append(f"Ordre des rôles : {type(error).__name__} - {error}")
 
         categories = {}
         category_positions = {}
@@ -426,11 +429,14 @@ class Backup(commands.Cog):
             category_positions[category] = int(item.get("position", 0))
             return category
 
-        category_results = await __import__("asyncio").gather(*[
+        category_results = await asyncio.gather(*[
             limited(f"Création de la catégorie {item.get('name', 'inconnue')}", lambda item=item: create_category(item))
             for item in data.get("categories", [])
-        ])
-        categories_created = sum(category is not None for category in category_results)
+        ], return_exceptions=True)
+        categories_created = sum(category is not None and not isinstance(category, BaseException) for category in category_results)
+        for result in category_results:
+            if isinstance(result, BaseException):
+                warnings.append(f"Création d'une catégorie : {type(result).__name__} - {result}")
         await update_progress("Catégories", f"{categories_created}/{len(data.get('categories', []))} catégories recréées. Création des salons en cours.")
 
         created_channels = []
@@ -474,11 +480,13 @@ class Backup(commands.Cog):
             limited(f"Création du salon vocal {item.get('name', 'inconnu')}", lambda item=item: create_voice(item))
             for item in data.get("voice_channels", [])
         )
-        channel_results = await __import__("asyncio").gather(*channel_jobs)
-        channels_created = sum(channel is not None for channel in channel_results)
+        channel_results = await asyncio.gather(*channel_jobs, return_exceptions=True)
+        channels_created = sum(channel is not None and not isinstance(channel, BaseException) for channel in channel_results)
+        for result in channel_results:
+            if isinstance(result, BaseException):
+                warnings.append(f"Création d'un salon : {type(result).__name__} - {result}")
         await update_progress("Salons", f"{channels_created}/{len(channel_jobs)} salons recréés. Restauration des positions et paramètres en cours.")
 
-        # Remettre les positions des catégories et salons après leur création.
         position_jobs = []
         for category, position in category_positions.items():
             position_jobs.append(limited(
@@ -491,7 +499,7 @@ class Backup(commands.Cog):
                 lambda channel=channel, position=position: channel.edit(position=position, reason=reason)
             ))
         if position_jobs:
-            await __import__("asyncio").gather(*position_jobs)
+            await asyncio.gather(*position_jobs, return_exceptions=True)
 
         settings = data.get("guild_settings", {})
         try:
@@ -504,30 +512,33 @@ class Backup(commands.Cog):
                 description=settings.get("description"),
                 reason=reason,
             )
-        except (discord.HTTPException, discord.Forbidden, TypeError, ValueError) as error:
-            warnings.append(f"Paramètres du serveur : {error}")
+        except Exception as error:
+            warnings.append(f"Paramètres du serveur : {type(error).__name__} - {error}")
 
         destination = next(iter(guild.text_channels), None)
         message = (
-            f"Restauration terminée.\\nRôles supprimés : **{deleted_roles}** | "
-            f"Rôles recréés : **{roles_created}**\\n"
+            f"Restauration terminée.\nRôles supprimés : **{deleted_roles}** | "
+            f"Rôles recréés : **{roles_created}**\n"
             f"Salons/catégories supprimés : **{deleted_channels}** | "
-            f"Salons/catégories recréés : **{categories_created + channels_created}**\\n"
+            f"Salons/catégories recréés : **{categories_created + channels_created}**\n"
             "Les positions, permissions et paramètres ont été restaurés lorsque Discord l'a permis. "
             "Les messages et l'historique ne sont pas sauvegardés."
         )
         if warnings:
-            preview = "\\n".join(f"• {discord.utils.escape_markdown(item)}" for item in warnings[:12])
+            preview = "\n".join(f"• {discord.utils.escape_markdown(item)}" for item in warnings[:12])
             remaining = len(warnings) - min(len(warnings), 12)
-            message += f"\\n\\n**Éléments non restaurés : {len(warnings)}**\\n" + preview
+            message += f"\n\n**Éléments ignorés ou non restaurés : {len(warnings)}**\n" + preview
             if remaining:
-                message += f"\\n… et {remaining} autre(s)."
+                message += f"\n… et {remaining} autre(s)."
         else:
-            message += "\\n\\n**Aucun échec détecté pendant la restauration.**"
+            message += "\n\n**Aucun échec détecté pendant la restauration.**"
         if progress_channel:
             await update_progress("Terminée", message)
         if destination and destination.id != getattr(progress_channel, "id", None):
-            await destination.send(view=V2Panel("Restauration terminée", message))
+            try:
+                await destination.send(view=V2Panel("Restauration terminée", message))
+            except Exception:
+                pass
 
     @commands.command(name="backup")
     @permission_level(9)
@@ -575,7 +586,6 @@ class Backup(commands.Cog):
             return
 
         if action == "load":
-            # La sauvegarde est stockée une seule fois dans la base centrale du bot.
             async with self.bot.db.connection.execute(
                 "SELECT backup_json, created_at FROM guild_backups WHERE guild_id=0"
             ) as cur:
@@ -614,7 +624,6 @@ class Backup(commands.Cog):
             await ctx.send(view=V2Panel("Permission manquante", "Le bot a besoin de la permission **Gérer les rôles** pour modifier l’ordre des rôles. Vérifie ses permissions dans les paramètres du serveur."))
             return
 
-        # Ne déplacer que les rôles non gérés situés sous le rôle le plus élevé du bot.
         movable = [
             role for role in guild.roles
             if not role.is_default() and not role.managed and role < bot_member.top_role
