@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import discord
 from discord.ext import commands, tasks
 
@@ -18,6 +20,33 @@ class ProfileSettings(commands.Cog):
         }
         self._rotation_index = 0
         self.rotate_activity.start()
+
+    async def cog_load(self):
+        db = self.bot.db.connection
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS bot_global_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        async with db.execute(
+            "SELECT value FROM bot_global_settings WHERE key='activity_type'"
+        ) as cur:
+            type_row = await cur.fetchone()
+        async with db.execute(
+            "SELECT value FROM bot_global_settings WHERE key='activity_rotation'"
+        ) as cur:
+            rotation_row = await cur.fetchone()
+
+        if type_row and rotation_row:
+            try:
+                kind_name = type_row["value"]
+                kind = self.activities.get(kind_name)
+                items = json.loads(rotation_row["value"])
+                if kind is not None and isinstance(items, list) and all(
+                    isinstance(item, str) and 0 < len(item) <= 128 for item in items
+                ):
+                    self.bot._crow_activity_type = kind
+                    self.bot._crow_activity_rotation = items
+            except (TypeError, ValueError):
+                pass
 
     def cog_unload(self):
         self.rotate_activity.cancel()
@@ -155,6 +184,19 @@ class ProfileSettings(commands.Cog):
             return
         self.bot._crow_activity_type = kind
         self.bot._crow_activity_rotation = parts
+        kind_name = next((name for name, activity_type in self.activities.items() if activity_type == kind), "playto")
+        db = self.bot.db.connection
+        await db.execute(
+            "INSERT INTO bot_global_settings(key,value) VALUES('activity_type',?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (kind_name,),
+        )
+        await db.execute(
+            "INSERT INTO bot_global_settings(key,value) VALUES('activity_rotation',?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (json.dumps(parts, ensure_ascii=False),),
+        )
+        await db.commit()
         self._rotation_index = 1
         activity = (discord.Game(name=parts[0]) if kind == discord.ActivityType.playing else discord.CustomActivity(name=parts[0]) if kind == discord.ActivityType.custom else discord.Activity(type=kind, name=parts[0]))
         await self.bot.change_presence(activity=activity)
@@ -166,6 +208,9 @@ class ProfileSettings(commands.Cog):
         await self.bot.change_presence(activity=None)
         self.bot._crow_activity_rotation = []
         self.bot._crow_activity_type = discord.ActivityType.playing
+        db = self.bot.db.connection
+        await db.execute("DELETE FROM bot_global_settings WHERE key IN ('activity_type', 'activity_rotation')")
+        await db.commit()
         await ctx.send(view=V2Panel("Activité supprimée", "L’activité personnalisée a été supprimée. Le bot n’affiche plus ce statut d’activité."))
 
     @commands.command(name="online")
