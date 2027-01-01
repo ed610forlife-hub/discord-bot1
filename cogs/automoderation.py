@@ -305,7 +305,7 @@ class Automoderation(commands.Cog):
             # do not make an otherwise identical forbidden entry invisible.
             def normalize_filter_text(value: str) -> str:
                 value = unicodedata.normalize("NFKC", value).casefold()
-                return value.replace("\\ufe0e", "").replace("\\ufe0f", "")
+                return value.replace("\ufe0e", "").replace("\ufe0f", "")
 
             normalized_content = normalize_filter_text(content)
             for forbidden in words:
@@ -314,12 +314,12 @@ class Automoderation(commands.Cog):
                     continue
                 # Emoji/symbol-only entries are literal substrings. Words and phrases
                 # use whole-word matching, allowing line breaks or repeated spaces.
-                if not re.search(r"[\\w]", needle, re.UNICODE):
+                if not re.search(r"[\w]", needle, re.UNICODE):
                     matched = needle in normalized_content
                 else:
-                    phrase_pattern = r"\\s+".join(re.escape(part) for part in needle.split())
+                    phrase_pattern = r"\s+".join(re.escape(part) for part in needle.split())
                     matched = re.search(
-                        rf"(?<!\\w){phrase_pattern}(?!\\w)",
+                        rf"(?<!\w){phrase_pattern}(?!\w)",
                         normalized_content,
                         re.UNICODE,
                     ) is not None
