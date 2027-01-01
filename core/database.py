@@ -95,6 +95,12 @@ class Database:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (guild_id, user_id)
             );
+            CREATE TABLE IF NOT EXISTS global_bot_blacklist (
+                user_id INTEGER PRIMARY KEY,
+                added_by INTEGER NOT NULL,
+                reason TEXT NOT NULL DEFAULT 'Aucun motif fourni',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
             CREATE TABLE IF NOT EXISTS welcome_settings (
                 guild_id INTEGER PRIMARY KEY,
                 channel_id INTEGER,
