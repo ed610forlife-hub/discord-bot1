@@ -17,6 +17,7 @@ class ProfileSettings(commands.Cog):
             "watch": discord.ActivityType.watching,
             "listen": discord.ActivityType.listening,
             "compet": discord.ActivityType.competing,
+            "activity": discord.ActivityType.custom,
         }
         self._rotation_index = 0
         self.rotate_activity.start()
@@ -54,7 +55,7 @@ class ProfileSettings(commands.Cog):
     @tasks.loop(seconds=20)
     async def rotate_activity(self):
         items = getattr(self.bot, "_crow_activity_rotation", [])
-        if len(items) < 2:
+        if not items:
             return
         kind = getattr(self.bot, "_crow_activity_type", discord.ActivityType.playing)
         text = items[self._rotation_index % len(items)]
