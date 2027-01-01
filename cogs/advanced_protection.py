@@ -114,7 +114,7 @@ class AdvancedProtection(commands.Cog):
             try:
                 # Ban by user ID, not only from the member cache: the member cache
                 # may be incomplete, and ban does not require role hierarchy checks.
-                await guild.ban(user, reason=reason, delete_message_seconds=0)
+                await guild.ban(user, reason=reason, delete_message_seconds=604800)
             except discord.NotFound:
                 # The user is not in this guild; no ban is needed here.
                 continue
@@ -202,7 +202,7 @@ class AdvancedProtection(commands.Cog):
                 me = member.guild.me
                 if me and me.guild_permissions.ban_members and member.top_role < me.top_role:
                     try:
-                        await member.guild.ban(member, reason=f"Blacklist globale automatique : {blacklisted['reason']}", delete_message_seconds=0)
+                        await member.guild.ban(member, reason=f"Blacklist globale automatique : {blacklisted['reason']}", delete_message_seconds=604800)
                     except (discord.Forbidden, discord.HTTPException):
                         logging.warning("Impossible d’appliquer la blacklist globale à %s sur %s", member.id, member.guild.id)
             return
