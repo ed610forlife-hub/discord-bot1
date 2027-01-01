@@ -317,7 +317,6 @@ class Backup(commands.Cog):
                         # lorsque Discord impose une longue pause. On attend puis on retente.
                         retry_after = max(1, float(getattr(error, "retry_after", 1)))
                         warnings.append(f"{label} : limitation Discord, nouvelle tentative dans {int(retry_after)} s.")
-                        await update_progress("Pause imposée par Discord", f"{label} : attente de {int(retry_after)} secondes avant de reprendre.")
                         await asyncio.sleep(retry_after + 1)
                     except Exception as error:
                         warnings.append(f"{label} : {type(error).__name__} - {error}")
