@@ -76,81 +76,81 @@ class AdvancedProtection(commands.Cog):
     @commands.command(name="bl")
     @commands.guild_only()
     @permission_level(8)
-    @commands.bot_has_permissions(ban_members=True)
-    async def blacklist(self, ctx: commands.Context, member: discord.Member, *, reason: str = "Blacklist par AngelBots"):
-        """Bannit un membre du serveur."""
-        if await self._is_owner(member):
-            await ctx.send(view=V2Panel("Action refusée", "Cette personne est protégée : le propriétaire du serveur et le propriétaire du bot ne peuvent pas être bannis par cette commande."))
+    async def blacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist globale par AngelBot"):
+        """Blacklist un utilisateur sur tous les serveurs du bot."""
+        if await self.bot.is_owner(user):
+            await ctx.send(view=V2Panel("Action refusée", "Le Buyer ne peut pas être ajouté à la blacklist."))
             return
-        if member.id == ctx.author.id:
-            await ctx.send(view=V2Panel("Action refusée", "Tu ne peux pas te bannir toi-même. Choisis un autre membre pour continuer."))
-            return
-        if member.top_role >= ctx.author.top_role and ctx.author.id != ctx.guild.owner_id:
-            await ctx.send(view=V2Panel("Action refusée", "Ton rôle n’est pas assez haut pour bannir ce membre. Seuls les membres placés plus bas dans la hiérarchie peuvent être sanctionnés."))
-            return
-        if member.top_role >= ctx.guild.me.top_role:
-            await ctx.send(view=V2Panel("Action refusée", "Le rôle le plus élevé de ce membre est au même niveau ou au-dessus de celui du bot. Place le rôle du bot plus haut pour autoriser le bannissement."))
-            return
-        await self._notify_dm(member, ctx.guild, "va être banni et ajouté à la blacklist", reason)
-        try:
-            await ctx.guild.ban(member, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})", delete_message_seconds=0)
-        except discord.Forbidden:
-            await ctx.send(view=V2Panel("Bannissement impossible", "Discord a bloqué le bannissement. Vérifie que le bot possède la permission Bannir des membres et que son rôle est au-dessus de celui du membre."))
-            return
-        except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur", "Le bannissement n’a pas abouti. Vérifie les permissions du bot, puis relance la commande dans quelques instants."))
-            return
-        await ctx.send(view=V2Panel("Membre blacklisté", f"**{discord.utils.escape_markdown(str(member))}** a été ajouté à la blacklist et banni du serveur.\nMotif : {discord.utils.escape_markdown(reason)}"))
+        await self.bot.db.connection.execute(
+            "INSERT OR REPLACE INTO global_bot_blacklist(user_id, added_by, reason) VALUES(?,?,?)",
+            (user.id, ctx.author.id, reason)
+        )
+        await self.bot.db.connection.commit()
+        success = failed = skipped = 0
+        for guild in self.bot.guilds:
+            if guild.owner_id == user.id or await self.bot.db.is_trusted(guild.id, user.id):
+                skipped += 1
+                continue
+            member = guild.get_member(user.id)
+            me = guild.me
+            if member is None:
+                continue
+            if me is None or not me.guild_permissions.ban_members or member.top_role >= me.top_role:
+                skipped += 1
+                continue
+            try:
+                await guild.ban(member, reason=f"Blacklist globale par {ctx.author} ({ctx.author.id}) : {reason}", delete_message_seconds=0)
+                success += 1
+            except (discord.Forbidden, discord.HTTPException):
+                failed += 1
+        await ctx.send(view=V2Panel("Blacklist globale activée",
+            f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) est blacklisté sur tous les serveurs du bot. Il sera automatiquement banni s’il rejoint un serveur où le bot peut le bannir.\n\n"
+            f"Bannissements effectués : **{success}** · Ignorés : **{skipped}** · Échecs : **{failed}**\nMotif : {discord.utils.escape_markdown(reason)}"))
 
     @commands.command(name="unbl")
     @commands.guild_only()
     @permission_level(8)
-    @commands.bot_has_permissions(ban_members=True)
-    async def unblacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist levée par AngelBots"):
-        """Débannit un utilisateur du serveur."""
-        await self._notify_dm(user, ctx.guild, "va être débanni et retiré de la blacklist", reason)
-        try:
-            await ctx.guild.unban(user, reason=f"{reason} | Par {ctx.author} ({ctx.author.id})")
-        except discord.NotFound:
-            await ctx.send(view=V2Panel("Utilisateur introuvable", "Cet utilisateur ne figure pas dans la liste des bannissements de ce serveur. Vérifie son identifiant ou sa mention."))
-            return
-        except discord.Forbidden:
-            await ctx.send(view=V2Panel("Débannissement impossible", "Le bot ne dispose pas de la permission Bannir des membres, nécessaire pour lever un bannissement."))
-            return
-        except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur", "Le débannissement n’a pas abouti. Vérifie les permissions du bot et réessaie."))
-            return
-        await ctx.send(view=V2Panel("Blacklist levée", f"Le bannissement de **{discord.utils.escape_markdown(str(user))}** a été levé. Cette personne peut de nouveau rejoindre le serveur."))
+    async def unblacklist(self, ctx: commands.Context, user: discord.User, *, reason: str = "Blacklist globale levée par AngelBot"):
+        async with self.bot.db.connection.execute("SELECT 1 FROM global_bot_blacklist WHERE user_id=?", (user.id,)) as cur:
+            exists = await cur.fetchone()
+        await self.bot.db.connection.execute("DELETE FROM global_bot_blacklist WHERE user_id=?", (user.id,))
+        await self.bot.db.connection.commit()
+        unbanned = failed = 0
+        for guild in self.bot.guilds:
+            if not guild.me or not guild.me.guild_permissions.ban_members:
+                continue
+            try:
+                await guild.unban(user, reason=f"Blacklist globale levée par {ctx.author} : {reason}")
+                unbanned += 1
+            except discord.NotFound:
+                pass
+            except (discord.Forbidden, discord.HTTPException):
+                failed += 1
+        await ctx.send(view=V2Panel("Blacklist globale levée" if exists else "Utilisateur absent de la blacklist",
+            f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) ne sera plus automatiquement banni. Débannissements effectués : **{unbanned}** · Échecs : **{failed}**."))
 
     @commands.command(name="blist")
     @commands.guild_only()
     @permission_level(8)
-    @commands.bot_has_permissions(ban_members=True)
     async def blacklist_list(self, ctx: commands.Context):
-        """Affiche les utilisateurs bannis de ce serveur."""
-        try:
-            entries = [entry async for entry in ctx.guild.bans(limit=None)]
-        except discord.Forbidden:
-            await ctx.send(view=V2Panel("Accès refusé", "Pour afficher les bannissements, le bot doit disposer de la permission Bannir des membres."))
-            return
-        except discord.HTTPException:
-            await ctx.send(view=V2Panel("Erreur", "Je n’ai pas réussi à récupérer la liste des bannissements. Vérifie les permissions du bot et réessaie."))
-            return
-        if not entries:
-            body = "Aucun membre n'est actuellement banni."
-        else:
-            lines = []
-            for entry in entries[:40]:
-                reason = entry.reason or "Aucun motif"
-                lines.append(f"• **{discord.utils.escape_markdown(str(entry.user))}** ({entry.user.id})\n  Motif : {discord.utils.escape_markdown(reason)[:180]}")
-            if len(entries) > 40:
-                lines.append(f"… et {len(entries) - 40} autre(s) bannissement(s).")
-            body = "\n".join(lines)
-        await ctx.send(view=V2Panel(f"Blacklist du serveur ({len(entries)})", body))
-
-    @commands.guild_only()
+        async with self.bot.db.connection.execute("SELECT user_id, added_by, reason, created_at FROM global_bot_blacklist ORDER BY created_at DESC") as cur:
+            entries = await cur.fetchall()
+        lines = [f"**<@{row['user_id']}>** (`{row['user_id']}`) · {discord.utils.escape_markdown(row['reason'])}" for row in entries[:40]]
+        body = "\n".join(lines) if lines else "La blacklist globale est vide."
+        await ctx.send(view=V2Panel(f"Blacklist globale ({len(entries)})", body))
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
+        async with self.bot.db.connection.execute("SELECT reason FROM global_bot_blacklist WHERE user_id=?", (member.id,)) as cur:
+            blacklisted = await cur.fetchone()
+        if blacklisted is not None:
+            if member.guild.owner_id != member.id and not await self.bot.db.is_trusted(member.guild.id, member.id):
+                me = member.guild.me
+                if me and me.guild_permissions.ban_members and member.top_role < me.top_role:
+                    try:
+                        await member.guild.ban(member, reason=f"Blacklist globale automatique : {blacklisted['reason']}", delete_message_seconds=0)
+                    except (discord.Forbidden, discord.HTTPException):
+                        logging.warning("Impossible d’appliquer la blacklist globale à %s sur %s", member.id, member.guild.id)
+            return
         cfg = await self.bot.db.get_protection_settings(member.guild.id)
         if not cfg["anti_raid_enabled"] or member.bot:
             return
