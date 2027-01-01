@@ -885,7 +885,8 @@ class RoleMenuPanel(ui.LayoutView):
         super().__init__(timeout=600)
         self.ctx, self.guild, self.target_id = ctx, ctx.guild, target_id
         self.message = None
-        self.config = config or {"style":"buttons","multiple":True,"mode":"both","options":[],"required_roles":[],"forbidden_roles":[],"embed_title":"Choisis tes rôles","embed_text":"","embed_footer":""}
+        self.config = config or {"style":"buttons","multiple":True,"mode":"both","options":[],"required_roles":[],"forbidden_roles":[],"embed_title":"Choisis tes rôles","embed_text":"","embed_footer":"","channel_id":ctx.channel.id}
+        self.config.setdefault("channel_id", ctx.channel.id)
         self.render()
 
     def can_manage(self, role):
@@ -908,6 +909,31 @@ class RoleMenuPanel(ui.LayoutView):
             lines.append("Aucun rôle n’a encore été ajouté à ce menu. Utilise le bouton ci-dessous pour créer la première option.")
         box.add_item(ui.TextDisplay("\n".join(lines)))
         box.add_item(ui.Separator())
+
+        channels = [ch for ch in self.guild.text_channels if ch.permissions_for(self.guild.me).send_messages][:25]
+        channel_select = ui.Select(
+            placeholder="Salon où publier le menu",
+            options=[
+                discord.SelectOption(
+                    label=f"#{ch.name}"[:100],
+                    value=str(ch.id),
+                    default=int(self.config.get("channel_id", self.ctx.channel.id)) == ch.id
+                )
+                for ch in channels
+            ],
+            min_values=1,
+            max_values=1,
+            disabled=not channels
+        )
+        async def channel_cb(i):
+            self.config["channel_id"] = int(channel_select.values[0])
+            self.render()
+            await i.response.edit_message(view=self)
+        channel_select.callback = channel_cb
+        row = ui.ActionRow()
+        row.add_item(channel_select)
+        box.add_item(row)
+
         row = ui.ActionRow()
         add = ui.Button(label="Ajouter / modifier un rôle", style=discord.ButtonStyle.success)
         cond = ui.Button(label="Conditions", style=discord.ButtonStyle.secondary)
@@ -999,7 +1025,15 @@ class RoleMenuPanel(ui.LayoutView):
             role=self.guild.get_role(int(item["role_id"]))
             if role is None or not self.can_manage(role):
                 await interaction.followup.send("Un rôle est introuvable ou au-dessus du bot. Corrige-le avant publication.",ephemeral=True); return
-        channel=self.ctx.channel
+        channel_id = int(self.config.get("channel_id", self.ctx.channel.id))
+        channel = self.guild.get_channel(channel_id)
+        if not isinstance(channel, discord.TextChannel):
+            await interaction.followup.send("Le salon choisi est introuvable ou n'est pas un salon textuel.", ephemeral=True)
+            return
+        permissions = channel.permissions_for(self.guild.me)
+        if not permissions.send_messages:
+            await interaction.followup.send("Je n'ai pas la permission d'envoyer des messages dans ce salon.", ephemeral=True)
+            return
         message=None
         if self.target_id:
             try: message=await channel.fetch_message(self.target_id)
