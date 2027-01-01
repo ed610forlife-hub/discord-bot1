@@ -28,42 +28,34 @@ class ProfileSettings(commands.Cog):
             "CREATE TABLE IF NOT EXISTS bot_global_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
         )
         async with db.execute(
-            "SELECT value FROM bot_global_settings WHERE key='activity_type'"
-        ) as cur:
-            type_row = await cur.fetchone()
-        async with db.execute(
             "SELECT value FROM bot_global_settings WHERE key='activity_rotation'"
         ) as cur:
             rotation_row = await cur.fetchone()
 
-        if type_row and rotation_row:
+        if rotation_row:
             try:
-                kind_name = type_row["value"]
-                kind = self.activities.get(kind_name)
                 items = json.loads(rotation_row["value"])
-                if kind is not None and isinstance(items, list) and all(
-                    isinstance(item, str) and 0 < len(item) <= 128 for item in items
-                ):
-                    # Retire the old server/user-count activity without affecting other activities.
+                if isinstance(items, list):
                     items = [
                         item for item in items
-                        if item.strip().casefold() != "u.help | 5 serveurs | 372 utilisateurs.".casefold()
+                        if not (
+                            isinstance(item, str)
+                            and item.strip().casefold() == "u.help | 5 serveurs | 372 utilisateurs.".casefold()
+                        )
                     ]
                     if items:
-                        self.bot._crow_activity_type = kind
-                        self.bot._crow_activity_rotation = items
                         await db.execute(
                             "UPDATE bot_global_settings SET value=? WHERE key='activity_rotation'",
                             (json.dumps(items, ensure_ascii=False),)
                         )
                     else:
-                        self.bot._crow_activity_rotation = []
-                        await self.bot.change_presence(activity=None)
                         await db.execute(
                             "DELETE FROM bot_global_settings WHERE key IN ('activity_type', 'activity_rotation')"
                         )
+                        self.bot._crow_activity_rotation = []
+                        await self.bot.change_presence(activity=None)
                     await db.commit()
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, json.JSONDecodeError):
                 pass
 
     def cog_unload(self):
