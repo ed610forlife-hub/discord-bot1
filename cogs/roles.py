@@ -1370,7 +1370,7 @@ class RoleTools(commands.Cog):
     async def unmassiverole(self, ctx: commands.Context, *, roles: str = ""):
         await self._mass_role_command(ctx, roles, "remove")
 
-    @commands.command(name="rolemenu")
+    @commands.command(name="rolemenu", aliases=["editrolemenu"])
     @commands.guild_only()
     @permission_level(3)
     @commands.bot_has_guild_permissions(manage_roles=True, add_reactions=True)
