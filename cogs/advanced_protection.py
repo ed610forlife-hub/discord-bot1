@@ -123,7 +123,7 @@ class AdvancedProtection(commands.Cog):
                 logging.warning("Impossible d’appliquer la blacklist globale à %s sur %s", user.id, guild.id, exc_info=True)
         body = (
             f"**{discord.utils.escape_markdown(str(user))}** (`{user.id}`) est blacklisté globalement. "
-            "Il sera automatiquement banni s’il rejoint un serveur où le bot peut le bannir.\n"
+            "Il sera automatiquement banni s’il rejoint un serveur où le bot est présent.\n"
             f"Motif : {discord.utils.escape_markdown(reason)}"
         )
         if ctx.guild.name in failed_guilds:
