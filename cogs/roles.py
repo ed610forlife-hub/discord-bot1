@@ -1009,17 +1009,22 @@ class RoleMenuPanel(ui.LayoutView):
         role_lines="\n".join(f"{(x.get('emoji')+' ') if x.get('emoji') else ''}**{discord.utils.escape_markdown(x['label'])}**"+(f" — {discord.utils.escape_markdown(x['description'])}" if x.get("description") else "") for x in self.config["options"])
         parts = [part for part in (self.config.get("embed_text", "").strip(), role_lines) if part]
         description = "\n\n".join(parts)
-        embed=discord.Embed(
-            title=(self.config.get("embed_title") or "Sélectionne les rôles que tu souhaites obtenir")[:256],
-            description=description[:4096],
-            colour=discord.Colour.blurple()
-        )
+        # Les menus publiés utilisent eux aussi Components V2, sans embed classique coloré.
+        title = (self.config.get("embed_title") or "Sélectionne les rôles que tu souhaites obtenir")[:256]
+        panel = ui.LayoutView(timeout=None)
+        container = ui.Container()
+        container.add_item(ui.TextDisplay(f"**{discord.utils.escape_markdown(title)}**"))
+        if description:
+            container.add_item(ui.Separator())
+            container.add_item(ui.TextDisplay(description[:4000]))
         if self.config.get("embed_footer"):
-            embed.set_footer(text=self.config["embed_footer"][:2048])
+            container.add_item(ui.Separator())
+            container.add_item(ui.TextDisplay(f"*{discord.utils.escape_markdown(self.config['embed_footer'][:500])}*"))
+        panel.add_item(container)
         if message is None:
-            message=await channel.send(embed=embed)
+            message=await channel.send(view=panel)
         elif self.config["style"] in ("buttons","select"):
-            await message.edit(embed=embed,view=None)
+            await message.edit(content=None, embeds=[], attachments=[], view=panel)
         if self.config["style"]=="reactions":
             emojis=[x.get("emoji") for x in self.config["options"]]
             if any(not x for x in emojis) or len(set(emojis))!=len(emojis):
