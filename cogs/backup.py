@@ -268,6 +268,7 @@ class Backup(commands.Cog):
             "guild_id": guild.id,
             "guild_name": guild.name,
             "guild_settings": {
+                "name": guild.name,
                 "verification_level": guild.verification_level.value,
                 "default_notifications": guild.default_notifications.value,
                 "explicit_content_filter": guild.explicit_content_filter.value,
@@ -451,6 +452,7 @@ class Backup(commands.Cog):
         settings = data.get("guild_settings", {})
         try:
             await guild.edit(
+                name=str(settings.get("name") or guild.name)[:100],
                 verification_level=discord.VerificationLevel(int(settings.get("verification_level", guild.verification_level.value))),
                 default_notifications=discord.NotificationLevel(int(settings.get("default_notifications", guild.default_notifications.value))),
                 explicit_content_filter=discord.ContentFilter(int(settings.get("explicit_content_filter", guild.explicit_content_filter.value))),
@@ -497,7 +499,15 @@ class Backup(commands.Cog):
                 (payload_text,)
             )
             await self.bot.db.connection.commit()
-            await ctx.send(view=BackupPanel(self, ctx, data, "Nouvelle sauvegarde enregistrée."))
+            await ctx.send(view=V2Panel(
+                "Sauvegarde terminée",
+                f"La configuration complète de **{discord.utils.escape_markdown(guild.name)}** a été enregistrée.\n\n"
+                f"**{len(data.get('roles', []))} rôles** · **{len(data.get('categories', []))} catégories** · "
+                f"**{len(data.get('text_channels', []))} salons textuels** · **{len(data.get('voice_channels', []))} salons vocaux**\n\n"
+                "Les couleurs, permissions, hiérarchie, dérogations et paramètres enregistrés sont inclus. "
+                "Les messages et leur historique ne sont pas sauvegardés.\n\n"
+                "Utilise `+backup list` pour gérer ou restaurer cette sauvegarde."
+            ))
             return
 
         if action == "list":
@@ -589,5 +599,3 @@ class Backup(commands.Cog):
             "Les rôles d'intégration et ceux placés au-dessus du bot n'ont pas été modifiés."
         ))
 
-    @commands.command(name="backuprestore")
-    @permission_level(9)
