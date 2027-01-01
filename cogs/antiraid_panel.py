@@ -203,14 +203,13 @@ class BlrankView(discord.ui.View):
             self.add_item(button)
 
 
-class AntiRaidPanel(discord.ui.View):
+class AntiRaidPanel(discord.ui.LayoutView):
     def __init__(self, cog, guild, owner_id, cfg):
         super().__init__(timeout=300)
         self.cog, self.guild, self.owner_id = cog, guild, owner_id
         self.cfg = cfg
         self.message = None
-        self.add_item(ModeSelect(self))
-        self.add_item(PunishmentSelect(self))
+        self.render()
 
     async def interaction_check(self, interaction):
         authorized = await self.cog.bot.is_owner(interaction.user) or await self.cog.bot.db.is_trusted(self.guild.id, interaction.user.id)
@@ -219,112 +218,135 @@ class AntiRaidPanel(discord.ui.View):
             return False
         return True
 
-    def panel_embed(self):
+    def render(self):
+        self.clear_items()
         modes = self.cfg["modes"]
         active = sum(value != "off" for value in modes.values())
-        embed = discord.Embed(
-            title="SECURE • Tableau de bord des protections",
-            description="Surveille les activités inhabituelles et protège ton serveur contre les raids et les actions malveillantes. Chaque modification est enregistrée automatiquement.\n\n"
-                        f"Protections actives : {active}/{len(PROTECTIONS)}  ·  Mode global : {self.cfg.get('master_mode', 'off').upper()}",
-        )
-        lines = []
+        lines = [
+            "**SECURE · Tableau de bord des protections**",
+            "Surveille les activités inhabituelles et protège ton serveur contre les raids et les actions malveillantes.",
+            f"**Protections actives :** {active}/{len(PROTECTIONS)} · **Mode global :** {self.cfg.get('master_mode', 'off').upper()}",
+            "",
+            "**État des protections**",
+        ]
         for key, label in PROTECTIONS.items():
             mode = modes.get(key, "off")
             icon = "🟢" if mode == "on" else "🟠" if mode == "max" else "⚫"
             lines.append(f"{icon} **{label}** · {mode.upper()}")
-        embed.add_field(name="Protections actives", value="\n".join(lines), inline=False)
         thresholds = self.cfg["thresholds"]
-        embed.add_field(
-            name="Seuils de détection",
-            value=(f"Blocage des bannissements : {thresholds['antiban'][0]} action(s) en {thresholds['antiban'][1]} seconde(s)\n"
-                   f"Mentions massives : {thresholds['antieveryone'][0]} action(s) en {thresholds['antieveryone'][1]} seconde(s)\n"
-                   f"Déconnexions : {thresholds['antideco'][0]} action(s) en {thresholds['antideco'][1]} seconde(s)\n"
-                   f"Actions sensibles : {thresholds['antitoken'][0]} action(s) en {thresholds['antitoken'][1]} seconde(s)\n"
-                   f"Âge minimum du compte : {self.cfg.get('creation_limit_days', 0)} jour(s)"),
-            inline=True,
-        )
-        log_channel = f"<#{self.cfg['raid_log_channel']}>" if self.cfg.get("raid_log_channel") else "Non configuré"
-        ping_role = f"<@&{self.cfg['raid_ping_role']}>" if self.cfg.get("raid_ping_role") else "Aucun"
-        embed.add_field(
-            name="Sanctions et notifications",
-            value=(f"Sanction appliquée : {self.cfg['punishments'].get('all', 'kick')}\n"
-                   f"Salon : {log_channel}\nRôle : {ping_role}\n"
-                   f"Verrouillage anti-token : {'activé' if self.cfg.get('token_lock') else 'désactivé'}"),
-            inline=True,
-        )
-        embed.add_field(name="Membres et rôles exemptés", value=f"{len(self.cfg['whitelist_users'])} membre(s) · {len(self.cfg['whitelist_roles'])} rôle(s)", inline=True)
-        embed.add_field(name="Rangs surveillés", value=f"{len(self.cfg['blrank_users'])} membre(s) · {'Tous les rôles' if self.cfg.get('blrank_all') else 'Rôles à risque'}", inline=True)
-        embed.set_footer(text="ON : les exemptions sont respectées · MAX : aucune exemption · OFF : protection désactivée")
-        return embed
+        lines.extend([
+            "",
+            "**Seuils de détection**",
+            f"Antiban : {thresholds['antiban'][0]} action(s) / {thresholds['antiban'][1]}s · Antieveryone : {thresholds['antieveryone'][0]} / {thresholds['antieveryone'][1]}s",
+            f"Antideco : {thresholds['antideco'][0]} / {thresholds['antideco'][1]}s · Antitoken : {thresholds['antitoken'][0]} / {thresholds['antitoken'][1]}s",
+            f"Âge minimum du compte : {self.cfg.get('creation_limit_days', 0)} jour(s)",
+            "",
+            "**Sanctions et notifications**",
+            f"Sanction : {self.cfg['punishments'].get('all', 'kick')} · Salon : <#{self.cfg['raid_log_channel']}> " if self.cfg.get("raid_log_channel") else f"Sanction : {self.cfg['punishments'].get('all', 'kick')} · Salon : non configuré",
+            f"Rôle d'alerte : <@&{self.cfg['raid_ping_role']}>" if self.cfg.get("raid_ping_role") else "Rôle d'alerte : aucun",
+            f"Verrouillage antitoken : {'activé' if self.cfg.get('token_lock') else 'désactivé'}",
+            f"Exemptions : {len(self.cfg['whitelist_users'])} membre(s), {len(self.cfg['whitelist_roles'])} rôle(s)",
+            f"Blacklist de rang : {len(self.cfg['blrank_users'])} membre(s) · {'tous les rôles' if self.cfg.get('blrank_all') else 'rôles à risque'}",
+            "",
+            "*ON : exemptions respectées · MAX : aucune exemption · OFF : désactivé*",
+        ])
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay("\n".join(lines)))
+
+        row = discord.ui.ActionRow()
+        mode_select = ModeSelect(self)
+        punishment_select = PunishmentSelect(self)
+        row.add_item(mode_select)
+        container.add_item(row)
+        row = discord.ui.ActionRow()
+        row.add_item(punishment_select)
+        container.add_item(row)
+
+        def add_button(label, style, callback):
+            button = discord.ui.Button(label=label, style=style)
+            button.callback = callback
+            return button
+
+        row = discord.ui.ActionRow()
+        row.add_item(add_button("Tout activer", discord.ButtonStyle.success, self.all_on))
+        row.add_item(add_button("Mode strict", discord.ButtonStyle.danger, self.all_max))
+        row.add_item(add_button("Tout désactiver", discord.ButtonStyle.secondary, self.all_off))
+        container.add_item(row)
+
+        row = discord.ui.ActionRow()
+        row.add_item(add_button("Sensibilité", discord.ButtonStyle.primary, self.sensitivity))
+        row.add_item(add_button("Whitelist", discord.ButtonStyle.secondary, self.whitelist))
+        row.add_item(add_button("Alertes", discord.ButtonStyle.secondary, self.alerts))
+        container.add_item(row)
+
+        row = discord.ui.ActionRow()
+        row.add_item(add_button("Blacklist de rang", discord.ButtonStyle.secondary, self.blrank))
+        row.add_item(add_button("Verrouillage antitoken", discord.ButtonStyle.danger, self.token_lock))
+        container.add_item(row)
+        self.add_item(container)
 
     async def update(self, interaction):
         await self.cog.save_config(self.guild.id, self.cfg)
-        await interaction.response.edit_message(embed=self.panel_embed(), view=self)
+        self.render()
+        await interaction.response.edit_message(view=self)
 
     async def refresh(self):
         self.cfg = await self.cog.get_config(self.guild.id)
+        self.render()
         if self.message:
-            await self.message.edit(embed=self.panel_embed(), view=self)
+            await self.message.edit(view=self)
 
     async def on_timeout(self):
-        for item in self.children:
-            item.disabled = True
+        for container in self.children:
+            for row in getattr(container, "children", []):
+                for item in getattr(row, "children", []):
+                    if hasattr(item, "disabled"):
+                        item.disabled = True
         if self.message:
             try:
                 await self.message.edit(view=self)
             except discord.HTTPException:
                 pass
 
-    @discord.ui.button(label="Tout activer", style=discord.ButtonStyle.success, row=2)
-    async def all_on(self, interaction, button):
+    async def all_on(self, interaction):
         self.cfg = await self.cog.get_config(self.guild.id)
         self.cfg["master_mode"] = "on"
         self.cfg["modes"] = {key: "on" for key in PROTECTIONS}
         await self.update(interaction)
 
-    @discord.ui.button(label="Mode strict", style=discord.ButtonStyle.danger, row=2)
-    async def all_max(self, interaction, button):
+    async def all_max(self, interaction):
         self.cfg = await self.cog.get_config(self.guild.id)
         self.cfg["master_mode"] = "max"
         self.cfg["modes"] = {key: "max" for key in PROTECTIONS}
         await self.update(interaction)
 
-    @discord.ui.button(label="Tout désactiver", style=discord.ButtonStyle.secondary, row=2)
-    async def all_off(self, interaction, button):
+    async def all_off(self, interaction):
         self.cfg = await self.cog.get_config(self.guild.id)
         self.cfg["master_mode"] = "off"
         self.cfg["modes"] = {key: "off" for key in PROTECTIONS}
         await self.update(interaction)
 
-    @discord.ui.button(label="Sensibilité", style=discord.ButtonStyle.primary, row=3)
-    async def sensitivity(self, interaction, button):
+    async def sensitivity(self, interaction):
         await interaction.response.send_modal(ConfigModal(self))
 
-    @discord.ui.button(label="Whitelist", style=discord.ButtonStyle.secondary, row=3)
-    async def whitelist(self, interaction, button):
+    async def whitelist(self, interaction):
         await interaction.response.send_message("La whitelist laisse passer les membres en mode on. En mode max, elle est ignorée.", view=WhitelistView(self), ephemeral=True)
 
-    @discord.ui.button(label="Alertes", style=discord.ButtonStyle.secondary, row=3)
-    async def alerts(self, interaction, button):
+    async def alerts(self, interaction):
         await interaction.response.send_message("Choisis le salon et le rôle d'alerte.", view=AlertView(self), ephemeral=True)
 
-    @discord.ui.button(label="Blacklist de rang", style=discord.ButtonStyle.secondary, row=4)
-    async def blrank(self, interaction, button):
+    async def blrank(self, interaction):
         await interaction.response.send_message(
             "Sélectionne les membres qui ne doivent pas recevoir de rôles dangereux. Le mode de protection se règle dans la liste des protections.",
             view=BlrankView(self), ephemeral=True
         )
 
-    @discord.ui.button(label="Verrouillage antitoken", style=discord.ButtonStyle.danger, row=4)
-    async def token_lock(self, interaction, button):
+    async def token_lock(self, interaction):
         self.cfg = await self.cog.get_config(self.guild.id)
         self.cfg["token_lock"] = not self.cfg.get("token_lock", False)
         await self.cog.save_config(self.guild.id, self.cfg)
-        await interaction.response.edit_message(
-            content=f"Verrouillage antitoken {'activé' if self.cfg['token_lock'] else 'désactivé'}.",
-            view=None
-        )
-        await self.refresh()
+        self.render()
+        await interaction.response.edit_message(view=self)
 
 
 class AntiRaidPanelCog(commands.Cog):
