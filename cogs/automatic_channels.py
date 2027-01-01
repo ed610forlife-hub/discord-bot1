@@ -21,6 +21,30 @@ class AutomaticChannels(commands.Cog):
         CREATE TABLE IF NOT EXISTS picture_only_channels(guild_id INTEGER NOT NULL,channel_id INTEGER NOT NULL,PRIMARY KEY(guild_id,channel_id));
         CREATE TABLE IF NOT EXISTS sticky_channels(guild_id INTEGER NOT NULL,channel_id INTEGER NOT NULL,message TEXT NOT NULL,message_id INTEGER,inactivity INTEGER NOT NULL DEFAULT 3,max_wait INTEGER NOT NULL DEFAULT 15,PRIMARY KEY(guild_id,channel_id));
         """)
+        # Migrate older auto-reaction tables whose unique key did not include
+        # channel_id. Without this, the same emoji in two channels can collide.
+        async with self.bot.db.connection.execute("PRAGMA table_info(auto_reactions)") as cur:
+            columns = await cur.fetchall()
+        primary_key = [
+            str(row["name"])
+            for row in sorted(columns, key=lambda row: int(row["pk"]))
+            if int(row["pk"]) > 0
+        ]
+        if primary_key != ["guild_id", "channel_id", "emoji"]:
+            column_names = {str(row["name"]) for row in columns}
+            if {"guild_id", "channel_id", "emoji"}.issubset(column_names):
+                await self.bot.db.connection.executescript("""
+                CREATE TABLE auto_reactions_new(
+                    guild_id INTEGER NOT NULL,
+                    channel_id INTEGER NOT NULL,
+                    emoji TEXT NOT NULL,
+                    PRIMARY KEY(guild_id,channel_id,emoji)
+                );
+                INSERT OR IGNORE INTO auto_reactions_new(guild_id,channel_id,emoji)
+                    SELECT guild_id,channel_id,emoji FROM auto_reactions;
+                DROP TABLE auto_reactions;
+                ALTER TABLE auto_reactions_new RENAME TO auto_reactions;
+                """)
         await self.bot.db.connection.commit()
 
     async def rows(self, sql, params=()):
