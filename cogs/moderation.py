@@ -305,7 +305,7 @@ class Moderation(commands.Cog):
             await ctx.send(view=V2Panel("Expulsion impossible", "Discord a refusé l’expulsion. Vérifie les permissions et la hiérarchie du bot."))
             return
         await self._record(ctx, member, "Expulsion", reason)
-        await ctx.send(view=V2Panel("Membre expulsé", f"{member} a été expulsé.\\nMotif : {reason}"))
+        await ctx.send(view=V2Panel("Membre expulsé", f"{member} a été expulsé.\nMotif : {reason}"))
 
     @commands.command(name="ban", usage="@membre [raison] ou [raison] en réponse à un message")
     @permission_level(7)
@@ -367,7 +367,7 @@ class Moderation(commands.Cog):
         await self._record(ctx, member, "Bannissement", reason)
         await ctx.send(view=V2Panel(
             "Membre banni",
-            f"{discord.utils.escape_markdown(str(member))} a été banni.\\nMotif : {discord.utils.escape_markdown(reason)}"
+            f"{discord.utils.escape_markdown(str(member))} a été banni.\nMotif : {discord.utils.escape_markdown(reason)}"
         ))
 
     @commands.command(name="banlist")
