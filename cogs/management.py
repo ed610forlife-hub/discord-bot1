@@ -280,44 +280,44 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
         short_invocation = invocation if len(invocation) <= 75 else invocation[:72].rstrip() + '...'
         aliases = ' · Alias : ' + ', '.join(prefix + alias for alias in command.aliases) if command.aliases else ''
         command_emoji = {
-            "ban": "<:drapeau:1576003456999755818>",
-            "kick": "<:securite:1576003523756425417>",
-            "unban": "<:accueil:1576002927519211641>",
-            "unmute": "<:alerte:1576003431007523046>",
-            "warn": "<:alerte:1576003431007523046>",
-            "unlock": "<:dossier:1576003455015719045>",
-            "bl": "<:alerte:1576003431007523046>",
-            "owner": "<:cloche:1576003442437001387>",
-            "giveaway": "<:cadeau:1576003437055713330>",
-            "reroll": "<:ticket:1576003530051948564>",
-            "set": "<:couronne:1576003445993902161>",
-            "secur": "<:securite:1576003523756425417>",
-            "online": "<:accueil:1576002927519211641>",
-            "mute": "<:cadenas:1576003439027032174>",
-            "partner": "<:communaute:1576003444232290338>",
-            "antispam": "<:feu:1576003464117489865>",
+            "ban": "<:drapeau:1588800908374835283>",
+            "kick": "<:securite:1588802590580277381>",
+            "unban": "<:accueil:1588800883536437248>",
+            "unmute": "<:alerte:1588800885079670835>",
+            "warn": "<:alerte:1588800885079670835>",
+            "unlock": "<:dossier:1588800906160377856>",
+            "bl": "<:alerte:1588800885079670835>",
+            "owner": "<:cloche:1588800896119345152>",
+            "giveaway": "<:cadeau:1588800890423214100>",
+            "reroll": "<:ticket:1588802592819908709>",
+            "set": "<:couronne:1588800899910869153>",
+            "secur": "<:securite:1588802590580277381>",
+            "online": "<:accueil:1588800883536437248>",
+            "mute": "<:cadenas:1588800892050739371>",
+            "partner": "<:communaute:1588800898123956327>",
+            "antispam": "<:feu:1588800911566835724>",
         }
         root_key = command.qualified_name.split(" ")[0].lower()
         emoji = command_emoji.get(root_key)
         if emoji is None:
             category_emoji = {
-                "Modération": "<:drapeau:1576003456999755818>",
-                "Giveaways": "<:cadeau:1576003437055713330>",
-                "Journalisation": "<:cloche:1576003442437001387>",
-                "Protection": "<:securite:1576003523756425417>",
-                "Protection avancée": "<:feu:1576003464117489865>",
-                "Configuration": "<:couronne:1576003445993902161>",
-                "Gestion des rôles": "<:securite:1576003523756425417>",
-                "Communauté": "<:communaute:1576003444232290338>",
-                "Tickets": "<:ticket:1576003530051948564>",
-                "Sauvegardes": "<:dossier:1576003455015719045>",
-                "Utilitaires": "<:accueil:1576002927519211641>",
-                "Gestion du bot": "<:cloche:1576003442437001387>",
-                "Profil et présence": "<:couronne:1576003445993902161>",
-                "Configuration globale": "<:alerte:1576003431007523046>",
-                "Automodération": "<:alerte:1576003431007523046>",
+                "Modération": "<:drapeau:1588800908374835283>",
+                "Giveaways": "<:cadeau:1588800890423214100>",
+                "Journalisation": "<:cloche:1588800896119345152>",
+                "Protection": "<:securite:1588802590580277381>",
+                "Protection avancée": "<:feu:1588800911566835724>",
+                "Configuration": "<:couronne:1588800899910869153>",
+                "Gestion des rôles": "<:securite:1588802590580277381>",
+                "Communauté": "<:communaute:1588800898123956327>",
+                "Tickets": "<:ticket:1588802592819908709>",
+                "Sauvegardes": "<:dossier:1588800906160377856>",
+                "Utilitaires": "<:accueil:1588800883536437248>",
+                "Gestion du bot": "<:cloche:1588800896119345152>",
+                "Profil et présence": "<:couronne:1588800899910869153>",
+                "Configuration globale": "<:alerte:1588800885079670835>",
+                "Automodération": "<:alerte:1588800885079670835>",
             }
-            emoji = category_emoji.get(category, "<:accueil:1576002927519211641>")
+            emoji = category_emoji.get(category, "<:accueil:1588800883536437248>")
         details = f'{emoji} **{prefix}{command.qualified_name}** · {short_description} · `{short_invocation}`{aliases}'
         groups.setdefault(category, []).append(details)
     return [(category, sorted(entries)) for category, entries in groups.items()]
@@ -352,43 +352,43 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         if len(description) > 105:
             description = description[:102].rstrip() + "..."
         command_emoji = {
-            "ban": "<:drapeau:1576003456999755818>",
-            "kick": "<:securite:1576003523756425417>",
-            "unban": "<:accueil:1576002927519211641>",
-            "unmute": "<:alerte:1576003431007523046>",
-            "warn": "<:alerte:1576003431007523046>",
-            "unlock": "<:dossier:1576003455015719045>",
-            "bl": "<:alerte:1576003431007523046>",
-            "owner": "<:cloche:1576003442437001387>",
-            "giveaway": "<:cadeau:1576003437055713330>",
-            "reroll": "<:ticket:1576003530051948564>",
-            "set": "<:couronne:1576003445993902161>",
-            "secur": "<:securite:1576003523756425417>",
-            "online": "<:accueil:1576002927519211641>",
-            "mute": "<:cadenas:1576003439027032174>",
-            "partner": "<:communaute:1576003444232290338>",
-            "antispam": "<:feu:1576003464117489865>",
+            "ban": "<:drapeau:1588800908374835283>",
+            "kick": "<:securite:1588802590580277381>",
+            "unban": "<:accueil:1588800883536437248>",
+            "unmute": "<:alerte:1588800885079670835>",
+            "warn": "<:alerte:1588800885079670835>",
+            "unlock": "<:dossier:1588800906160377856>",
+            "bl": "<:alerte:1588800885079670835>",
+            "owner": "<:cloche:1588800896119345152>",
+            "giveaway": "<:cadeau:1588800890423214100>",
+            "reroll": "<:ticket:1588802592819908709>",
+            "set": "<:couronne:1588800899910869153>",
+            "secur": "<:securite:1588802590580277381>",
+            "online": "<:accueil:1588800883536437248>",
+            "mute": "<:cadenas:1588800892050739371>",
+            "partner": "<:communaute:1588800898123956327>",
+            "antispam": "<:feu:1588800911566835724>",
         }
         emoji = command_emoji.get(root_name.lower())
         if emoji is None:
             if root_name.lower() in {"ticket", "ticketsetup", "ticketclose", "ticketadd", "ticketremove", "ticketrename", "ticketclaim", "tickettranscript"}:
-                emoji = "<:ticket:1576003530051948564>"
+                emoji = "<:ticket:1588802592819908709>"
             elif root_name.lower() in {"role", "addrole", "delrole", "deleterole", "rolecolor", "rolemenu", "rolepanel", "massiverole", "unmassiverole"}:
-                emoji = "<:securite:1576003523756425417>"
+                emoji = "<:securite:1588802590580277381>"
             elif root_name.lower() in {"autoreact", "autothread", "autopublish", "piconly", "sticky", "poll", "suggest", "say"}:
-                emoji = "<:communaute:1576003444232290338>"
+                emoji = "<:communaute:1588800898123956327>"
             elif root_name.lower() in {"backup", "reset", "resetall"}:
-                emoji = "<:dossier:1576003455015719045>"
+                emoji = "<:dossier:1588800906160377856>"
             elif root_name.lower() in {"prefix", "mainprefix", "setprefix", "theme", "alias", "settings", "setserver", "set"}:
-                emoji = "<:couronne:1576003445993902161>"
+                emoji = "<:couronne:1588800899910869153>"
             elif root_name.lower() in {"modlog", "modlogs", "messagelog", "voicelog", "boostlog", "rolelog", "nolog", "autoconfiglog"}:
-                emoji = "<:cloche:1576003442437001387>"
+                emoji = "<:cloche:1588800896119345152>"
             elif root_name.lower() in {"mute", "tempmute", "rolemute", "unmute", "unmuteall", "deafen", "undeafen"}:
-                emoji = "<:cadenas:1576003439027032174>"
+                emoji = "<:cadenas:1588800892050739371>"
             elif root_name.lower() in {"blist", "unbl", "blbot"}:
-                emoji = "<:alerte:1576003431007523046>"
+                emoji = "<:alerte:1588800885079670835>"
             else:
-                emoji = "<:accueil:1576002927519211641>"
+                emoji = "<:accueil:1588800883536437248>"
         groups[required].append(
             f"{emoji} **{prefix}{name}**\\n"
             f"{description}\\n"
