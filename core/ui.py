@@ -120,14 +120,14 @@ class HelpPanel(ui.LayoutView):
         )
         # Zone d'en-tête volontairement conservée à l'identique.
         container.add_item(ui.TextDisplay(
-            f"## {heading}\\n*{subtitle}*\\nPréfixe actuel : `{self.ctx.prefix}`"
+            f"## {heading}\n*{subtitle}*\nPréfixe actuel : `{self.ctx.prefix}`"
         ))
 
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.large))
 
         if self.permission_mode:
             container.add_item(ui.TextDisplay(
-                "<a:warning:1588553742700249178> **À SAVOIR**\\n"
+                "<a:warning:1588553742700249178> **À SAVOIR**\n"
                 "Pour les noms contenant des espaces, utilise des guillemets. "
                 'Exemple : `"Jean Pierre" spam`.'
             ))
@@ -139,17 +139,14 @@ class HelpPanel(ui.LayoutView):
             else "<a:0001S:1588524208722415676>"
         )
         container.add_item(ui.TextDisplay(
-            f"## {category_emoji} {title}\\n"
+            f"## {category_emoji} {title}\n"
             f"-# ◈ CATÉGORIE {self.index + 1:02d}/{len(self.categories):02d}  ·  "
             f"{len(lines)} COMMANDE(S)"
         ))
-        body = "\\n\\n".join(
-            f"<:9970discordmod1:1588781643718725632> {line}"
-            for line in lines
-        )
+        body = "\n\n".join(lines)
         if len(body) > 3600:
-            body = body[:3560].rsplit("\\n\\n", 1)[0] + (
-                "\\n\\n<a:warning:1588553742700249178> *Liste raccourcie pour respecter la limite Discord.*"
+            body = body[:3560].rsplit("\n\n", 1)[0] + (
+                "\n\n<a:warning:1588553742700249178> *Liste raccourcie pour respecter la limite Discord.*"
             )
         container.add_item(ui.TextDisplay(body or "<a:ADno:1588220916247298089> Aucune commande dans cette catégorie."))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.large))
