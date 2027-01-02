@@ -250,7 +250,7 @@ class AntiRaidPanel(discord.ui.LayoutView):
             "",
             "*ON : exemptions respectées · MAX : aucune exemption · OFF : désactivé*",
         ])
-        container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
+        container = discord.ui.Container()
         container.add_item(discord.ui.TextDisplay("\n".join(lines)))
 
         row = discord.ui.ActionRow()
