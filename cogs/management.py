@@ -280,44 +280,44 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
         short_invocation = invocation if len(invocation) <= 75 else invocation[:72].rstrip() + '...'
         aliases = ' · Alias : ' + ', '.join(prefix + alias for alias in command.aliases) if command.aliases else ''
         command_emoji = {
-            "ban": "<:7B_Marteau:1588781635900416192>",
-            "kick": "<:9970discordmod1:1588781643718725632>",
-            "unban": "<a:ADanyes1:1588220908638568550>",
-            "unmute": "<a:ADno:1588220916247298089>",
-            "warn": "<a:warning:1588553742700249178>",
-            "unlock": "<:yes1575207279567835227:1588220918189269002>",
-            "bl": "<a:x_attention:1588781632113090673>",
-            "owner": "<:discord_staff_snoway:1588781628505722952>",
-            "giveaway": "<a:0001S:1588524208722415676>",
-            "reroll": "<a:1529491139055321208:1588781641214730273>",
-            "set": "<a:Crown:1588523536727670877>",
-            "secur": "<:pv_shield:1588781639624818688>",
-            "online": "<a:online:1588781617667637278>",
-            "mute": "<:mute:1588781627008618527>",
-            "partner": "<:partenariats_komaki:1588781637464883284>",
-            "antispam": "<a:alert:1588781633874559017>",
+            "ban": "<:drapeau:1576003456999755818>",
+            "kick": "<:securite:1576003523756425417>",
+            "unban": "<:accueil:1576002927519211641>",
+            "unmute": "<:alerte:1576003431007523046>",
+            "warn": "<:alerte:1576003431007523046>",
+            "unlock": "<:dossier:1576003455015719045>",
+            "bl": "<:alerte:1576003431007523046>",
+            "owner": "<:cloche:1576003442437001387>",
+            "giveaway": "<:cadeau:1576003437055713330>",
+            "reroll": "<:ticket:1576003530051948564>",
+            "set": "<:couronne:1576003445993902161>",
+            "secur": "<:securite:1576003523756425417>",
+            "online": "<:accueil:1576002927519211641>",
+            "mute": "<:cadenas:1576003439027032174>",
+            "partner": "<:communaute:1576003444232290338>",
+            "antispam": "<:feu:1576003464117489865>",
         }
         root_key = command.qualified_name.split(" ")[0].lower()
         emoji = command_emoji.get(root_key)
         if emoji is None:
             category_emoji = {
-                "Modération": "<:7B_Marteau:1588781635900416192>",
-                "Giveaways": "<a:0001S:1588524208722415676>",
-                "Journalisation": "<:discord_staff_snoway:1588781628505722952>",
-                "Protection": "<:pv_shield:1588781639624818688>",
-                "Protection avancée": "<a:alert:1588781633874559017>",
-                "Configuration": "<a:Crown:1588523536727670877>",
-                "Gestion des rôles": "<:9970discordmod1:1588781643718725632>",
-                "Communauté": "<:partenariats_komaki:1588781637464883284>",
-                "Tickets": "<a:1529491139055321208:1588781641214730273>",
-                "Sauvegardes": "<:yes1575207279567835227:1588220918189269002>",
-                "Utilitaires": "<a:online:1588781617667637278>",
-                "Gestion du bot": "<:discord_staff_snoway:1588781628505722952>",
-                "Profil et présence": "<a:Crown:1588523536727670877>",
-                "Configuration globale": "<a:x_attention:1588781632113090673>",
-                "Automodération": "<a:warning:1588553742700249178>",
+                "Modération": "<:drapeau:1576003456999755818>",
+                "Giveaways": "<:cadeau:1576003437055713330>",
+                "Journalisation": "<:cloche:1576003442437001387>",
+                "Protection": "<:securite:1576003523756425417>",
+                "Protection avancée": "<:feu:1576003464117489865>",
+                "Configuration": "<:couronne:1576003445993902161>",
+                "Gestion des rôles": "<:securite:1576003523756425417>",
+                "Communauté": "<:communaute:1576003444232290338>",
+                "Tickets": "<:ticket:1576003530051948564>",
+                "Sauvegardes": "<:dossier:1576003455015719045>",
+                "Utilitaires": "<:accueil:1576002927519211641>",
+                "Gestion du bot": "<:cloche:1576003442437001387>",
+                "Profil et présence": "<:couronne:1576003445993902161>",
+                "Configuration globale": "<:alerte:1576003431007523046>",
+                "Automodération": "<:alerte:1576003431007523046>",
             }
-            emoji = category_emoji.get(category, "<a:ADanyes1:1588220908638568550>")
+            emoji = category_emoji.get(category, "<:accueil:1576002927519211641>")
         details = f'{emoji} **{prefix}{command.qualified_name}** · {short_description} · `{short_invocation}`{aliases}'
         groups.setdefault(category, []).append(details)
     return [(category, sorted(entries)) for category, entries in groups.items()]
@@ -352,43 +352,43 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         if len(description) > 105:
             description = description[:102].rstrip() + "..."
         command_emoji = {
-            "ban": "<:7B_Marteau:1588781635900416192>",
-            "kick": "<:9970discordmod1:1588781643718725632>",
-            "unban": "<a:ADanyes1:1588220908638568550>",
-            "unmute": "<a:ADno:1588220916247298089>",
-            "warn": "<a:warning:1588553742700249178>",
-            "unlock": "<:yes1575207279567835227:1588220918189269002>",
-            "bl": "<a:x_attention:1588781632113090673>",
-            "owner": "<:discord_staff_snoway:1588781628505722952>",
-            "giveaway": "<a:0001S:1588524208722415676>",
-            "reroll": "<a:1529491139055321208:1588781641214730273>",
-            "set": "<a:Crown:1588523536727670877>",
-            "secur": "<:pv_shield:1588781639624818688>",
-            "online": "<a:online:1588781617667637278>",
-            "mute": "<:mute:1588781627008618527>",
-            "partner": "<:partenariats_komaki:1588781637464883284>",
-            "antispam": "<a:alert:1588781633874559017>",
+            "ban": "<:drapeau:1576003456999755818>",
+            "kick": "<:securite:1576003523756425417>",
+            "unban": "<:accueil:1576002927519211641>",
+            "unmute": "<:alerte:1576003431007523046>",
+            "warn": "<:alerte:1576003431007523046>",
+            "unlock": "<:dossier:1576003455015719045>",
+            "bl": "<:alerte:1576003431007523046>",
+            "owner": "<:cloche:1576003442437001387>",
+            "giveaway": "<:cadeau:1576003437055713330>",
+            "reroll": "<:ticket:1576003530051948564>",
+            "set": "<:couronne:1576003445993902161>",
+            "secur": "<:securite:1576003523756425417>",
+            "online": "<:accueil:1576002927519211641>",
+            "mute": "<:cadenas:1576003439027032174>",
+            "partner": "<:communaute:1576003444232290338>",
+            "antispam": "<:feu:1576003464117489865>",
         }
         emoji = command_emoji.get(root_name.lower())
         if emoji is None:
             if root_name.lower() in {"ticket", "ticketsetup", "ticketclose", "ticketadd", "ticketremove", "ticketrename", "ticketclaim", "tickettranscript"}:
-                emoji = "<a:1529491139055321208:1588781641214730273>"
+                emoji = "<:ticket:1576003530051948564>"
             elif root_name.lower() in {"role", "addrole", "delrole", "deleterole", "rolecolor", "rolemenu", "rolepanel", "massiverole", "unmassiverole"}:
-                emoji = "<:9970discordmod1:1588781643718725632>"
+                emoji = "<:securite:1576003523756425417>"
             elif root_name.lower() in {"autoreact", "autothread", "autopublish", "piconly", "sticky", "poll", "suggest", "say"}:
-                emoji = "<:partenariats_komaki:1588781637464883284>"
+                emoji = "<:communaute:1576003444232290338>"
             elif root_name.lower() in {"backup", "reset", "resetall"}:
-                emoji = "<:yes1575207279567835227:1588220918189269002>"
+                emoji = "<:dossier:1576003455015719045>"
             elif root_name.lower() in {"prefix", "mainprefix", "setprefix", "theme", "alias", "settings", "setserver", "set"}:
-                emoji = "<a:Crown:1588523536727670877>"
+                emoji = "<:couronne:1576003445993902161>"
             elif root_name.lower() in {"modlog", "modlogs", "messagelog", "voicelog", "boostlog", "rolelog", "nolog", "autoconfiglog"}:
-                emoji = "<:discord_staff_snoway:1588781628505722952>"
+                emoji = "<:cloche:1576003442437001387>"
             elif root_name.lower() in {"mute", "tempmute", "rolemute", "unmute", "unmuteall", "deafen", "undeafen"}:
-                emoji = "<:mute:1588781627008618527>"
+                emoji = "<:cadenas:1576003439027032174>"
             elif root_name.lower() in {"blist", "unbl", "blbot"}:
-                emoji = "<a:x_attention:1588781632113090673>"
+                emoji = "<:alerte:1576003431007523046>"
             else:
-                emoji = "<a:online:1588781617667637278>"
+                emoji = "<:accueil:1576002927519211641>"
         groups[required].append(
             f"{emoji} **{prefix}{name}**\\n"
             f"{description}\\n"
