@@ -345,7 +345,7 @@ class RolePanel(ui.LayoutView):
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(
             f"**Membre ciblé :** {self.selected_member.mention if self.selected_member else 'Choisis un membre ci-dessus'}\n"
-            f"**Rôle sélectionné :** {self.selected_role.mention if self.selected_role else 'Choisis un rôle ci-dessous'}"
+            f"**Rôle :** {self.selected_role.mention if self.selected_role else 'Non sélectionné'}"
         ))
         row = ui.ActionRow()
         member_select = ui.UserSelect(placeholder="Sélectionner le membre à gérer")
