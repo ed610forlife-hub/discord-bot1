@@ -57,7 +57,7 @@ class BackupPanel(discord.ui.LayoutView):
         container.add_item(discord.ui.Separator())
         intro = (
             "Une sauvegarde centrale est disponible pour ce serveur.\n"
-            "Sélectionne-la pour consulter son contenu, puis choisis de la restaurer, de la renommer ou de la supprimer."
+            "Sélectionne-la pour afficher les détails et choisir une action."
         )
         if notice:
             intro = f"**{discord.utils.escape_markdown(notice)}**\n\n" + intro
