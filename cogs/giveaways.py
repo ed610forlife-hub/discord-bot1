@@ -628,7 +628,7 @@ class Giveaways(commands.Cog):
             await channel.send(f"Le giveaway **{giveaway['prize']}** est terminé : aucune participation.")
         try:
             embed = message.embeds[0]
-            embed.title = f"Tirage terminé : {giveaway['prize']}"
+            embed.title = f"<:cadeau:1576003437055713330> Tirage terminé : {giveaway['prize']}"
             embed.colour = discord.Colour.default()
             embed.add_field(name="Membre(s) gagnant(s)", value=", ".join(f"<@{uid}>" for uid in winners) if winners else "Aucun gagnant n’a été tiré : aucune participation valide.", inline=False)
             await message.edit(embed=embed, view=None)
