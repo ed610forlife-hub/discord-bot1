@@ -351,7 +351,30 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         description = " ".join(description.strip().split())
         if len(description) > 105:
             description = description[:102].rstrip() + "..."
-        groups[required].append(f"**{prefix}{name}**\n{description}\n`{invocation}`")
+        permission_emojis = [
+            "<:7B_Marteau:1588781635900416192>",
+            "<:9970discordmod1:1588781643718725632>",
+            "<a:ADanyes1:1588220908638568550>",
+            "<a:ADno:1588220916247298089>",
+            "<a:warning:1588553742700249178>",
+            "<:yes1575207279567835227:1588220918189269002>",
+            "<a:x_attention:1588781632113090673>",
+            "<:discord_staff_snoway:1588781628505722952>",
+            "<a:0001S:1588524208722415676>",
+            "<a:1529491139055321208:1588781641214730273>",
+            "<a:Crown:1588523536727670877>",
+            "<:pv_shield:1588781639624818688>",
+            "<a:online:1588781617667637278>",
+            "<:mute:1588781627008618527>",
+            "<:partenariats_komaki:1588781637464883284>",
+            "<a:alert:1588781633874559017>",
+        ]
+        permission_emoji = permission_emojis[(required - 1) % len(permission_emojis)]
+        groups[required].append(
+            f"{permission_emoji} **{prefix}{name}**\\n"
+            f"{description}\\n"
+            f"`{invocation}`"
+        )
 
     # Répartit toutes les commandes sur quinze pages maximum au total.
     active_groups = [
