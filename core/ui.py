@@ -156,36 +156,7 @@ class HelpPanel(ui.LayoutView):
             f"PAGE {self.index + 1}/{len(self.categories)}"
         ))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
-        container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
-        container.add_item(ui.TextDisplay(
-            "### ◈ SIGNALÉTIQUE DU CENTRE"
-        ))
-        container.add_item(ui.TextDisplay(
-            "<:7B_Marteau:1588781635900416192> **MODÉRATION**  ·  "
-            "<:9970discordmod1:1588781643718725632> Staff  ·  "
-            "<:mute:1588781627008618527> Restriction"
-        ))
-        container.add_item(ui.TextDisplay(
-            "<a:ADanyes1:1588220908638568550> **VALIDATION**  ·  "
-            "<:yes1575207279567835227:1588220918189269002> Confirmé  ·  "
-            "<a:ADno:1588220916247298089> Refusé  ·  "
-            "<a:x_attention:1588781632113090673> Attention"
-        ))
-        container.add_item(ui.TextDisplay(
-            "<a:warning:1588553742700249178> **SÉCURITÉ**  ·  "
-            "<:discord_staff_snoway:1588781628505722952> Équipe  ·  "
-            "<a:0001S:1588524208722415676> Système"
-        ))
-        container.add_item(ui.TextDisplay(
-            "<a:1529491139055321208:1588781641214730273> **ADMINISTRATION**  ·  "
-            "<a:Crown:1588523536727670877> Direction  ·  "
-            "<:pv_shield:1588781639624818688> Protection"
-        ))
-        container.add_item(ui.TextDisplay(
-            "<a:online:1588781617667637278> **ÉTAT**  ·  "
-            "<:partenariats_komaki:1588781637464883284> Partenariats  ·  "
-            "<a:alert:1588781633874559017> Alerte"
-        ))
+
 
         options = [
             discord.SelectOption(label=category[:100], value=str(index), default=index == self.index)
