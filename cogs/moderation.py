@@ -35,7 +35,7 @@ class BanListView(discord.ui.LayoutView):
                 reason = reason[:157] + "..."
             lines.append(f"**{index}. {discord.utils.escape_markdown(str(entry.user))}** · `{entry.user.id}`\nMotif : {discord.utils.escape_markdown(reason)}")
         body = "\n\n".join(lines) if lines else "Aucun utilisateur ne figure actuellement dans la liste des bannissements."
-        container = discord.ui.Container()
+        container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(discord.ui.TextDisplay("**Bannissements du serveur**"))
         container.add_item(discord.ui.Separator())
         container.add_item(discord.ui.TextDisplay(f"**Total : {len(self.entries)}**\n\n{body}\n\nPage {self.page + 1}/{total_pages}"))
