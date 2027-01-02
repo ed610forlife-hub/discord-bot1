@@ -5,8 +5,6 @@ from discord import ui
 from discord.ext import commands
 
 
-
-
 def _polish_panel_text(value: str) -> str:
     """Rend les formulations courtes plus naturelles dans tous les panneaux V2."""
     text = str(value)
@@ -76,7 +74,7 @@ class V2Panel(ui.LayoutView):
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.large))
         container.add_item(ui.TextDisplay(_polish_panel_text(body)))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
-        container.add_item(ui.TextDisplay("-# CROWBOTS  •  Centre de gestion"))
+        container.add_item(ui.TextDisplay("-# ANGELBOTS  •  Centre de gestion"))
         self.add_item(container)
 
 
@@ -128,7 +126,7 @@ class HelpPanel(ui.LayoutView):
         if self.permission_mode:
             container.add_item(ui.TextDisplay(
                 "*Pour les noms contenant des espaces, utilise des guillemets. "
-                "Exemple : `\"Jean Pierre\" spam`.*"
+                "Exemple : `\\"Jean Pierre\\" spam`.*"
             ))
             container.add_item(ui.Separator())
 
