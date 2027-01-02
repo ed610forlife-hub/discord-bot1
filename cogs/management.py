@@ -568,6 +568,33 @@ class Management(commands.Cog):
         await db.commit()
         await ctx.send(view=V2Panel("Niveaux transférés", f"C’est fait : **{changed} commande(s)** ont été déplacées du niveau **{old}** vers le niveau **{new_level}**."))
 
+    @commands.command(name="owner")
+    async def owner(self, ctx: commands.Context, member: discord.User | None = None):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut gérer les Owners du bot."))
+            return
+        if member is None:
+            owner_ids = await self.bot.db.list_trusted(0)
+            body = "\n".join(f"• <@{user_id}> · `{user_id}`" for user_id in owner_ids) or "Aucun Owner secondaire n’est enregistré."
+            await ctx.send(view=V2Panel("Owners du bot", body))
+            return
+        if await self.bot.db.is_trusted(0, member.id):
+            await ctx.send(view=V2Panel("Déjà Owner", f"{member.mention} possède déjà le rang Owner. Aucun changement n’a été effectué."))
+            return
+        await self.bot.db.trust_user(0, member.id, ctx.author.id)
+        await ctx.send(view=V2Panel("Owner ajouté", f"{member.mention} possède maintenant le rang Owner sur tous les serveurs du bot."))
+
+    @commands.command(name="unowner")
+    async def unowner(self, ctx: commands.Context, member: discord.User):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send(view=V2Panel("Accès refusé", "Seul le Buyer peut gérer les Owners du bot."))
+            return
+        if not await self.bot.db.is_trusted(0, member.id):
+            await ctx.send(view=V2Panel("Pas Owner", f"{member.mention} ne possède pas le rang Owner. Aucun changement n’a été effectué."))
+            return
+        await self.bot.db.untrust_user(0, member.id)
+        await ctx.send(view=V2Panel("Owner retiré", f"Le rang Owner a été retiré à {member.mention}."))
+
     @commands.command(name="blbot")
     @commands.guild_only()
     async def blbot(self, ctx, action: str | None = None, member: discord.Member | None = None):
