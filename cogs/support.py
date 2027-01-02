@@ -107,8 +107,8 @@ class SupportPanel(discord.ui.LayoutView):
             f"**Statut strict (aucun autre texte) :** {'Oui' if settings.get('exact_status') else 'Non'}\n\n"
             f"**Textes acceptés**\n{phrases_text}\n\n**Rôles interdits :** {forbidden_text}"
         )
-        container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
-        container.add_item(discord.ui.TextDisplay("# Rôles de soutien"))
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay("**Paramètres des rôles de soutien**\nDéfinis ici les rôles qui donnent accès aux avantages et aux espaces réservés aux soutiens du serveur."))
         container.add_item(discord.ui.Separator())
         container.add_item(discord.ui.TextDisplay(body))
         container.add_item(discord.ui.Separator())
