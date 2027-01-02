@@ -144,6 +144,7 @@ class HelpPanel(ui.LayoutView):
             f"{len(lines)} COMMANDE(S)"
         ))
         body = "\n\n".join(lines)
+        body = body.replace("\\n", "\n")
         if len(body) > 3600:
             body = body[:3560].rsplit("\n\n", 1)[0] + (
                 "\n\n<a:warning:1588553742700249178> *Liste raccourcie pour respecter la limite Discord.*"
