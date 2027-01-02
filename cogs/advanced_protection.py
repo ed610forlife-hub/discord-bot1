@@ -49,32 +49,49 @@ class AdvancedProtection(commands.Cog):
 
     @commands.command(name="owner")
     @commands.guild_only()
-    async def owner(self, ctx: commands.Context, member: discord.Member | None = None):
+    async def owner(self, ctx: commands.Context, member_id: str | None = None):
         if not await self.bot.is_owner(ctx.author):
             await ctx.send(view=V2Panel("Accès refusé", "La gestion des Owners est réservée au Buyer. Seul le Buyer peut modifier cette liste."))
             return
-        if member is None:
+        if member_id is None:
             ids = await self.bot.db.list_trusted(ctx.guild.id)
             body = "\n".join(f"• <@{uid}> ({uid})" for uid in ids) if ids else "Aucun Owner configuré."
             await ctx.send(view=V2Panel("Owners du bot", body))
             return
-        if await self.bot.db.is_trusted(ctx.guild.id, member.id):
-            await ctx.send(view=V2Panel("Déjà Owner", f"{member.mention} possède déjà le rang Owner. Aucun changement n’a été effectué."))
+        raw_id = member_id.strip().strip("<@!>")
+        if not raw_id.isdigit():
+            await ctx.send(view=V2Panel("ID invalide", "Utilise une mention ou un identifiant Discord valide."))
             return
-        if await self.bot.is_owner(member):
-            await ctx.send(view=V2Panel("Owner principal", f"{member.mention} est le Buyer, il possède déjà tous les droits."))
+        user_id = int(raw_id)
+        mention = f"<@{user_id}>"
+        if await self.bot.db.is_trusted(ctx.guild.id, user_id):
+            await ctx.send(view=V2Panel("Déjà Owner", f"{mention} possède déjà le rang Owner. Aucun changement n’a été effectué."))
             return
-        await self.bot.db.trust_user(ctx.guild.id, member.id, ctx.author.id)
-        await ctx.send(view=V2Panel("Owner ajouté", f"{member.mention} dispose maintenant du rang Owner et des accès associés au niveau Trust."))
+        user = self.bot.get_user(user_id)
+        if user is None:
+            try:
+                user = await self.bot.fetch_user(user_id)
+            except (discord.NotFound, discord.HTTPException):
+                user = None
+        if user is not None and await self.bot.is_owner(user):
+            await ctx.send(view=V2Panel("Owner principal", f"{mention} est le Buyer, il possède déjà tous les droits."))
+            return
+        await self.bot.db.trust_user(ctx.guild.id, user_id, ctx.author.id)
+        await ctx.send(view=V2Panel("Owner ajouté", f"{mention} dispose maintenant du rang Owner et des accès associés au niveau Trust."))
 
     @commands.command(name="unowner")
     @commands.guild_only()
-    async def unowner(self, ctx: commands.Context, member: discord.Member):
+    async def unowner(self, ctx: commands.Context, member_id: str):
         if not await self.bot.is_owner(ctx.author):
             await ctx.send(view=V2Panel("Accès refusé", "La gestion des Owners est réservée au Buyer. Seul le Buyer peut modifier cette liste."))
             return
-        removed = await self.bot.db.untrust_user(ctx.guild.id, member.id)
-        await ctx.send(view=V2Panel("Owner retiré" if removed else "Introuvable", f"Le rang Owner de {member.mention} a été retiré."))
+        raw_id = member_id.strip().strip("<@!>")
+        if not raw_id.isdigit():
+            await ctx.send(view=V2Panel("ID invalide", "Utilise une mention ou un identifiant Discord valide."))
+            return
+        user_id = int(raw_id)
+        removed = await self.bot.db.untrust_user(ctx.guild.id, user_id)
+        await ctx.send(view=V2Panel("Owner retiré" if removed else "Introuvable", f"Le rang Owner de <@{user_id}> a été retiré."))
 
     @commands.command(name="bl", usage="@id [raison]")
     @commands.guild_only()
