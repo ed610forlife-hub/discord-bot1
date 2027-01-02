@@ -507,47 +507,21 @@ class Moderation(commands.Cog):
             except discord.HTTPException:
                 pass
 
-            # Recherche dans les 1 000 messages les plus récents.
-            matched_messages = []
-            async for message in ctx.channel.history(limit=1000, oldest_first=False):
-                if message.id == ctx.message.id:
-                    continue
-                if member is not None and message.author.id != member.id:
-                    continue
-                matched_messages.append(message)
-                if len(matched_messages) >= amount:
-                    break
+            # Nettoyage direct via l'API purge de Discord, sans parcourir 1 000 messages par défaut.
+            # La limite porte sur les messages examinés : en mode membre, seuls les messages
+            # de cette personne sont supprimés parmi les messages récents examinés.
+            def matches_target(message: discord.Message) -> bool:
+                return message.id != ctx.message.id and (
+                    member is None or message.author.id == member.id
+                )
 
-            deleted_count = 0
-            if matched_messages:
-                cutoff = discord.utils.utcnow() - timedelta(days=14)
-                recent = [m for m in matched_messages if m.created_at > cutoff]
-                old = [m for m in matched_messages if m.created_at <= cutoff]
-
-                for offset in range(0, len(recent), 100):
-                    batch = recent[offset:offset + 100]
-                    if len(batch) == 1:
-                        await batch[0].delete()
-                        deleted_count += 1
-                    elif batch:
-                        await ctx.channel.delete_messages(batch)
-                        deleted_count += len(batch)
-
-                if old:
-                    # Discord interdit le bulk-delete des messages de plus de 14 jours.
-                    # Suppressions individuelles avec concurrence limitée.
-                    semaphore = asyncio.Semaphore(5)
-
-                    async def delete_old(message: discord.Message) -> bool:
-                        async with semaphore:
-                            try:
-                                await message.delete()
-                                return True
-                            except discord.NotFound:
-                                return False
-
-                    results = await asyncio.gather(*(delete_old(message) for message in old))
-                    deleted_count += sum(results)
+            deleted_messages = await ctx.channel.purge(
+                limit=amount,
+                check=matches_target,
+                bulk=True,
+                reason=f"Clear demandé par {ctx.author} ({ctx.author.id})"
+            )
+            deleted_count = len(deleted_messages)
 
             target_label = f" de **{discord.utils.escape_markdown(member.display_name)}**" if member else ""
             elapsed = max(0.0, monotonic() - started_at)
