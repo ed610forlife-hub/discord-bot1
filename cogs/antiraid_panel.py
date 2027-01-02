@@ -426,7 +426,7 @@ class AntiRaidPanelCog(commands.Cog):
         if channel is None:
             return
         embed = discord.Embed(
-            title=f"<:feu:1576003464117489865> {title}",
+            title=f"<:feu:1588800911566835724> {title}",
             description=description,
         )
         try:
