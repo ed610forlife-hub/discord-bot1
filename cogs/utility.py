@@ -44,9 +44,8 @@ async def make_accessible_help_categories(bot: commands.Bot, ctx: commands.Conte
         description = " ".join(description.strip().split())
         if len(description) > 90:
             description = description[:87].rstrip() + "..."
-        aliases = " · Alias : " + ", ".join(ctx.prefix + alias for alias in command.aliases) if command.aliases else ""
         groups.setdefault(category, []).append(
-            f"**{ctx.prefix}{command.qualified_name}** · {description} · `{invocation}`{aliases}"
+            f"`{invocation}`\\n{description}"
         )
     return [(category, sorted(entries)) for category, entries in groups.items()]
 
