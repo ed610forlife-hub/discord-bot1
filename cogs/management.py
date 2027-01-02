@@ -318,7 +318,7 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
                 "Automodération": "<:alerte:1588800885079670835>",
             }
             emoji = category_emoji.get(category, "<:accueil:1588800883536437248>")
-        details = f'{emoji} **{prefix}{command.qualified_name}** · {short_description} · `{short_invocation}`{aliases}'
+        details = f'{emoji} `{short_invocation}`{aliases}\n{short_description}'
         groups.setdefault(category, []).append(details)
     return [(category, sorted(entries)) for category, entries in groups.items()]
 
@@ -390,9 +390,8 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
             else:
                 emoji = "<:accueil:1588800883536437248>"
         groups[required].append(
-            f"{emoji} **{prefix}{name}**\\n"
-            f"{description}\\n"
-            f"`{invocation}`"
+            f"{emoji} `{invocation}`\\n"
+            f"{description}"
         )
 
     # Répartit toutes les commandes sur quinze pages maximum au total.
