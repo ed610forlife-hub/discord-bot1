@@ -107,7 +107,7 @@ class PunishPanel(discord.ui.LayoutView):
             duration = f" · durée {row['duration_seconds']}s" if row["duration_seconds"] else ""
             lines.append(f"**{i}.** {row['threshold']} strike(s) en {row['window_seconds']}s → **{row['action']}**{duration}")
         body = "\n".join(lines) if lines else "Aucune règle de sanction automatique n’est enregistrée. Utilise le bouton Ajouter une règle ou choisis un préréglage pour commencer."
-        container = discord.ui.Container()
+        container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(discord.ui.TextDisplay("**Règles de sanctions automatiques du serveur**"))
         container.add_item(discord.ui.Separator())
         container.add_item(discord.ui.TextDisplay(body))
@@ -182,7 +182,7 @@ class NsfwPanel(discord.ui.LayoutView):
         action = await self.cog.get(gid, "antinsfw_action", "delete")
         labels = {"delete":"Suppression seule", "warn":"Suppression + avertissement", "mute":"Suppression + mute 10 min"}
         body = f"Liens explicites : **{'Bloqués' if links else 'Autorisés'}**\nImages et vidéos : **{'Bloquées' if media else 'Autorisées'}**\nAction appliquée : **{labels.get(action, 'Suppression seule')}**\n\nÀ noter : lorsque le filtre des médias est activé, il bloque toutes les images et vidéos, pas uniquement les contenus explicites."
-        box = discord.ui.Container()
+        box = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         box.add_item(discord.ui.TextDisplay("**Réglages du filtre de contenus explicites**"))
         box.add_item(discord.ui.Separator())
         box.add_item(discord.ui.TextDisplay(body))
