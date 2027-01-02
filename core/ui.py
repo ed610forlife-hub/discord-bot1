@@ -74,52 +74,52 @@ def _panel_emoji(title: str, body: str = "") -> str:
     value = f"{title} {body[:180]}".casefold()
     # Les états priment sur le thème pour rendre les retours immédiatement lisibles.
     if any(word in value for word in ("erreur", "échoué", "échec", "introuvable", "invalide", "refusé", "impossible", "manquant")):
-        return "<:alerte:1576003431007523046>"
+        return "<:alerte:1588800885079670835>"
     if any(word in value for word in ("terminé", "réussi", "enregistré", "envoyé", "créé", "activé", "désactivé", "restauré", "supprimé")):
-        return "<:accueil:1576002927519211641>"
+        return "<:accueil:1588800883536437248>"
     if any(word in value for word in ("anti-raid", "antiraid", "raid", "protection", "sécurité", "antibot", "antiban", "antiwebhook", "antichannel", "antirole")):
-        return "<:feu:1576003464117489865>"
+        return "<:feu:1588800911566835724>"
     if any(word in value for word in ("blacklist", "liste noire", "verrou", "lock", "unlock", "cadenas", "sanction")):
-        return "<:cadenas:1576003439027032174>"
+        return "<:cadenas:1588800892050739371>"
     if any(word in value for word in ("ban", "kick", "warn", "mute", "modération", "expulsion", "bannissement", "débannissement")):
-        return "<:drapeau:1576003456999755818>"
+        return "<:drapeau:1588800908374835283>"
     if any(word in value for word in ("giveaway", "tirage", "gagnant", "participant", "cadeau")):
-        return "<:cadeau:1576003437055713330>"
+        return "<:cadeau:1588800890423214100>"
     if any(word in value for word in ("ticket", "support", "assistance")):
-        return "<:ticket:1576003530051948564>"
+        return "<:ticket:1588802592819908709>"
     if any(word in value for word in ("backup", "sauvegarde", "restauration", "archive")):
-        return "<:dossier:1576003455015719045>"
+        return "<:dossier:1588800906160377856>"
     if any(word in value for word in ("journal", "log", "historique", "notification", "alerte")):
-        return "<:cloche:1576003442437001387>"
+        return "<:cloche:1588800896119345152>"
     if any(word in value for word in ("rôle", "role", "permission", "hiérarchie")):
-        return "<:securite:1576003523756425417>"
+        return "<:securite:1588802590580277381>"
     if any(word in value for word in ("configuration", "paramètre", "réglage", "préfixe", "setup")):
-        return "<:parametres:1576003487265980416>"
+        return "<:parametres:1588802589296693258>"
     if any(word in value for word in ("annonce", "sondage", "suggestion", "message", "discussion", "chat")):
-        return "<:discussion:1576003450792181830>"
+        return "<:discussion:1588800903769489408>"
     if any(word in value for word in ("communauté", "bienvenue", "membre", "partenaire", "serveur")):
-        return "<:communaute:1576003444232290338>"
+        return "<:communaute:1588800898123956327>"
     if any(word in value for word in ("statistique", "compteur", "nombre", "classement", "top")):
-        return "<:statistiques:1576003527724245153>"
+        return "<:statistiques:1588802594615197728>"
     if any(word in value for word in ("recherche", "résultat", "trouver", "chercher", "snipe")):
         return "<:recherche:1576003504416366683>"
     if any(word in value for word in ("date", "calendrier", "durée", "programm", "rappel")):
-        return "<:calendrier:1576003440688111656>"
+        return "<:calendrier:1588800894080651355>"
     if any(word in value for word in ("vocal", "voix", "micro")):
-        return "<:micro:1576003479292350496>"
+        return "<:micro:1588802598717358112>"
     if any(word in value for word in ("privé", "mp", "mail", "email", "envoyer")):
-        return "<:mail:1576003475739901992>"
+        return "<:mail:1588802600936149032>"
     if any(word in value for word in ("owner", "propriétaire", "administrateur", "couronne")):
-        return "<:couronne:1576003445993902161>"
+        return "<:couronne:1588800899910869153>"
     if any(word in value for word in ("premium", "premium", "boost", "diamant")):
         return "<:diamant:1576003448153837750>"
     if any(word in value for word in ("bot", "latence", "inviter", "information")):
-        return "<:bot:1576003434770071623>"
+        return "<:bot:1588800888867131414>"
     if any(word in value for word in ("automatique", "automod", "rapide", "outil", "utilitaire")):
-        return "<:eclair:1576003458748649542>"
+        return "<:eclair:1588800910145097869>"
     if any(word in value for word in ("annonce", "publication")):
-        return "<:annonce:1576003432865861924>"
-    return "<:accueil:1576002927519211641>"
+        return "<:annonce:1588800886509928571>"
+    return "<:accueil:1588800883536437248>"
 
 
 class V2Panel(ui.LayoutView):
@@ -136,7 +136,7 @@ class PermissionsPanel(ui.LayoutView):
     def __init__(self, guild: discord.Guild, role_levels: dict[int, list[int]]):
         super().__init__(timeout=180)
         container = ui.Container()
-        container.add_item(ui.TextDisplay("**<:securite:1576003523756425417> Niveaux d’accès**"))
+        container.add_item(ui.TextDisplay("**<:securite:1588802590580277381> Niveaux d’accès**"))
         container.add_item(ui.TextDisplay("Chaque niveau correspond à un accès du bot. Les rôles affichés ici disposent du niveau indiqué."))
         for level in range(1, 10):
             container.add_item(ui.Separator())
@@ -181,34 +181,34 @@ class HelpPanel(ui.LayoutView):
 
         if self.permission_mode:
             container.add_item(ui.TextDisplay(
-                "<:alerte:1576003431007523046> **À SAVOIR**\n"
+                "<:alerte:1588800885079670835> **À SAVOIR**\n"
                 "Pour les noms contenant des espaces, utilise des guillemets. "
                 'Exemple : `"Jean Pierre" spam`.'
             ))
             container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
 
         category_emojis = {
-            "Modération": "<:drapeau:1576003456999755818>",
-            "Giveaways": "<:cadeau:1576003437055713330>",
-            "Journalisation": "<:cloche:1576003442437001387>",
-            "Protection": "<:securite:1576003523756425417>",
-            "Protection avancée": "<:feu:1576003464117489865>",
-            "Configuration": "<:couronne:1576003445993902161>",
-            "Gestion des rôles": "<:securite:1576003523756425417>",
-            "Communauté": "<:communaute:1576003444232290338>",
-            "Tickets": "<:ticket:1576003530051948564>",
-            "Sauvegardes": "<:dossier:1576003455015719045>",
-            "Utilitaires": "<:accueil:1576002927519211641>",
-            "Gestion du bot": "<:cloche:1576003442437001387>",
-            "Profil et présence": "<:couronne:1576003445993902161>",
-            "Configuration globale": "<:alerte:1576003431007523046>",
-            "Automodération": "<:alerte:1576003431007523046>",
-            "Assistant IA": "<:cloche:1576003442437001387>",
+            "Modération": "<:drapeau:1588800908374835283>",
+            "Giveaways": "<:cadeau:1588800890423214100>",
+            "Journalisation": "<:cloche:1588800896119345152>",
+            "Protection": "<:securite:1588802590580277381>",
+            "Protection avancée": "<:feu:1588800911566835724>",
+            "Configuration": "<:couronne:1588800899910869153>",
+            "Gestion des rôles": "<:securite:1588802590580277381>",
+            "Communauté": "<:communaute:1588800898123956327>",
+            "Tickets": "<:ticket:1588802592819908709>",
+            "Sauvegardes": "<:dossier:1588800906160377856>",
+            "Utilitaires": "<:accueil:1588800883536437248>",
+            "Gestion du bot": "<:cloche:1588800896119345152>",
+            "Profil et présence": "<:couronne:1588800899910869153>",
+            "Configuration globale": "<:alerte:1588800885079670835>",
+            "Automodération": "<:alerte:1588800885079670835>",
+            "Assistant IA": "<:cloche:1588800896119345152>",
         }
         category_emoji = (
-            "<:securite:1576003523756425417>"
+            "<:securite:1588802590580277381>"
             if self.permission_mode
-            else category_emojis.get(title, "<:accueil:1576002927519211641>")
+            else category_emojis.get(title, "<:accueil:1588800883536437248>")
         )
         container.add_item(ui.TextDisplay(
             f"## {category_emoji} {title}\n"
@@ -219,12 +219,12 @@ class HelpPanel(ui.LayoutView):
         body = body.replace("\\n", "\n")
         if len(body) > 3600:
             body = body[:3560].rsplit("\n\n", 1)[0] + (
-                "\n\n<:alerte:1576003431007523046> *Liste raccourcie pour respecter la limite Discord.*"
+                "\n\n<:alerte:1588800885079670835> *Liste raccourcie pour respecter la limite Discord.*"
             )
-        container.add_item(ui.TextDisplay(body or "<:alerte:1576003431007523046> Aucune commande dans cette catégorie."))
+        container.add_item(ui.TextDisplay(body or "<:alerte:1588800885079670835> Aucune commande dans cette catégorie."))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.large))
         container.add_item(ui.TextDisplay(
-            f"-# <:accueil:1576002927519211641> NAVIGATION ACTIVE  ·  "
+            f"-# <:accueil:1588800883536437248> NAVIGATION ACTIVE  ·  "
             f"PAGE {self.index + 1}/{len(self.categories)}"
         ))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
