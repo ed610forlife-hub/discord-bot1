@@ -181,34 +181,34 @@ class HelpPanel(ui.LayoutView):
 
         if self.permission_mode:
             container.add_item(ui.TextDisplay(
-                "<a:warning:1588553742700249178> **À SAVOIR**\n"
+                "<:alerte:1576003431007523046> **À SAVOIR**\n"
                 "Pour les noms contenant des espaces, utilise des guillemets. "
                 'Exemple : `"Jean Pierre" spam`.'
             ))
             container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
 
         category_emojis = {
-            "Modération": "<:7B_Marteau:1588781635900416192>",
-            "Giveaways": "<a:0001S:1588524208722415676>",
-            "Journalisation": "<:discord_staff_snoway:1588781628505722952>",
-            "Protection": "<:pv_shield:1588781639624818688>",
-            "Protection avancée": "<a:alert:1588781633874559017>",
-            "Configuration": "<a:Crown:1588523536727670877>",
-            "Gestion des rôles": "<:9970discordmod1:1588781643718725632>",
-            "Communauté": "<:partenariats_komaki:1588781637464883284>",
-            "Tickets": "<a:1529491139055321208:1588781641214730273>",
-            "Sauvegardes": "<:yes1575207279567835227:1588220918189269002>",
-            "Utilitaires": "<a:online:1588781617667637278>",
-            "Gestion du bot": "<:discord_staff_snoway:1588781628505722952>",
-            "Profil et présence": "<a:Crown:1588523536727670877>",
-            "Configuration globale": "<a:x_attention:1588781632113090673>",
-            "Automodération": "<a:warning:1588553742700249178>",
-            "Assistant IA": "<:discord_staff_snoway:1588781628505722952>",
+            "Modération": "<:drapeau:1576003456999755818>",
+            "Giveaways": "<:cadeau:1576003437055713330>",
+            "Journalisation": "<:cloche:1576003442437001387>",
+            "Protection": "<:securite:1576003523756425417>",
+            "Protection avancée": "<:feu:1576003464117489865>",
+            "Configuration": "<:couronne:1576003445993902161>",
+            "Gestion des rôles": "<:securite:1576003523756425417>",
+            "Communauté": "<:communaute:1576003444232290338>",
+            "Tickets": "<:ticket:1576003530051948564>",
+            "Sauvegardes": "<:dossier:1576003455015719045>",
+            "Utilitaires": "<:accueil:1576002927519211641>",
+            "Gestion du bot": "<:cloche:1576003442437001387>",
+            "Profil et présence": "<:couronne:1576003445993902161>",
+            "Configuration globale": "<:alerte:1576003431007523046>",
+            "Automodération": "<:alerte:1576003431007523046>",
+            "Assistant IA": "<:cloche:1576003442437001387>",
         }
         category_emoji = (
-            "<:pv_shield:1588781639624818688>"
+            "<:securite:1576003523756425417>"
             if self.permission_mode
-            else category_emojis.get(title, "<a:online:1588781617667637278>")
+            else category_emojis.get(title, "<:accueil:1576002927519211641>")
         )
         container.add_item(ui.TextDisplay(
             f"## {category_emoji} {title}\n"
@@ -219,12 +219,12 @@ class HelpPanel(ui.LayoutView):
         body = body.replace("\\n", "\n")
         if len(body) > 3600:
             body = body[:3560].rsplit("\n\n", 1)[0] + (
-                "\n\n<a:warning:1588553742700249178> *Liste raccourcie pour respecter la limite Discord.*"
+                "\n\n<:alerte:1576003431007523046> *Liste raccourcie pour respecter la limite Discord.*"
             )
-        container.add_item(ui.TextDisplay(body or "<a:ADno:1588220916247298089> Aucune commande dans cette catégorie."))
+        container.add_item(ui.TextDisplay(body or "<:alerte:1576003431007523046> Aucune commande dans cette catégorie."))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.large))
         container.add_item(ui.TextDisplay(
-            f"-# <a:online:1588781617667637278> NAVIGATION ACTIVE  ·  "
+            f"-# <:accueil:1576002927519211641> NAVIGATION ACTIVE  ·  "
             f"PAGE {self.index + 1}/{len(self.categories)}"
         ))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
