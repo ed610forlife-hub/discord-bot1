@@ -351,27 +351,46 @@ def make_permission_help_categories(bot: commands.Bot, level: int, prefix: str):
         description = " ".join(description.strip().split())
         if len(description) > 105:
             description = description[:102].rstrip() + "..."
-        permission_emojis = [
-            "<:7B_Marteau:1588781635900416192>",
-            "<:9970discordmod1:1588781643718725632>",
-            "<a:ADanyes1:1588220908638568550>",
-            "<a:ADno:1588220916247298089>",
-            "<a:warning:1588553742700249178>",
-            "<:yes1575207279567835227:1588220918189269002>",
-            "<a:x_attention:1588781632113090673>",
-            "<:discord_staff_snoway:1588781628505722952>",
-            "<a:0001S:1588524208722415676>",
-            "<a:1529491139055321208:1588781641214730273>",
-            "<a:Crown:1588523536727670877>",
-            "<:pv_shield:1588781639624818688>",
-            "<a:online:1588781617667637278>",
-            "<:mute:1588781627008618527>",
-            "<:partenariats_komaki:1588781637464883284>",
-            "<a:alert:1588781633874559017>",
-        ]
-        permission_emoji = permission_emojis[(required - 1) % len(permission_emojis)]
+        command_emoji = {
+            "ban": "<:7B_Marteau:1588781635900416192>",
+            "kick": "<:9970discordmod1:1588781643718725632>",
+            "unban": "<a:ADanyes1:1588220908638568550>",
+            "unmute": "<a:ADno:1588220916247298089>",
+            "warn": "<a:warning:1588553742700249178>",
+            "unlock": "<:yes1575207279567835227:1588220918189269002>",
+            "bl": "<a:x_attention:1588781632113090673>",
+            "owner": "<:discord_staff_snoway:1588781628505722952>",
+            "giveaway": "<a:0001S:1588524208722415676>",
+            "reroll": "<a:1529491139055321208:1588781641214730273>",
+            "set": "<a:Crown:1588523536727670877>",
+            "secur": "<:pv_shield:1588781639624818688>",
+            "online": "<a:online:1588781617667637278>",
+            "mute": "<:mute:1588781627008618527>",
+            "partner": "<:partenariats_komaki:1588781637464883284>",
+            "antispam": "<a:alert:1588781633874559017>",
+        }
+        emoji = command_emoji.get(root_name.lower())
+        if emoji is None:
+            if root_name.lower() in {"ticket", "ticketsetup", "ticketclose", "ticketadd", "ticketremove", "ticketrename", "ticketclaim", "tickettranscript"}:
+                emoji = "<a:1529491139055321208:1588781641214730273>"
+            elif root_name.lower() in {"role", "addrole", "delrole", "deleterole", "rolecolor", "rolemenu", "rolepanel", "massiverole", "unmassiverole"}:
+                emoji = "<:9970discordmod1:1588781643718725632>"
+            elif root_name.lower() in {"autoreact", "autothread", "autopublish", "piconly", "sticky", "poll", "suggest", "say"}:
+                emoji = "<:partenariats_komaki:1588781637464883284>"
+            elif root_name.lower() in {"backup", "reset", "resetall"}:
+                emoji = "<:yes1575207279567835227:1588220918189269002>"
+            elif root_name.lower() in {"prefix", "mainprefix", "setprefix", "theme", "alias", "settings", "setserver", "set"}:
+                emoji = "<a:Crown:1588523536727670877>"
+            elif root_name.lower() in {"modlog", "modlogs", "messagelog", "voicelog", "boostlog", "rolelog", "nolog", "autoconfiglog"}:
+                emoji = "<:discord_staff_snoway:1588781628505722952>"
+            elif root_name.lower() in {"mute", "tempmute", "rolemute", "unmute", "unmuteall", "deafen", "undeafen"}:
+                emoji = "<:mute:1588781627008618527>"
+            elif root_name.lower() in {"blist", "unbl", "blbot"}:
+                emoji = "<a:x_attention:1588781632113090673>"
+            else:
+                emoji = "<a:online:1588781617667637278>"
         groups[required].append(
-            f"{permission_emoji} **{prefix}{name}**\\n"
+            f"{emoji} **{prefix}{name}**\\n"
             f"{description}\\n"
             f"`{invocation}`"
         )
