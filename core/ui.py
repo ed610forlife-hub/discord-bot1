@@ -133,10 +133,28 @@ class HelpPanel(ui.LayoutView):
             ))
             container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
 
+        category_emojis = {
+            "Modération": "<:7B_Marteau:1588781635900416192>",
+            "Giveaways": "<a:0001S:1588524208722415676>",
+            "Journalisation": "<:discord_staff_snoway:1588781628505722952>",
+            "Protection": "<:pv_shield:1588781639624818688>",
+            "Protection avancée": "<a:alert:1588781633874559017>",
+            "Configuration": "<a:Crown:1588523536727670877>",
+            "Gestion des rôles": "<:9970discordmod1:1588781643718725632>",
+            "Communauté": "<:partenariats_komaki:1588781637464883284>",
+            "Tickets": "<a:1529491139055321208:1588781641214730273>",
+            "Sauvegardes": "<:yes1575207279567835227:1588220918189269002>",
+            "Utilitaires": "<a:online:1588781617667637278>",
+            "Gestion du bot": "<:discord_staff_snoway:1588781628505722952>",
+            "Profil et présence": "<a:Crown:1588523536727670877>",
+            "Configuration globale": "<a:x_attention:1588781632113090673>",
+            "Automodération": "<a:warning:1588553742700249178>",
+            "Assistant IA": "<:discord_staff_snoway:1588781628505722952>",
+        }
         category_emoji = (
             "<:pv_shield:1588781639624818688>"
             if self.permission_mode
-            else "<a:0001S:1588524208722415676>"
+            else category_emojis.get(title, "<a:online:1588781617667637278>")
         )
         container.add_item(ui.TextDisplay(
             f"## {category_emoji} {title}\n"
