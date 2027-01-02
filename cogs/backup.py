@@ -52,7 +52,7 @@ class BackupPanel(discord.ui.LayoutView):
         self.data = data
         self.selected = False
 
-        container = discord.ui.Container()
+        container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(discord.ui.TextDisplay("**Importer une sauvegarde**\nSélectionne un fichier JSON créé par le bot pour consulter son contenu avant de lancer la restauration."))
         container.add_item(discord.ui.Separator())
         intro = (
@@ -161,7 +161,7 @@ class BackupConfirmPanel(discord.ui.LayoutView):
     def __init__(self, cog, ctx, data):
         super().__init__(timeout=90)
         self.cog, self.ctx, self.data = cog, ctx, data
-        container = discord.ui.Container()
+        container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(discord.ui.TextDisplay(
             "**Confirmer le chargement**\\nCette action supprime les salons, catégories et rôles actuels que le bot peut gérer, puis recrée ceux de la sauvegarde. Les messages et l'historique ne sont pas sauvegardés. Les permissions individuelles et dérogations sont restaurées lorsque leurs rôles ou membres sont retrouvés."
         ))
@@ -193,7 +193,7 @@ class BackupDeleteConfirmPanel(discord.ui.LayoutView):
     def __init__(self, cog, ctx):
         super().__init__(timeout=60)
         self.cog, self.ctx = cog, ctx
-        container = discord.ui.Container()
+        container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(discord.ui.TextDisplay("**Supprimer définitivement cette sauvegarde ?**\\nLe fichier sera effacé et ne pourra plus être utilisé pour restaurer un serveur. Cette action est irréversible."))
         row = discord.ui.ActionRow()
         confirm = discord.ui.Button(label="Supprimer définitivement", style=discord.ButtonStyle.danger)
