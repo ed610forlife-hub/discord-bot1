@@ -85,6 +85,7 @@ class Utility(commands.Cog):
         author = deleted["author"]
         content = discord.utils.escape_mentions(deleted["content"]) or "*Aucun contenu textuel.*"
         embed = discord.Embed(
+            title="<:recherche:1576003504416366683> Message supprimé",
             description=content[:4096],
             colour=discord.Colour.from_rgb(76, 0, 0),
             timestamp=deleted["created_at"],
