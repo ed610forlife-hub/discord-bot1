@@ -53,10 +53,10 @@ class BackupPanel(discord.ui.LayoutView):
         self.selected = False
 
         container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
-        container.add_item(discord.ui.TextDisplay("**Importer une sauvegarde**\nSélectionne un fichier JSON créé par le bot pour consulter son contenu avant de lancer la restauration."))
+        container.add_item(discord.ui.TextDisplay("# Importer une sauvegarde\nChoisis un fichier pour consulter son contenu avant restauration."))
         container.add_item(discord.ui.Separator())
         intro = (
-            "Une sauvegarde centrale est disponible pour ce serveur.\n"
+            "Sauvegarde disponible pour ce serveur.\n"
             "Sélectionne-la pour afficher les détails et choisir une action."
         )
         if notice:
@@ -82,7 +82,7 @@ class BackupPanel(discord.ui.LayoutView):
         container.add_item(select_row)
 
         self.details = discord.ui.TextDisplay(
-            "**Aucune sauvegarde sélectionnée.**\nSélectionne le fichier dans la liste pour consulter les détails avant de le restaurer ou de le gérer."
+            "**Aucune sauvegarde sélectionnée.**\nChoisis un fichier dans la liste pour afficher ses détails."
         )
         container.add_item(self.details)
 
