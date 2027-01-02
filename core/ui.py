@@ -70,11 +70,12 @@ class V2Panel(ui.LayoutView):
     def __init__(self, title: str, body: str):
         super().__init__(timeout=180)
         container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
-        container.add_item(ui.TextDisplay(f"## ✦ {_polish_panel_text(title)}"))
+        container.add_item(ui.TextDisplay("-# ANGELBOTS  /  CENTRE DE GESTION"))
+        container.add_item(ui.TextDisplay(f"# ✦ {_polish_panel_text(title)}"))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.large))
         container.add_item(ui.TextDisplay(_polish_panel_text(body)))
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
-        container.add_item(ui.TextDisplay("-# ANGELBOTS  •  Centre de gestion"))
+        container.add_item(ui.TextDisplay("-# Une interface claire. Des actions maîtrisées."))
         self.add_item(container)
 
 
@@ -82,18 +83,19 @@ class PermissionsPanel(ui.LayoutView):
     def __init__(self, guild: discord.Guild, role_levels: dict[int, list[int]]):
         super().__init__(timeout=180)
         container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
-        container.add_item(ui.TextDisplay("## ✦ Niveaux d’accès"))
-        container.add_item(ui.TextDisplay("Chaque niveau correspond à un accès du bot. Les rôles affichés ici disposent du niveau indiqué."))
+        container.add_item(ui.TextDisplay("-# ANGELBOTS  /  CONTRÔLE DES ACCÈS"))
+        container.add_item(ui.TextDisplay("# ✦ Niveaux d’accès"))
+        container.add_item(ui.TextDisplay("Les niveaux déterminent les commandes accessibles. Chaque rôle listé hérite des autorisations correspondantes."))
         for level in range(1, 10):
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay(f"**Permission {level}**"))
             role_ids = role_levels.get(level, [])
             roles = [guild.get_role(role_id) for role_id in role_ids]
             role_mentions = [role.mention for role in roles if role is not None]
-            content = " , ".join(role_mentions) if role_mentions else "Aucun rôle ne dispose actuellement de ce niveau d’accès."
+            content = " · ".join(role_mentions) if role_mentions else "*Aucun rôle associé à ce niveau.*"
             container.add_item(ui.TextDisplay(f"> {content}"))
         container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay("Niveaux et accès associés"))
+        container.add_item(ui.TextDisplay("-# Les modifications de permissions prennent effet selon la configuration du serveur."))
         self.add_item(container)
 
 
@@ -119,7 +121,7 @@ class HelpPanel(ui.LayoutView):
             else "Retrouve les commandes disponibles et leur syntaxe."
         )
         container.add_item(ui.TextDisplay(
-            f"# ✦ {heading}\n*{subtitle}*\n\n**Préfixe**  `{self.ctx.prefix}`"
+            f"-# ANGELBOTS  /  NAVIGATION\n# ✦ {heading}\n*{subtitle}*\n\n> **Préfixe du serveur**  ·  `{self.ctx.prefix}`"
         ))
         container.add_item(ui.Separator())
 
@@ -131,7 +133,7 @@ class HelpPanel(ui.LayoutView):
             container.add_item(ui.Separator())
 
         container.add_item(ui.TextDisplay(
-            f"### {title}\nCatégorie {self.index + 1}/{len(self.categories)} · {len(lines)} commande(s)"
+            f"## {title}\n-# SECTION {self.index + 1:02d}/{len(self.categories):02d}  ·  {len(lines)} commande(s)"
         ))
         body = "\n\n".join(lines)
         if len(body) > 3600:
