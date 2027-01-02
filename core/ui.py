@@ -126,7 +126,7 @@ class HelpPanel(ui.LayoutView):
         if self.permission_mode:
             container.add_item(ui.TextDisplay(
                 "*Pour les noms contenant des espaces, utilise des guillemets. "
-                "Exemple : `\\"Jean Pierre\\" spam`.*"
+                'Exemple : `"Jean Pierre" spam`.*'
             ))
             container.add_item(ui.Separator())
 
