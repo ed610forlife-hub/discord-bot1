@@ -71,18 +71,20 @@ def _polish_panel_text(value: str) -> str:
 class V2Panel(ui.LayoutView):
     def __init__(self, title: str, body: str):
         super().__init__(timeout=180)
-        container = ui.Container()
-        container.add_item(ui.TextDisplay(f"**{_polish_panel_text(title)}**"))
-        container.add_item(ui.Separator())
+        container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
+        container.add_item(ui.TextDisplay(f"## ✦ {_polish_panel_text(title)}"))
+        container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.large))
         container.add_item(ui.TextDisplay(_polish_panel_text(body)))
+        container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
+        container.add_item(ui.TextDisplay("-# CROWBOTS  •  Centre de gestion"))
         self.add_item(container)
 
 
 class PermissionsPanel(ui.LayoutView):
     def __init__(self, guild: discord.Guild, role_levels: dict[int, list[int]]):
         super().__init__(timeout=180)
-        container = ui.Container()
-        container.add_item(ui.TextDisplay("**Niveaux d’accès**"))
+        container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
+        container.add_item(ui.TextDisplay("## ✦ Niveaux d’accès"))
         container.add_item(ui.TextDisplay("Chaque niveau correspond à un accès du bot. Les rôles affichés ici disposent du niveau indiqué."))
         for level in range(1, 10):
             container.add_item(ui.Separator())
@@ -111,7 +113,7 @@ class HelpPanel(ui.LayoutView):
     def _render(self):
         title, lines = self.categories[self.index]
         self.clear_items()
-        container = ui.Container()
+        container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         heading = "CENTRE DES PERMISSIONS" if self.permission_mode else "CENTRE D’AIDE"
         subtitle = (
             "Commandes classées selon ton niveau d’accès."
@@ -119,7 +121,7 @@ class HelpPanel(ui.LayoutView):
             else "Retrouve les commandes disponibles et leur syntaxe."
         )
         container.add_item(ui.TextDisplay(
-            f"## {heading}\n*{subtitle}*\nPréfixe actuel : `{self.ctx.prefix}`"
+            f"# ✦ {heading}\n*{subtitle}*\n\n**Préfixe**  `{self.ctx.prefix}`"
         ))
         container.add_item(ui.Separator())
 
