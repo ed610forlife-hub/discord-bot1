@@ -88,7 +88,8 @@ class Community(commands.Cog):
         embed = discord.Embed(
             colour=discord.Colour.from_rgb(76, 0, 0)
         )
-        embed.title = f"<:communaute:1576003444232290338> Profil de {discord.utils.escape_markdown(user.display_name)}"\n        embed.set_author(name=user.display_name)
+        embed.title = f"<:communaute:1576003444232290338> Profil de {discord.utils.escape_markdown(user.display_name)}"
+        embed.set_author(name=user.display_name)
         embed.set_image(url=user.display_avatar.with_size(1024).url)
         await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
