@@ -155,6 +155,17 @@ class HelpPanel(ui.LayoutView):
             f"-# <a:online:1588781617667637278> NAVIGATION ACTIVE  ·  "
             f"PAGE {self.index + 1}/{len(self.categories)}"
         ))
+        container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.small))
+        container.add_item(ui.TextDisplay(
+            "<:7B_Marteau:1588781635900416192> <:9970discordmod1:1588781643718725632> "
+            "<a:ADanyes1:1588220908638568550> <a:ADno:1588220916247298089> "
+            "<a:warning:1588553742700249178> <:yes1575207279567835227:1588220918189269002> "
+            "<a:x_attention:1588781632113090673> <:discord_staff_snoway:1588781628505722952>\\n"
+            "<a:0001S:1588524208722415676> <a:1529491139055321208:1588781641214730273> "
+            "<a:Crown:1588523536727670877> <:pv_shield:1588781639624818688> "
+            "<a:online:1588781617667637278> <:mute:1588781627008618527> "
+            "<:partenariats_komaki:1588781637464883284> <a:alert:1588781633874559017>"
+        ))
 
         options = [
             discord.SelectOption(label=category[:100], value=str(index), default=index == self.index)
