@@ -68,11 +68,65 @@ def _polish_panel_text(value: str) -> str:
     return text
 
 
+
+def _panel_emoji(title: str, body: str = "") -> str:
+    """Choisit un emoji cohérent avec le sujet ou le résultat du panneau."""
+    value = f"{title} {body[:180]}".casefold()
+    # Les états priment sur le thème pour rendre les retours immédiatement lisibles.
+    if any(word in value for word in ("erreur", "échoué", "échec", "introuvable", "invalide", "refusé", "impossible", "manquant")):
+        return "<:alerte:1576003431007523046>"
+    if any(word in value for word in ("terminé", "réussi", "enregistré", "envoyé", "créé", "activé", "désactivé", "restauré", "supprimé")):
+        return "<:accueil:1576002927519211641>"
+    if any(word in value for word in ("anti-raid", "antiraid", "raid", "protection", "sécurité", "antibot", "antiban", "antiwebhook", "antichannel", "antirole")):
+        return "<:feu:1576003464117489865>"
+    if any(word in value for word in ("blacklist", "liste noire", "verrou", "lock", "unlock", "cadenas", "sanction")):
+        return "<:cadenas:1576003439027032174>"
+    if any(word in value for word in ("ban", "kick", "warn", "mute", "modération", "expulsion", "bannissement", "débannissement")):
+        return "<:drapeau:1576003456999755818>"
+    if any(word in value for word in ("giveaway", "tirage", "gagnant", "participant", "cadeau")):
+        return "<:cadeau:1576003437055713330>"
+    if any(word in value for word in ("ticket", "support", "assistance")):
+        return "<:ticket:1576003530051948564>"
+    if any(word in value for word in ("backup", "sauvegarde", "restauration", "archive")):
+        return "<:dossier:1576003455015719045>"
+    if any(word in value for word in ("journal", "log", "historique", "notification", "alerte")):
+        return "<:cloche:1576003442437001387>"
+    if any(word in value for word in ("rôle", "role", "permission", "hiérarchie")):
+        return "<:securite:1576003523756425417>"
+    if any(word in value for word in ("configuration", "paramètre", "réglage", "préfixe", "setup")):
+        return "<:parametres:1576003487265980416>"
+    if any(word in value for word in ("annonce", "sondage", "suggestion", "message", "discussion", "chat")):
+        return "<:discussion:1576003450792181830>"
+    if any(word in value for word in ("communauté", "bienvenue", "membre", "partenaire", "serveur")):
+        return "<:communaute:1576003444232290338>"
+    if any(word in value for word in ("statistique", "compteur", "nombre", "classement", "top")):
+        return "<:statistiques:1576003527724245153>"
+    if any(word in value for word in ("recherche", "résultat", "trouver", "chercher", "snipe")):
+        return "<:recherche:1576003504416366683>"
+    if any(word in value for word in ("date", "calendrier", "durée", "programm", "rappel")):
+        return "<:calendrier:1576003440688111656>"
+    if any(word in value for word in ("vocal", "voix", "micro")):
+        return "<:micro:1576003479292350496>"
+    if any(word in value for word in ("privé", "mp", "mail", "email", "envoyer")):
+        return "<:mail:1576003475739901992>"
+    if any(word in value for word in ("owner", "propriétaire", "administrateur", "couronne")):
+        return "<:couronne:1576003445993902161>"
+    if any(word in value for word in ("premium", "premium", "boost", "diamant")):
+        return "<:diamant:1576003448153837750>"
+    if any(word in value for word in ("bot", "latence", "inviter", "information")):
+        return "<:bot:1576003434770071623>"
+    if any(word in value for word in ("automatique", "automod", "rapide", "outil", "utilitaire")):
+        return "<:eclair:1576003458748649542>"
+    if any(word in value for word in ("annonce", "publication")):
+        return "<:annonce:1576003432865861924>"
+    return "<:accueil:1576002927519211641>"
+
+
 class V2Panel(ui.LayoutView):
     def __init__(self, title: str, body: str):
         super().__init__(timeout=180)
         container = ui.Container()
-        container.add_item(ui.TextDisplay(f"**{_polish_panel_text(title)}**"))
+        container.add_item(ui.TextDisplay(f"**{_panel_emoji(title, body)} {_polish_panel_text(title)}**"))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(_polish_panel_text(body)))
         self.add_item(container)
@@ -82,7 +136,7 @@ class PermissionsPanel(ui.LayoutView):
     def __init__(self, guild: discord.Guild, role_levels: dict[int, list[int]]):
         super().__init__(timeout=180)
         container = ui.Container()
-        container.add_item(ui.TextDisplay("**Niveaux d’accès**"))
+        container.add_item(ui.TextDisplay(f"**${emoji.securite} Niveaux d’accès**"))
         container.add_item(ui.TextDisplay("Chaque niveau correspond à un accès du bot. Les rôles affichés ici disposent du niveau indiqué."))
         for level in range(1, 10):
             container.add_item(ui.Separator())
