@@ -198,7 +198,7 @@ class ServerEmojiSelectView(ui.LayoutView):
         selected = self.panel.guild.get_emoji(self.selected_emoji_id) if self.selected_emoji_id else None
         container.add_item(ui.TextDisplay(
             f"**Sélectionner une icône pour {self.panel.selected_role.mention}**\n"
-            f"Emojis disponibles sur le serveur · Page {self.page + 1} sur {total_pages}\n"
+            f"-# {len(emojis)} emoji(s) · Page {self.page + 1}/{total_pages}\n"
             f"**Emoji choisi :** {selected if selected else 'Aucun emoji sélectionné pour le moment'}"
         ))
         container.add_item(ui.Separator())
@@ -341,10 +341,10 @@ class RolePanel(ui.LayoutView):
     def render(self):
         self.clear_items()
         container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
-        container.add_item(ui.TextDisplay("**Centre de gestion des rôles**\nChoisis un membre et un rôle pour gérer les attributions. Tu peux aussi créer ou supprimer des rôles, modifier leurs couleurs et consulter les informations disponibles."))
+        container.add_item(ui.TextDisplay("# Gestion des rôles\nSélectionne un membre et un rôle pour gérer ses attributions."))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(
-            f"**Membre ciblé :** {self.selected_member.mention if self.selected_member else 'Choisis un membre ci-dessus'}\n"
+            f"**Membre :** {self.selected_member.mention if self.selected_member else 'Non sélectionné'}\n"
             f"**Rôle :** {self.selected_role.mention if self.selected_role else 'Non sélectionné'}"
         ))
         row = ui.ActionRow()
