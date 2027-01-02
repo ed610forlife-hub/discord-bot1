@@ -38,7 +38,7 @@ class BanListView(discord.ui.LayoutView):
         container = discord.ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(discord.ui.TextDisplay("# Bannissements"))
         container.add_item(discord.ui.Separator())
-        container.add_item(discord.ui.TextDisplay(f"**Total : {len(self.entries)}**\n\n{body}\n\nPage {self.page + 1}/{total_pages}"))
+        container.add_item(discord.ui.TextDisplay(f"-# {len(self.entries)} membre(s) · Page {self.page + 1}/{total_pages}\n\n{body}"))
         row = discord.ui.ActionRow()
         previous = discord.ui.Button(label="◀", style=discord.ButtonStyle.secondary, disabled=self.page == 0)
         following = discord.ui.Button(label="▶", style=discord.ButtonStyle.secondary, disabled=self.page >= total_pages - 1)
