@@ -191,7 +191,7 @@ class ServerEmojiSelectView(ui.LayoutView):
 
     def render(self):
         self.clear_items()
-        container = ui.Container()
+        container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         emojis = self.emojis
         total_pages = max(1, (len(emojis) + self.page_size - 1) // self.page_size)
         self.page = min(self.page, total_pages - 1)
@@ -340,7 +340,7 @@ class RolePanel(ui.LayoutView):
 
     def render(self):
         self.clear_items()
-        container = ui.Container()
+        container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(ui.TextDisplay("**Centre de gestion des rôles**\nChoisis un membre et un rôle pour gérer les attributions. Tu peux aussi créer ou supprimer des rôles, modifier leurs couleurs et consulter les informations disponibles."))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(
@@ -546,7 +546,7 @@ class MassRolePanel(ui.LayoutView):
 
     def render(self):
         self.clear_items()
-        box = ui.Container()
+        box = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         action_text = "Ajouter" if self.action == "add" else "Retirer"
         box.add_item(ui.TextDisplay(
             f"**MassiveRole · {action_text}**\n"
@@ -784,7 +784,7 @@ class RoleMenuEmojiSelectView(ui.LayoutView):
 
     def render(self):
         self.clear_items()
-        box = ui.Container()
+        box = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         emojis = self.emojis
         pages = max(1, (len(emojis) + 24) // 25)
         self.page = max(0, min(self.page, pages - 1))
@@ -897,7 +897,7 @@ class RoleMenuPanel(ui.LayoutView):
 
     def render(self):
         self.clear_items()
-        box = ui.Container()
+        box = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         lines = ["**Récapitulatif du menu de rôles**",
                  f"Style : {self.config['style']} | Plusieurs : {'oui' if self.config['multiple'] else 'non'} | Action : {self.config['mode']}",
                  f"Rôles requis : {len(self.config.get('required_roles', []))} | Interdits : {len(self.config.get('forbidden_roles', []))}",
@@ -1079,7 +1079,7 @@ class RoleMenuPanel(ui.LayoutView):
         # Les menus publiés utilisent eux aussi Components V2, sans embed classique coloré.
         title = (self.config.get("embed_title") or "Sélectionne les rôles que tu souhaites obtenir")[:256]
         panel = ui.LayoutView(timeout=None)
-        container = ui.Container()
+        container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(ui.TextDisplay(f"**{discord.utils.escape_markdown(title)}**"))
         if description:
             container.add_item(ui.Separator())
@@ -1117,7 +1117,7 @@ class RoleMenuPersistentView(ui.LayoutView):
         super().__init__(timeout=None)
         self.config=config
         options=config.get("options",[])
-        container = ui.Container()
+        container = ui.Container(accent_colour=discord.Colour.from_rgb(88, 101, 242))
         container.add_item(ui.TextDisplay(f"**{discord.utils.escape_markdown((config.get('embed_title') or 'Sélectionne les rôles que tu souhaites obtenir')[:256])}**"))
         role_lines = "\n".join(
             f"{(item.get('emoji') + ' ') if item.get('emoji') else ''}**{discord.utils.escape_markdown(item.get('label') or 'Rôle')}**"
