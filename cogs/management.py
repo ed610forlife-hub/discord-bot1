@@ -279,7 +279,46 @@ def make_help_categories(bot: commands.Bot, level: int, prefix: str):
             short_description = short_description[:87].rstrip() + '...'
         short_invocation = invocation if len(invocation) <= 75 else invocation[:72].rstrip() + '...'
         aliases = ' · Alias : ' + ', '.join(prefix + alias for alias in command.aliases) if command.aliases else ''
-        details = f'**{prefix}{command.qualified_name}** · {short_description} · `{short_invocation}`{aliases}'
+        command_emoji = {
+            "ban": "<:7B_Marteau:1588781635900416192>",
+            "kick": "<:9970discordmod1:1588781643718725632>",
+            "unban": "<a:ADanyes1:1588220908638568550>",
+            "unmute": "<a:ADno:1588220916247298089>",
+            "warn": "<a:warning:1588553742700249178>",
+            "unlock": "<:yes1575207279567835227:1588220918189269002>",
+            "bl": "<a:x_attention:1588781632113090673>",
+            "owner": "<:discord_staff_snoway:1588781628505722952>",
+            "giveaway": "<a:0001S:1588524208722415676>",
+            "reroll": "<a:1529491139055321208:1588781641214730273>",
+            "set": "<a:Crown:1588523536727670877>",
+            "secur": "<:pv_shield:1588781639624818688>",
+            "online": "<a:online:1588781617667637278>",
+            "mute": "<:mute:1588781627008618527>",
+            "partner": "<:partenariats_komaki:1588781637464883284>",
+            "antispam": "<a:alert:1588781633874559017>",
+        }
+        root_key = command.qualified_name.split(" ")[0].lower()
+        emoji = command_emoji.get(root_key)
+        if emoji is None:
+            category_emoji = {
+                "Modération": "<:7B_Marteau:1588781635900416192>",
+                "Giveaways": "<a:0001S:1588524208722415676>",
+                "Journalisation": "<:discord_staff_snoway:1588781628505722952>",
+                "Protection": "<:pv_shield:1588781639624818688>",
+                "Protection avancée": "<a:alert:1588781633874559017>",
+                "Configuration": "<a:Crown:1588523536727670877>",
+                "Gestion des rôles": "<:9970discordmod1:1588781643718725632>",
+                "Communauté": "<:partenariats_komaki:1588781637464883284>",
+                "Tickets": "<a:1529491139055321208:1588781641214730273>",
+                "Sauvegardes": "<:yes1575207279567835227:1588220918189269002>",
+                "Utilitaires": "<a:online:1588781617667637278>",
+                "Gestion du bot": "<:discord_staff_snoway:1588781628505722952>",
+                "Profil et présence": "<a:Crown:1588523536727670877>",
+                "Configuration globale": "<a:x_attention:1588781632113090673>",
+                "Automodération": "<a:warning:1588553742700249178>",
+            }
+            emoji = category_emoji.get(category, "<a:ADanyes1:1588220908638568550>")
+        details = f'{emoji} **{prefix}{command.qualified_name}** · {short_description} · `{short_invocation}`{aliases}'
         groups.setdefault(category, []).append(details)
     return [(category, sorted(entries)) for category, entries in groups.items()]
 
