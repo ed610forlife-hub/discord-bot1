@@ -77,6 +77,8 @@ def _panel_emoji(title: str, body: str = "") -> str:
         return "<:alerte:1588800885079670835>"
     if any(word in value for word in ("terminé", "réussi", "enregistré", "envoyé", "créé", "activé", "désactivé", "restauré", "supprimé")):
         return "<:accueil:1588800883536437248>"
+    if any(word in value for word in ("vocal", "vocaux", "vocales", "voix", "voice", "micro", "microphone", "audio", "salon vocal", "canal vocal")):
+        return "<:micro:1588802598717358112>"
     if any(word in value for word in ("anti-raid", "antiraid", "raid", "protection", "sécurité", "antibot", "antiban", "antiwebhook", "antichannel", "antirole")):
         return "<:feu:1588800911566835724>"
     if any(word in value for word in ("blacklist", "liste noire", "verrou", "lock", "unlock", "cadenas", "sanction")):
@@ -105,8 +107,6 @@ def _panel_emoji(title: str, body: str = "") -> str:
         return "<:recherche:1576003504416366683>"
     if any(word in value for word in ("date", "calendrier", "durée", "programm", "rappel")):
         return "<:calendrier:1588800894080651355>"
-    if any(word in value for word in ("vocal", "voix", "micro")):
-        return "<:micro:1588802598717358112>"
     if any(word in value for word in ("privé", "mp", "mail", "email", "envoyer")):
         return "<:mail:1588802600936149032>"
     if any(word in value for word in ("owner", "propriétaire", "administrateur", "couronne")):
@@ -200,6 +200,8 @@ class HelpPanel(ui.LayoutView):
             "Sauvegardes": "<:dossier:1588800906160377856>",
             "Utilitaires": "<:accueil:1588800883536437248>",
             "Gestion du bot": "<:cloche:1588800896119345152>",
+            "Vocal": "<:micro:1588802598717358112>",
+            "Vocaux": "<:micro:1588802598717358112>",
             "Profil et présence": "<:couronne:1588800899910869153>",
             "Configuration globale": "<:alerte:1588800885079670835>",
             "Automodération": "<:alerte:1588800885079670835>",
