@@ -136,7 +136,7 @@ class PermissionsPanel(ui.LayoutView):
     def __init__(self, guild: discord.Guild, role_levels: dict[int, list[int]]):
         super().__init__(timeout=180)
         container = ui.Container()
-        container.add_item(ui.TextDisplay(f"**${emoji.securite} Niveaux d’accès**"))
+        container.add_item(ui.TextDisplay("**<:securite:1576003523756425417> Niveaux d’accès**"))
         container.add_item(ui.TextDisplay("Chaque niveau correspond à un accès du bot. Les rôles affichés ici disposent du niveau indiqué."))
         for level in range(1, 10):
             container.add_item(ui.Separator())
